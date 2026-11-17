@@ -15,6 +15,3 @@ export default function FeedPage() {
     </div>
   );
 }
-// export default function FeedPage() {
-//     return <Feed />
-// }

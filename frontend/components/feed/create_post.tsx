@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
@@ -182,4 +181,5 @@ export const CreatePost: React.FC<CreatePostProps> = ({
     </div>
   );
 };
+
 

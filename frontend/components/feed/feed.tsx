@@ -5,12 +5,14 @@ import { DiscoverPeople } from "./discover_people";
 import { CreatePost } from "./create_post";
 import { PostCard } from "./post_card";
 import { MeetSlotCard } from "./MeetSlotCard";
+import { apiFetch, getMe } from "@/lib/auth";
 
 interface BackendPost {
   id: string;
   content: string | null;
   imageUrl: string | null;
   createdAt: string;
+  isSaved?: boolean;
   user: {
     id: string;
     username: string;
@@ -30,21 +32,21 @@ export function Feed() {
   const [posts, setPosts] = useState<BackendPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
-  const API_URL = process.env.NEXT_PUBLIC_API_URL;
+  // Who is logged in (to show Edit/Delete only on your own posts).
+  useEffect(() => {
+    getMe().then((user) => setCurrentUserId(user?.id ?? null));
+  }, []);
 
   // Get posts from the backend.
   useEffect(() => {
     const fetchPosts = async () => {
       try {
-        if (!API_URL) {
-          throw new Error("NEXT_PUBLIC_API_URL is not configured");
-        }
-
-        const response = await fetch(`${API_URL}/posts`);
+        const response = await apiFetch("/api/posts");
 
         if (!response.ok) {
-          throw new Error("Failed to fetch posts");
+          throw new Error(`Failed to fetch posts (${response.status})`);
         }
 
         const data: BackendPost[] = await response.json();
@@ -58,37 +60,24 @@ export function Feed() {
     };
 
     fetchPosts();
-  }, [API_URL]);
+  }, []);
 
   // Create a post and optionally upload an image.
   const handleCreatePost = async (post: {
     caption: string;
     image: File | null;
   }) => {
-    if (!API_URL) {
-      throw new Error("NEXT_PUBLIC_API_URL is not configured");
-    }
-
-    const token = localStorage.getItem("accessToken");
-
-    if (!token) {
-      throw new Error("Please login before creating a post.");
-    }
-
     let imageUrl: string | null = null;
 
-    // Upload image first if the user selected one.
     if (post.image) {
       const formData = new FormData();
 
       formData.append("file", post.image);
       formData.append("type", "posts");
 
-      const uploadResponse = await fetch(`${API_URL}/uploads/image`, {
+      // No Content-Type here: the browser sets the multipart boundary itself.
+      const uploadResponse = await apiFetch("/api/uploads/image", {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
         body: formData,
       });
 
@@ -102,16 +91,12 @@ export function Feed() {
       imageUrl = uploadData.fileUrl;
     }
 
-    // Create the post after the image upload.
-    const postResponse = await fetch(`${API_URL}/posts`, {
+    const postResponse = await apiFetch("/api/posts", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         content: post.caption,
-        imageUrl: imageUrl,
+        imageUrl,
       }),
     });
 
@@ -126,6 +111,7 @@ export function Feed() {
     setPosts((previousPosts) => [
       {
         ...newPost,
+        isSaved: false,
         _count: {
           likes: newPost._count?.likes ?? 0,
           comments: newPost._count?.comments ?? 0,
@@ -143,16 +129,10 @@ export function Feed() {
         <CreatePost onCreatePost={handleCreatePost} />
 
         {loading && (
-          <p className="text-center text-gray-500">
-            Loading posts...
-          </p>
+          <p className="text-center text-gray-500">Loading posts...</p>
         )}
 
-        {error && (
-          <p className="text-center text-red-500">
-            {error}
-          </p>
-        )}
+        {error && <p className="text-center text-red-500">{error}</p>}
 
         {!loading &&
           !error &&
@@ -164,11 +144,12 @@ export function Feed() {
               imageUrl={post.imageUrl}
               username={post.user.username}
               initialLikes={post._count?.likes ?? 0}
+              initialComments={post._count?.comments ?? 0}
+              initialSaved={post.isSaved ?? false}
+              isOwner={post.user.id === currentUserId}
               onDelete={(deletedPostId) => {
                 setPosts((previousPosts) =>
-                  previousPosts.filter(
-                    (item) => item.id !== deletedPostId
-                  )
+                  previousPosts.filter((item) => item.id !== deletedPostId)
                 );
               }}
             />
@@ -179,4 +160,5 @@ export function Feed() {
     </main>
   );
 }
+
 
