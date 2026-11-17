@@ -86,6 +86,22 @@ export async function getMe(): Promise<User | null> {
   }
 }
 
+/** fetch with Bearer token. On 401 it refreshes once and retries. Works with FormData. */
+export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const send = () => {
+    const headers = new Headers(init.headers);
+    if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+    return fetch(path, { ...init, headers, credentials: 'include' });
+  };
+
+  if (!accessToken) await refresh();
+  let res = await send();
+  if (res.status === 401 && (await refresh())) {
+    res = await send();
+  }
+  return res;
+}
+
 /** When the current access token expires (read from the JWT), or null. */
 export function accessTokenExpiry(): Date | null {
   if (!accessToken) return null;
