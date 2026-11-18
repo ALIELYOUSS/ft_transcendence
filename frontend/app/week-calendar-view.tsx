@@ -18,9 +18,10 @@ type WeekCalendarViewProps = {
   events: CalendarEvent[];
   currentUserId: string;
   getAttendeeCount: (event: CalendarEvent) => number;
+  onEventSelect: (event: CalendarEvent) => void;
 };
 
-export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount }: WeekCalendarViewProps) {
+export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount, onEventSelect }: WeekCalendarViewProps) {
   const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, index) => FIRST_HOUR + index);
   const halfHourSlots = Array.from({ length: hours.length * 2 }, (_, index) => {
     const minutes = FIRST_HOUR * 60 + index * HALF_HOUR_MINUTES;
@@ -78,13 +79,16 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
                     </>
                   );
                   return (
-                    <div
+                    <button
                       key={event.id}
+                      type="button"
+                      disabled={!isMine}
+                      onClick={() => onEventSelect(event)}
                       style={{ top, height }}
-                      className={`absolute left-1 right-1 z-10 overflow-hidden rounded-md border p-1.5 text-left ${color.event}`}
+                      className={`absolute left-1 right-1 z-10 overflow-hidden rounded-md border p-1.5 text-left ${color.event} ${isMine ? "cursor-pointer" : "cursor-default"}`}
                     >
                       {details}
-                    </div>
+                    </button>
                   );
                 })}
               </div>
