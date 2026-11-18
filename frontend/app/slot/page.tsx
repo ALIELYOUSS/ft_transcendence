@@ -1,9 +1,9 @@
 "use client";
 
-import { WeekDayCalendar } from "./week-day-calendar";
+import { WeekDayCalendar } from "@/components/slot/week-day-calendar";
 import { MessageCircle } from "lucide-react";
 import { Map, MapPin } from "lucide-react";
-import Sidebar from "../component/leftbar";
+import Sidebar from "../../component/leftbar";
 import { useState,useEffect }  from "react";
 
 

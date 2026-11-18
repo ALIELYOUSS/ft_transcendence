@@ -38,7 +38,33 @@
   --ring: 44 86% 56%;
 }
 
+.custom-profile-marker {
+  background: transparent;
+  border: none;
+}
 
+.profile-pin {
+  width: 52px;
+  height: 52px;
+  position: relative;
+  border: 3px solid white;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: #efb92d;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-pin img {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  transform: rotate(45deg);
+  border: 2px solid white;
+}
 
 @theme inline {
   --color-background: var(--background);
