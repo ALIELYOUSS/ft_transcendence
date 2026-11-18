@@ -9,9 +9,10 @@ type AgendaCalendarViewProps = {
   events: CalendarEvent[];
   currentUserId: string;
   getAttendeeCount: (event: CalendarEvent) => number;
+  onEventSelect: (event: CalendarEvent) => void;
 };
 
-export function AgendaCalendarView({ days, events, currentUserId, getAttendeeCount }: AgendaCalendarViewProps) {
+export function AgendaCalendarView({ days, events, currentUserId, getAttendeeCount, onEventSelect }: AgendaCalendarViewProps) {
   return (
     <div className="divide-y divide-[#edf0f5]">
       {days.map((day) => {
@@ -25,15 +26,18 @@ export function AgendaCalendarView({ days, events, currentUserId, getAttendeeCou
                 const color = findEventColor(event, currentUserId);
                 const isMine = event.user.id === currentUserId;
                 return (
-                  <div
+                  <button
                     key={event.id}
-                    className={`flex w-full items-center gap-3 rounded border px-2 py-1.5 text-left ${color.event}`}
+                    type="button"
+                    disabled={!isMine}
+                    onClick={() => onEventSelect(event)}
+                    className={`flex w-full items-center gap-3 rounded border px-2 py-1.5 text-left ${color.event} ${isMine ? "cursor-pointer" : "cursor-default"}`}
                   >
                     <span className="text-[10px]">{displayTime(event.start)} - {displayTime(event.end)}</span>
                     <span className="truncate text-xs font-semibold">{event.title}</span>
                     <span className="text-[10px]">{isMine ? "You" : event.user.name ?? "Friend"} · {event.category} · {getAttendeeCount(event)}/{event.capacity}</span>
                     <span className="ml-auto hidden truncate text-[10px] opacity-70 sm:block">{event.location}</span>
-                  </div>
+                  </button>
                 );
               })}
               {dayEvents.length === 0 && (

@@ -1,7 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import type { CalendarView } from "./calendar-utils";
 
 type CalendarHeaderProps = {
@@ -11,6 +11,7 @@ type CalendarHeaderProps = {
   onToday: () => void;
   onShift: (amount: number) => void;
   onViewChange: (view: CalendarView) => void;
+  onCreateSlot: () => void;
 };
 
 export function CalendarHeader({
@@ -20,6 +21,7 @@ export function CalendarHeader({
   onToday,
   onShift,
   onViewChange,
+  onCreateSlot,
 }: CalendarHeaderProps) {
   return (
     <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -31,6 +33,7 @@ export function CalendarHeader({
         <p className="text-[10px] text-[#767d8d]">{periodLabel}</p>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
+        <button type="button" onClick={onCreateSlot} className="flex items-center gap-1.5 rounded-md bg-[#efb92d] px-3 py-2 text-xs font-semibold text-[#282313] hover:bg-[#e7ad1d]"><Plus size={14} /> New slot</button>
         <button type="button" onClick={onToday} className="rounded-md border border-[#dfe3ed] px-3 py-2 text-xs font-medium hover:bg-[#f6f7fb]">Today</button>
         <button type="button" aria-label="Previous period" onClick={() => onShift(-1)} className="grid size-8 place-items-center rounded-md border border-[#dfe3ed] hover:bg-[#f6f7fb]"><ChevronLeft size={16} /></button>
         <button type="button" aria-label="Next period" onClick={() => onShift(1)} className="grid size-8 place-items-center rounded-md border border-[#dfe3ed] hover:bg-[#f6f7fb]"><ChevronRight size={16} /></button>
