@@ -4,10 +4,12 @@ import { addDays, addWeeks, format, startOfWeek } from "date-fns";
 import { useEffect, useState } from "react";
 import { AgendaCalendarView } from "./agenda-calendar-view";
 import { CalendarHeader } from "./calendar-header";
-import { getAttendeeCount as countAttendees } from "./calendar-utils";
+import { dateKey, defaultStartTime, getAttendeeCount as countAttendees, pad } from "./calendar-utils";
 import type { CalendarEvent, CalendarView } from "./calendar-utils";
-import { getCalendarSlots } from "./calendar-api";
+import { deleteCalendarSlot, getCalendarSlots, saveCalendarSlot } from "./calendar-api";
 import { WeekCalendarView } from "./week-calendar-view";
+import { SlotDialog } from "./slot-dialog";
+import type { FormEventHandler } from "react";
 
 const EMPTY_USER_ID = "";
 
@@ -18,6 +20,14 @@ export function WeekDayCalendar() {
   const [view, setView] = useState<CalendarView>("week");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [slotDraft, setSlotDraft] = useState<CalendarEvent | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  async function refreshSlots() {
+    const result = await getCalendarSlots();
+    setCurrentUserId(result.currentUserId);
+    setEvents(result.events);
+  }
 
   useEffect(() => {
     let active = true;
@@ -44,6 +54,64 @@ export function WeekDayCalendar() {
   const periodLabel = `${format(days[0], "MMM d")} – ${format(days[6], "MMM d, yyyy")}`;
   const attendeeCount = (event: CalendarEvent) => countAttendees(event);
 
+  function openNewSlot() {
+    const today = new Date();
+    let start = defaultStartTime(today);
+    let date = today;
+    if (!start || start > "22:00") {
+      date = addDays(today, 1);
+      start = defaultStartTime(date) ?? "10:00";
+    }
+
+    const [hour, minute] = start.split(":").map(Number);
+    const end = `${pad(hour + 1)}:${pad(minute)}`;
+    setSlotDraft({
+      id: "",
+      title: "",
+      date: dateKey(date),
+      start,
+      end,
+      location: "",
+      category: "Social",
+      capacity: 1,
+      joinedCount: 0,
+      user: { id: currentUserId, name: "demo-user" },
+    });
+  }
+
+  const handleSave: FormEventHandler<HTMLFormElement> = async (formEvent) => {
+    formEvent.preventDefault();
+    if (!slotDraft) return;
+
+    setIsSaving(true);
+    setError(null);
+    try {
+      await saveCalendarSlot(slotDraft, currentUserId, Boolean(slotDraft.id));
+      await refreshSlots();
+      setSlotDraft(null);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Could not save slot");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  async function handleDelete() {
+    if (!slotDraft?.id) return;
+
+    setIsSaving(true);
+    setError(null);
+    try {
+      await deleteCalendarSlot(slotDraft.id);
+      await refreshSlots();
+      setSlotDraft(null);
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : "Could not delete slot");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   return (
     <>
       {error && <p role="alert" className="mb-3 rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
@@ -55,6 +123,7 @@ export function WeekDayCalendar() {
         onToday={() => setSelectedDate(new Date())}
         onShift={(amount) => setSelectedDate((current) => addWeeks(current, amount))}
         onViewChange={setView}
+        onCreateSlot={openNewSlot}
       />
       {view === "week" ? (
         <WeekCalendarView
@@ -62,6 +131,9 @@ export function WeekDayCalendar() {
           events={events}
           currentUserId={currentUserId}
           getAttendeeCount={attendeeCount}
+          onEventSelect={(event) => {
+            if (event.user.id === currentUserId) setSlotDraft({ ...event });
+          }}
         />
       ) : (
         <AgendaCalendarView
@@ -69,6 +141,20 @@ export function WeekDayCalendar() {
           events={events}
           currentUserId={currentUserId}
           getAttendeeCount={attendeeCount}
+          onEventSelect={(event) => {
+            if (event.user.id === currentUserId) setSlotDraft({ ...event });
+          }}
+        />
+      )}
+      {slotDraft && (
+        <SlotDialog
+          draft={slotDraft}
+          isEditing={Boolean(slotDraft.id)}
+          isSaving={isSaving}
+          onDraftChange={setSlotDraft}
+          onClose={() => setSlotDraft(null)}
+          onSave={handleSave}
+          onDelete={handleDelete}
         />
       )}
     </>

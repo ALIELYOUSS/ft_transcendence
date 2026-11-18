@@ -71,3 +71,40 @@ export async function getCalendarSlots(): Promise<{ currentUserId: string; event
     events: data.slots.map(toCalendarEvent),
   };
 }
+
+export async function saveCalendarSlot(
+  event: CalendarEvent,
+  currentUserId: string,
+  isEditing: boolean,
+): Promise<void> {
+  const response = await fetch(
+    isEditing ? `${apiBaseUrl}/slots/${encodeURIComponent(event.id)}` : `${apiBaseUrl}/slots`,
+    {
+      method: isEditing ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: event.title,
+        location: event.location,
+        category: event.category,
+        capacityTarget: event.capacity,
+        startAt: new Date(`${event.date}T${event.start}:00`).toISOString(),
+        endAt: new Date(`${event.date}T${event.end}:00`).toISOString(),
+        hostId: currentUserId,
+      }),
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(`Slot request failed (${response.status} ${response.statusText})`);
+  }
+}
+
+export async function deleteCalendarSlot(id: string): Promise<void> {
+  const response = await fetch(`${apiBaseUrl}/slots/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+
+  if (!response.ok) {
+    throw new Error(`Delete request failed (${response.status} ${response.statusText})`);
+  }
+}

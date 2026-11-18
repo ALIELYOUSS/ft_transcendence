@@ -12,9 +12,10 @@ type SlotDialogProps = {
   onClose: () => void;
   onSave: FormEventHandler<HTMLFormElement>;
   onDelete: () => void;
+  isSaving: boolean;
 };
 
-export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, onDelete }: SlotDialogProps) {
+export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, onDelete, isSaving }: SlotDialogProps) {
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <form role="dialog" aria-modal="true" aria-labelledby="slot-dialog-title" onSubmit={onSave} className="w-full max-w-sm rounded-lg bg-white p-5 shadow-xl">
@@ -37,10 +38,10 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
           </div>
         </div>
         <div className="mt-5 flex items-center justify-between">
-          {isEditing ? <button type="button" onClick={onDelete} className="flex items-center gap-1 text-xs font-semibold text-rose-600"><Trash2 size={14} /> Delete</button> : <span />}
+          {isEditing ? <button type="button" onClick={onDelete} disabled={isSaving} className="flex items-center gap-1 text-xs font-semibold text-rose-600 disabled:opacity-50"><Trash2 size={14} /> Delete</button> : <span />}
           <div className="flex gap-2">
-            <button type="button" onClick={onClose} className="rounded border border-[#dfe3ed] px-3 py-2 text-xs">Cancel</button>
-            <button type="submit" disabled={draft.end <= draft.start} className="rounded bg-[#efb92d] px-3 py-2 text-xs font-semibold disabled:opacity-50">{isEditing ? "Save" : "Create slot"}</button>
+            <button type="button" onClick={onClose} disabled={isSaving} className="rounded border border-[#dfe3ed] px-3 py-2 text-xs disabled:opacity-50">Cancel</button>
+            <button type="submit" disabled={isSaving || draft.end <= draft.start} className="rounded bg-[#efb92d] px-3 py-2 text-xs font-semibold disabled:opacity-50">{isSaving ? "Saving..." : isEditing ? "Save" : "Create slot"}</button>
           </div>
         </div>
       </form>
