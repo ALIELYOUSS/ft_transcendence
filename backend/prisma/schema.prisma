@@ -98,7 +98,12 @@ model Slot {
   id             String            @id @default(uuid()) @db.Uuid
   hostId         String            @map("host_id") @db.Uuid
   title          String
-  location       String
+  locationName   String            @map("location_name")
+  locationX      Float?            @map("location_x")
+  locationY      Float?            @map("location_y")
+  category       String            @default("General")
+  startAt        DateTime          @map("start_at")
+  endAt          DateTime          @map("end_at")
   capacityTarget Int               @map("capacity_target")
   status         SlotStatus        @default(OPEN)
   expiresAt      DateTime          @map("expires_at")
