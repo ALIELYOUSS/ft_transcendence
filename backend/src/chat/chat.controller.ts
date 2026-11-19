@@ -39,5 +39,16 @@ export class ChatController
         //const userId = req.user.sub;
         return this.chatService.sendMessage(message, userId, chatId);
     }
+    @Get(':chatId')
+    getChatDetails(
+      @Param('chatId') chatId: string,
+      @Req() req: AuthenticatedRequest,
+    ) {
+      const userId = this.config.get<string>('TEST_USER_ID');
 
+      if (!userId)
+        throw new Error('TEST_USER_ID is not configured.');
+
+      return this.chatService.getChatDetails(chatId, userId);
+    }
 }

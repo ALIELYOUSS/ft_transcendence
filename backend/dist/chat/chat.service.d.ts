@@ -56,4 +56,13 @@ export declare class ChatService {
         chatId: string;
         senderId: string;
     }[]>;
+    getChatDetails(chatId: string, userId: string): Promise<{
+        id: string;
+        title: string;
+        isActive: boolean;
+        participants: {
+            id: string;
+            username: string;
+        }[];
+    }>;
 }

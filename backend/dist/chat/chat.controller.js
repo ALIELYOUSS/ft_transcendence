@@ -36,6 +36,12 @@ let ChatController = class ChatController {
             throw new Error('TEST_USER_ID is not configured.');
         return this.chatService.sendMessage(message, userId, chatId);
     }
+    getChatDetails(chatId, req) {
+        const userId = this.config.get('TEST_USER_ID');
+        if (!userId)
+            throw new Error('TEST_USER_ID is not configured.');
+        return this.chatService.getChatDetails(chatId, userId);
+    }
 };
 exports.ChatController = ChatController;
 __decorate([
@@ -55,6 +61,14 @@ __decorate([
     __metadata("design:paramtypes", [String, send_messgae_dto_js_1.SendMessageDto, Object]),
     __metadata("design:returntype", void 0)
 ], ChatController.prototype, "sendMessage", null);
+__decorate([
+    (0, common_1.Get)(':chatId'),
+    __param(0, (0, common_1.Param)('chatId')),
+    __param(1, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", void 0)
+], ChatController.prototype, "getChatDetails", null);
 exports.ChatController = ChatController = __decorate([
     (0, common_1.Controller)('chat'),
     __metadata("design:paramtypes", [chat_service_js_1.ChatService,

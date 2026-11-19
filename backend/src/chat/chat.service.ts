@@ -223,5 +223,45 @@ export class ChatService {
       },
     });
   }
+
+  async getChatDetails(chatId: string, userId: string) {
+    const participant = await this.findChatParticipant(chatId, userId);
+
+    if (!participant)
+      throw new ForbiddenException('You are not a participant in this chat');
+
+    const chat = await this.prisma.groupChat.findUnique({
+      where: { id: chatId },
+      select: {
+        id: true,
+        isActive: true,
+        slot: {
+          select: {
+            title: true,
+          },
+        },
+        participants: {
+          select: {
+            user: {
+              select: {
+                id: true,
+                username: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!chat)
+      throw new NotFoundException('Chat not found');
+
+    return {
+      id: chat.id,
+      title: chat.slot.title,
+      isActive: chat.isActive,
+      participants: chat.participants.map((p) => p.user),
+    };
+  }
 }
 

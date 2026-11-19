@@ -25,5 +25,14 @@ export declare class ChatController {
         chatId: string;
         senderId: string;
     }>;
+    getChatDetails(chatId: string, req: AuthenticatedRequest): Promise<{
+        id: string;
+        title: string;
+        isActive: boolean;
+        participants: {
+            id: string;
+            username: string;
+        }[];
+    }>;
 }
 export {};
