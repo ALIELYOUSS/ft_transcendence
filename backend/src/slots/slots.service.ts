@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { CreateSlotDto } from './dto/create-slot.dto';
+import { CreateSlotDto, Place } from './dto/create-slot.dto';
 import { UpdateSlotDto } from './dto/update-slot.dto';
 
 const DEMO_USER_ID = '10000000-0000-4000-8000-000000000001';
@@ -8,7 +8,7 @@ const DEMO_USER_ID = '10000000-0000-4000-8000-000000000001';
 type SlotRecord = {
   id: string;
   title: string;
-  location: string;
+  location: Place;
   category: string;
   startAt: string;
   endAt: string;
@@ -38,7 +38,7 @@ export class SlotsService {
     const slot: SlotRecord = {
       id: randomUUID(),
       title: dto.title,
-      location: dto.location ?? '',
+      location: dto.location,
       category: dto.category ?? 'General',
       startAt: startAt.toISOString(),
       endAt: endAt.toISOString(),
@@ -53,6 +53,7 @@ export class SlotsService {
     };
 
     this.slots.push(slot);
+    console.log(slot);
     return slot;
   }
 
@@ -76,7 +77,7 @@ export class SlotsService {
     this.validateSlotTime(startAt, endAt);
 
     slot.title = dto.title ?? slot.title;
-    slot.location = dto.location ?? slot.location;
+    if (dto.location) slot.location = dto.location;
     slot.category = dto.category ?? slot.category;
     slot.capacityTarget = dto.capacityTarget ?? slot.capacityTarget;
     slot.startAt = startAt.toISOString();

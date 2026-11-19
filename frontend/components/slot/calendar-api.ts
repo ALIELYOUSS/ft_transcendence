@@ -1,9 +1,9 @@
-import type { CalendarEvent } from "./calendar-utils";
+import type { CalendarEvent, Place } from "./calendar-utils";
 
 type ApiSlot = {
   id: string;
   title: string;
-  location: string;
+  location: Place;
   category: string;
   startAt: string;
   endAt: string;
@@ -77,6 +77,10 @@ export async function saveCalendarSlot(
   currentUserId: string,
   isEditing: boolean,
 ): Promise<void> {
+  if (!event.location) {
+    throw new Error("Select a location before saving the slot");
+  }
+
   const response = await fetch(
     isEditing ? `${apiBaseUrl}/slots/${encodeURIComponent(event.id)}` : `${apiBaseUrl}/slots`,
     {

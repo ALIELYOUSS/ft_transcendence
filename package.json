@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "leaflet-control-geocoder": "^42.0.0"
+  }
+}
