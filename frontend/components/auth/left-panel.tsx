@@ -1,3 +1,5 @@
+import Image from 'next/image';
+
 export function LeftPanel() {
   return (
     <div className="relative h-[420px] w-full shrink-0 overflow-hidden bg-[var(--color-role-base)] md:h-screen md:w-[565.44px]">
@@ -20,14 +22,11 @@ export function LeftPanel() {
       <div className="relative z-10 flex h-full flex-col justify-between p-8">
         <div className="flex items-center gap-2">
           <div className="h-[48px] w-[48px] overflow-hidden rounded-lg border border-[var(--color-role-border)] bg-[var(--color-role-black)]">
-            
-                <img    src="/logo.png"
-                        alt="WeMeet logo" 
-                        width={48} 
-                        height={48} />
-            </div>
-
-            <span className="text-sm">We<span className="text-[var(--color-role-amber)]">Meet</span></span>
+            <Image src="/logo.png" alt="WeMeet logo" width={48} height={48} />
+          </div>
+          <span className="text-sm">
+            We<span className="text-[var(--color-role-amber)]">Meet</span>
+          </span>
         </div>
 
         <div>
@@ -42,21 +41,14 @@ export function LeftPanel() {
           <p className="mt-4 max-w-xs text-sm text-[var(--color-role-subtext)]">
             Create a slot, invite your circle, and turn shared interests into plans.
           </p>
-
         </div>
 
         <div className="flex items-center gap-2 text-xs text-[var(--color-role-subtext)]">
           <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-role-white)]" />
-        
           <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-role-border)]" />
-        
           <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-role-border)]" />
         </div>
-      
-        </div>
-
+      </div>
     </div>
   );
 }
-
-export { LeftPanel as left_panel };

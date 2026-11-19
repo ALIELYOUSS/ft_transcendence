@@ -1,9 +1,10 @@
-import { Login } from "@/components/login/login";
+import { AuthLayout } from '@/components/auth/auth-layout';
+import { LoginCard } from '@/components/login/login-card';
 
 export default function LoginPage() {
   return (
-    <div className="bg-white h-screen w-screen">
-        <Login />
-    </div>
-  )
+    <AuthLayout>
+      <LoginCard />
+    </AuthLayout>
+  );
 }

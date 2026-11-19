@@ -1,11 +1,7 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import {
-  INTEREST_CATEGORIES,
-  INTERESTS,
-  InterestCategory,
-} from "./signup-interests";
+import { useState } from 'react';
+import { INTEREST_CATEGORIES, INTERESTS, InterestCategory } from './signup-interests';
 
 type InterestPickerProps = {
   value: string[];
@@ -13,13 +9,11 @@ type InterestPickerProps = {
 };
 
 export function InterestPicker({ value, onChange }: InterestPickerProps) {
-  const [activeCategory, setActiveCategory] = useState<InterestCategory>("Creative");
+  const [activeCategory, setActiveCategory] = useState<InterestCategory>('Creative');
 
   function toggleInterest(interest: string) {
     onChange(
-      value.includes(interest)
-        ? value.filter((item) => item !== interest)
-        : [...value, interest],
+      value.includes(interest) ? value.filter(item => item !== interest) : [...value, interest]
     );
   }
 
@@ -42,7 +36,7 @@ export function InterestPicker({ value, onChange }: InterestPickerProps) {
         role="tablist"
         aria-label="Interest categories"
       >
-        {INTEREST_CATEGORIES.map((category) => (
+        {INTEREST_CATEGORIES.map(category => (
           <button
             key={category}
             type="button"
@@ -51,8 +45,8 @@ export function InterestPicker({ value, onChange }: InterestPickerProps) {
             onClick={() => setActiveCategory(category)}
             className={`flex-1 rounded-md px-2 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#f8b50e] ${
               activeCategory === category
-                ? "bg-[#f8b50e] text-black"
-                : "text-black/55 hover:text-black"
+                ? 'bg-[#f8b50e] text-black'
+                : 'text-black/55 hover:text-black'
             }`}
           >
             {category}
@@ -61,7 +55,7 @@ export function InterestPicker({ value, onChange }: InterestPickerProps) {
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2 rounded-lg border border-[#E8E4D8] p-3">
-        {INTERESTS[activeCategory].map((interest) => {
+        {INTERESTS[activeCategory].map(interest => {
           const selected = value.includes(interest);
           return (
             <button
@@ -71,11 +65,11 @@ export function InterestPicker({ value, onChange }: InterestPickerProps) {
               onClick={() => toggleInterest(interest)}
               className={`rounded-full border px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#f8b50e] ${
                 selected
-                  ? "border-[#f8b50e] bg-[#f8b50e] text-black"
-                  : "border-[#E8E4D8] bg-white text-black/65 hover:border-[#f8b50e]"
+                  ? 'border-[#f8b50e] bg-[#f8b50e] text-black'
+                  : 'border-[#E8E4D8] bg-white text-black/65 hover:border-[#f8b50e]'
               }`}
             >
-              {selected ? "✓ " : "+ "}
+              {selected ? '✓ ' : '+ '}
               {interest}
             </button>
           );

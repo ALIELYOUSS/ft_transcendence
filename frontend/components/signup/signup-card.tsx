@@ -1,12 +1,14 @@
 'use client';
 
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import Image from 'next/image';
+import { AuthPrompt } from '@/components/auth/auth-prompt';
 import { GoogleButton } from '@/components/auth/google-button';
+import { LegalNotice } from '@/components/auth/legal-notice';
 import { PrimaryButton } from '@/components/auth/primary-button';
-import { FormEvent, useState } from 'react';
 import { InterestPicker } from './interest-picker';
-import { LegalNotice } from './legal-notice';
 import { SignupFields } from './signup-fields';
-import { SignupPrompt } from './signup-prompt';
 
 export function SignupCard() {
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
@@ -54,7 +56,7 @@ export function SignupCard() {
 
   return (
     <div className="flex w-[590px] max-w-full flex-col items-center rounded-xl border-2 border-[#E8E4D8] bg-white/75 px-8 py-8 shadow-sm backdrop-blur-sm">
-      <img
+      <Image
         src="/logo.png"
         alt="WeMeet logo"
         width={72}
@@ -91,8 +93,8 @@ export function SignupCard() {
       </form>
 
       <div className="mt-6 space-y-2">
-        <SignupPrompt />
-        <LegalNotice />
+        <AuthPrompt question="Already have an account?" linkText="Sign in" href="/auth/login" />
+        <LegalNotice action="signing up" />
       </div>
     </div>
   );
