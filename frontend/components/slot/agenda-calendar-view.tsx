@@ -36,7 +36,7 @@ export function AgendaCalendarView({ days, events, currentUserId, getAttendeeCou
                     <span className="text-[10px]">{displayTime(event.start)} - {displayTime(event.end)}</span>
                     <span className="truncate text-xs font-semibold">{event.title}</span>
                     <span className="text-[10px]">{isMine ? "You" : event.user.name ?? "Friend"} · {event.category} · {getAttendeeCount(event)}/{event.capacity}</span>
-                    <span className="ml-auto hidden truncate text-[10px] opacity-70 sm:block">{event.location}</span>
+                    <span className="ml-auto hidden truncate text-[10px] opacity-70 sm:block">{event.location?.name}</span>
                   </button>
                 );
               })}

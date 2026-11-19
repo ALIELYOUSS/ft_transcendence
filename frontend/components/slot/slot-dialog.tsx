@@ -1,9 +1,11 @@
+
 "use client";
 
+import { useEffect, useState } from "react";
 import type { FormEventHandler } from "react";
 import { Trash2, X } from "lucide-react";
 import { dateKey, HALF_HOUR_MINUTES, meetingCategories } from "./calendar-utils";
-import type { CalendarEvent } from "./calendar-utils";
+import type { CalendarEvent, Place } from "./calendar-utils";
 
 type SlotDialogProps = {
   draft: CalendarEvent;
@@ -16,6 +18,60 @@ type SlotDialogProps = {
 };
 
 export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, onDelete, isSaving }: SlotDialogProps) {
+  const [query, setQuery] = useState(draft.location?.name ?? "");
+  const [suggestions, setSuggestions] = useState<Place[]>([]);
+
+  useEffect(() => {
+    if (query.trim().length < 2) {
+      setSuggestions([]);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const timeout = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ q: query, limit: "6" });
+
+        const response = await fetch(
+          `https://photon.komoot.io/api/?${params}`,
+          { signal: controller.signal }
+        );
+
+        if (!response.ok) throw new Error("Place search failed");
+
+        const data: { features: Array<{ geometry: { coordinates: [number, number] }; properties: { name?: string; city?: string; country?: string } }> } = await response.json();
+
+        setSuggestions(
+          data.features.map((feature: any) => {
+            const [x, y] = feature.geometry.coordinates;
+            const properties = feature.properties;
+
+            return {
+              name: [properties.name, properties.city, properties.country]
+                .filter(Boolean)
+                .filter((value: string, index: number, array: string[]) =>
+                  array.indexOf(value) === index
+                )
+                .join(", "),
+              x,
+              y,
+            };
+          })
+        );
+      } catch (error) {
+        if ((error as Error).name !== "AbortError") {
+          setSuggestions([]);
+        }
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [query]);
+
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <form role="dialog" aria-modal="true" aria-labelledby="slot-dialog-title" onSubmit={onSave} className="w-full max-w-sm rounded-lg bg-white p-5 shadow-xl">
@@ -28,7 +84,44 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
         </div>
         <div className="space-y-3">
           <label className="block text-xs font-semibold">Title<input required maxLength={70} value={draft.title} onChange={(event) => onDraftChange({ ...draft, title: event.target.value })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal outline-none focus:border-[#efb92d]" /></label>
-          <label className="block text-xs font-semibold">Location<input maxLength={80} value={draft.location} onChange={(event) => onDraftChange({ ...draft, location: event.target.value })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal outline-none focus:border-[#efb92d]" /></label>
+
+          {/* Location autocomplete */}
+          <div className="relative">
+            <label htmlFor="slot-location" className="block text-xs font-semibold">Location</label>
+            <input
+              id="slot-location"
+              maxLength={80}
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                onDraftChange({ ...draft, location: null });
+              }}
+              placeholder="Search and select a place..."
+              autoComplete="off"
+              className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal outline-none focus:border-[#efb92d]"
+            />
+
+            {suggestions.length > 0 && (
+              <ul className="absolute left-0 top-full z-[100] mt-1 max-h-48 w-full overflow-y-auto rounded border border-[#dfe3ed] bg-white shadow-lg">
+                {suggestions.map((place, index) => (
+                  <li key={`${place.x}-${place.y}-${index}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuery(place.name);
+                        onDraftChange({ ...draft, location: place });
+                        setSuggestions([]);
+                      }}
+                      className="w-full border-b border-[#f0f0f0] px-3 py-2 text-left text-xs last:border-0 hover:bg-[#f8f7f3]"
+                    >
+                      {place.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
           <label className="block text-xs font-semibold">Meeting purpose<select required value={draft.category} onChange={(event) => onDraftChange({ ...draft, category: event.target.value })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] bg-white px-2 text-sm font-normal">{meetingCategories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
           <label className="block text-xs font-semibold">Maximum attendees<input required type="number" min="1" value={draft.capacity} onChange={(event) => onDraftChange({ ...draft, capacity: Math.max(1, Number(event.target.value) || 1) })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal outline-none focus:border-[#efb92d]" /></label>
           <label className="block text-xs font-semibold">Date<input required type="date" min={dateKey(new Date())} value={draft.date} onChange={(event) => onDraftChange({ ...draft, date: event.target.value })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal outline-none focus:border-[#efb92d]" /></label>
@@ -41,7 +134,7 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
           {isEditing ? <button type="button" onClick={onDelete} disabled={isSaving} className="flex items-center gap-1 text-xs font-semibold text-rose-600 disabled:opacity-50"><Trash2 size={14} /> Delete</button> : <span />}
           <div className="flex gap-2">
             <button type="button" onClick={onClose} disabled={isSaving} className="rounded border border-[#dfe3ed] px-3 py-2 text-xs disabled:opacity-50">Cancel</button>
-            <button type="submit" disabled={isSaving || draft.end <= draft.start} className="rounded bg-[#efb92d] px-3 py-2 text-xs font-semibold disabled:opacity-50">{isSaving ? "Saving..." : isEditing ? "Save" : "Create slot"}</button>
+            <button type="submit" disabled={isSaving || draft.end <= draft.start || (query.trim() !== "" && !draft.location)} className="rounded bg-[#efb92d] px-3 py-2 text-xs font-semibold disabled:opacity-50">{isSaving ? "Saving..." : isEditing ? "Save" : "Create slot"}</button>
           </div>
         </div>
       </form>
