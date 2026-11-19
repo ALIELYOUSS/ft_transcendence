@@ -2,7 +2,7 @@
 "use client";
 
 import Map from "@/components/map/Map";
-import Sidebar from "../../component/leftbar";
+import Sidebar from "@/components/layout/leftbar";
 
 export default function MapPage() {
   return (
