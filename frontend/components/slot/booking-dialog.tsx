@@ -34,7 +34,7 @@ export function BookingDialog({ event, attendeeCount, isBooked, onClose, onJoin,
           <dt className="text-[#767d8d]">Purpose</dt><dd className="font-medium">{event.category}</dd>
           <dt className="text-[#767d8d]">Date</dt><dd className="font-medium">{format(new Date(`${event.date}T00:00:00`), "EEE, MMM d, yyyy")}</dd>
           <dt className="text-[#767d8d]">Time</dt><dd className="font-medium">{displayTime(event.start)} – {displayTime(event.end)}</dd>
-          <dt className="text-[#767d8d]">Location</dt><dd className="font-medium">{event.location || "Not specified"}</dd>
+          <dt className="text-[#767d8d]">Location</dt><dd className="font-medium">{event.location?.name || "Not specified"}</dd>
         </dl>
 
         <div className="mt-4 flex items-center justify-between rounded-md border border-[#ece5dc] px-3 py-2.5">

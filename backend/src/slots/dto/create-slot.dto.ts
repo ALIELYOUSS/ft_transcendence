@@ -1,5 +1,25 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsDateString, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+
+export class Place {
+  @ApiProperty()
+  @IsString()
+  @MaxLength(80)
+  name: string;
+
+  @ApiProperty({ minimum: -180, maximum: 180 })
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  x: number;
+
+  @ApiProperty({ minimum: -90, maximum: 90 })
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  y: number;
+}
 
 export class CreateSlotDto {
   @ApiProperty()
@@ -7,11 +27,11 @@ export class CreateSlotDto {
   @MaxLength(70)
   title: string;
 
-  @ApiProperty({ required: false, default: '' })
-  @IsString()
-  @MaxLength(80)
-  @IsOptional()
-  location?: string;
+  @ApiProperty({ type: Place })
+  @IsObject()
+  @ValidateNested()
+  @Type(() => Place)
+  location: Place;
 
   @ApiProperty({ required: false, default: 'General' })
   @IsString()

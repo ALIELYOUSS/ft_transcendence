@@ -1,6 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
+import { useEffect, useRef } from "react";
 import {
   dateKey,
   displayTime,
@@ -22,23 +23,33 @@ type WeekCalendarViewProps = {
 };
 
 export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount, onEventSelect }: WeekCalendarViewProps) {
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, index) => FIRST_HOUR + index);
   const halfHourSlots = Array.from({ length: hours.length * 2 }, (_, index) => {
     const minutes = FIRST_HOUR * 60 + index * HALF_HOUR_MINUTES;
     return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
   });
 
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const desiredTop = (15 - FIRST_HOUR) * HOUR_HEIGHT - 44;
+    container.scrollTop = Math.min(desiredTop, container.scrollHeight - container.clientHeight);
+  }, []);
+
   return (
-    <div className="overflow-x-auto">
+    <div className="mx-auto w-full max-w-6xl px-3 py-3 sm:px-5">
+      <div ref={scrollContainerRef} tabIndex={0} aria-label="Weekly calendar time grid" className="max-h-[min(70vh,860px)] overflow-auto rounded-xl border border-[#e4e7ef] bg-white shadow-[0_6px_22px_rgba(37,42,55,0.06)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#efb92d]">
       <div className="min-w-[760px]">
-        <div className="grid grid-cols-[58px_repeat(7,minmax(0,1fr))] border-b border-[#edf0f5]">
-          <div />
+        <div className="sticky top-0 z-30 grid grid-cols-[58px_repeat(7,minmax(0,1fr))] border-b border-[#e5e8f0] bg-[#f5f6fb] shadow-[0_2px_5px_rgba(37,42,55,0.06)]">
+          <div className="bg-[#f5f6fb]" />
           {days.map((day) => {
             const isToday = dateKey(day) === dateKey(new Date());
             return (
-              <div key={dateKey(day)} className={`border-l border-[#edf0f5] py-2 text-center ${isToday ? "bg-[#fff4d5]" : ""}`}>
-                <div className="text-[9px] font-bold uppercase text-[#82899a]">{format(day, "EEE")}</div>
-                <div className={`mx-auto mt-1 grid size-7 place-items-center rounded-full text-xs font-semibold ${isToday ? "bg-[#efb92d] text-[#282313]" : "text-[#343b4b]"}`}>{format(day, "dd")}</div>
+              <div key={dateKey(day)} className={`border-l border-[#e5e8f0] py-2 text-center ${isToday ? "bg-[#fff2cc]" : "bg-[#f5f6fb]"}`}>
+                <div className="text-[9px] font-bold uppercase text-[#667087]">{format(day, "EEE")}</div>
+                <div className={`mx-auto mt-1 grid size-7 place-items-center rounded-full text-xs font-bold ${isToday ? "bg-[#efb92d] text-[#282313]" : "text-[#343b4b]"}`}>{format(day, "dd")}</div>
               </div>
             );
           })}
@@ -47,14 +58,15 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
           <div>
             {hours.map((hour) => (
               <div key={hour} style={{ height: HOUR_HEIGHT }} className="relative border-b border-[#edf0f5] pr-2 text-right text-[9px] text-[#82899a]">
-                <span className="absolute -top-1.5 right-2">{displayTime(`${pad(hour)}:00`)}</span>
+                <span className={`absolute right-2 ${hour === FIRST_HOUR ? "top-0" : "-top-1.5"}`}>{displayTime(`${pad(hour)}:00`)}</span>
               </div>
             ))}
           </div>
-          {days.map((day) => {
+          {days.map((day, dayIndex) => {
             const dayKey = dateKey(day);
+            const isToday = dayKey === dateKey(new Date());
             return (
-              <div key={dayKey} style={{ height: hours.length * HOUR_HEIGHT }} className={`relative border-l border-[#edf0f5] ${dayKey === dateKey(new Date()) ? "bg-[#fffdf7]" : ""}`}>
+              <div key={dayKey} style={{ height: hours.length * HOUR_HEIGHT }} className={`relative border-l border-[#edf0f5] ${isToday ? "bg-[#fffaf0]" : dayIndex % 2 === 0 ? "bg-white" : "bg-[#fbfcff]"}`}>
                 {halfHourSlots.map((time) => (
                   <div
                     key={time}
@@ -68,15 +80,19 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
                   const [endHour, endMinute] = event.end.split(":").map(Number);
                   const top = ((startHour + startMinute / 60) - FIRST_HOUR) * HOUR_HEIGHT;
                   const height = Math.max(34, ((endHour + endMinute / 60) - (startHour + startMinute / 60)) * HOUR_HEIGHT - 3);
+                  const isCompact = height < 56;
                   const color = findEventColor(event, currentUserId);
                   const isMine = event.user.id === currentUserId;
                   const details = (
-                    <>
-                      <span className="block truncate text-[10px] font-bold">{event.title}</span>
-                      <span className="block truncate text-[9px]">{displayTime(event.start)} - {displayTime(event.end)}</span>
-                      <span className="block truncate text-[8px]">{isMine ? "You" : event.user.name ?? "Friend"} · {event.category} · {getAttendeeCount(event)}/{event.capacity}</span>
-                      {event.location && <span className="block truncate text-[9px] opacity-70">{event.location}</span>}
-                    </>
+                    <div className="min-w-0">
+                      <div className="flex items-start justify-between gap-1">
+                        <span className="min-w-0 truncate text-[10px] font-bold leading-tight">{event.title}</span>
+                        <span className="shrink-0 rounded bg-black/10 px-1 text-[8px] font-bold leading-4">{getAttendeeCount(event)}/{event.capacity}</span>
+                      </div>
+                      <span className="mt-0.5 block truncate text-[9px] leading-tight">{displayTime(event.start)} - {displayTime(event.end)}</span>
+                      {!isCompact && <span className="mt-1 block truncate text-[8px] leading-tight opacity-80">{event.location?.name ?? event.category}</span>}
+                      {!isCompact && <span className="mt-0.5 block truncate text-[8px] leading-tight opacity-75">Host: {isMine ? "You" : event.user.name ?? "Friend"}</span>}
+                    </div>
                   );
                   return (
                     <button
@@ -85,8 +101,9 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
                       disabled={!isMine}
                       onClick={() => onEventSelect(event)}
                       style={{ top, height }}
-                      className={`absolute left-1 right-1 z-10 overflow-hidden rounded-md border p-1.5 text-left ${color.event} ${isMine ? "cursor-pointer" : "cursor-default"}`}
+                      className={`absolute left-1 right-1 z-10 overflow-hidden rounded-lg border py-1.5 pl-2.5 pr-1.5 text-left shadow-[0_2px_8px_rgba(37,42,55,0.12)] transition duration-150 ${color.event} ${isMine ? "cursor-pointer hover:-translate-y-px hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#293044]" : "cursor-default"}`}
                     >
+                      <span aria-hidden="true" className={`absolute bottom-2 left-0 top-2 w-0.5 rounded-r ${isMine ? "bg-[#9b6500]" : "bg-[#aeb9d6]"}`} />
                       {details}
                     </button>
                   );
@@ -95,6 +112,11 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
             );
           })}
         </div>
+      </div>
+    </div>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-2 pt-3 text-[10px] font-medium text-[#687187]">
+        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#efb92d]" />Hosted by you</span>
+        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#293044]" />Friends&apos; slots</span>
       </div>
     </div>
   );

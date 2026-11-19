@@ -3,6 +3,7 @@ import { format } from "date-fns";
 export type CalendarView = "week" | "agenda";
 export type MeetingCategory = string;
 export type CalendarUser = { id: string; name?: string };
+export type Place = { name: string; x: number; y: number };
 
 export type CalendarEvent = {
   id: string;
@@ -10,7 +11,7 @@ export type CalendarEvent = {
   date: string;
   start: string;
   end: string;
-  location: string;
+  location: Place | null;
   category: MeetingCategory;
   capacity: number;
   joinedCount: number;
@@ -19,12 +20,12 @@ export type CalendarEvent = {
 
 export const FIRST_HOUR = 1;
 export const LAST_HOUR = 24;
-export const HOUR_HEIGHT = 44;
+export const HOUR_HEIGHT = 64;
 export const HALF_HOUR_MINUTES = 30;
 export const meetingCategories: MeetingCategory[] = ["Outdoor", "Fitness", "Culture", "Food & Drink", "Social"];
 export const slotColors = {
-  mine: { dot: "bg-[#efb92d]", event: "border-amber-300 bg-amber-100 text-amber-950" },
-  friend: { dot: "bg-indigo-400", event: "border-indigo-200 bg-indigo-100 text-indigo-950" },
+  mine: { dot: "bg-[#efb92d]", event: "border-[#e8a70c] bg-[#f7bb3d] text-[#282313]" },
+  friend: { dot: "bg-[#293044]", event: "border-[#293044] bg-[#293044] text-white" },
 };
 
 export const pad = (value: number) => String(value).padStart(2, "0");
@@ -32,7 +33,7 @@ export const dateKey = (date: Date) => format(date, "yyyy-MM-dd");
 
 export function displayTime(time: string) {
   const [hours, minutes] = time.split(":").map(Number);
-  return `${hours % 12 || 12}:${pad(minutes)} ${hours < 12 ? "AM" : "PM"}`;
+  return `${pad(hours % 12 || 12)}:${pad(minutes)} ${hours < 12 ? "AM" : "PM"}`;
 }
 
 export function isPastSlot(date: string, time: string) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import type { CalendarView } from "./calendar-utils";
 
 type CalendarHeaderProps = {
@@ -24,32 +24,37 @@ export function CalendarHeader({
   onCreateSlot,
 }: CalendarHeaderProps) {
   return (
-    <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <div className="flex items-center gap-2">
-          <h1 className="text-sm font-semibold">Weekly Meet Slots</h1>
-          <span className="rounded bg-[#eef1f5] px-1.5 py-0.5 text-[9px] font-bold text-[#586071]">W{format(selectedDate, "II")}</span>
+    <header className="mb-3 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#e5e8f0] bg-white px-4 py-3 shadow-[0_3px_14px_rgba(37,42,55,0.04)] sm:px-5">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#edf0ff] text-[#5364bd]"><CalendarDays size={18} /></span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-sm font-bold text-[#252a37]">Weekly Meet Slots</h1>
+            <span className="rounded-md bg-[#f0f2f8] px-1.5 py-0.5 text-[9px] font-bold text-[#586071]">W{format(selectedDate, "II")}</span>
+          </div>
+          <p className="mt-0.5 text-[10px] font-medium text-[#767d8d]">{periodLabel}</p>
         </div>
-        <p className="text-[10px] text-[#767d8d]">{periodLabel}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <button type="button" onClick={onCreateSlot} className="flex items-center gap-1.5 rounded-md bg-[#efb92d] px-3 py-2 text-xs font-semibold text-[#282313] hover:bg-[#e7ad1d]"><Plus size={14} /> New slot</button>
-        <button type="button" onClick={onToday} className="rounded-md border border-[#dfe3ed] px-3 py-2 text-xs font-medium hover:bg-[#f6f7fb]">Today</button>
-        <button type="button" aria-label="Previous period" onClick={() => onShift(-1)} className="grid size-8 place-items-center rounded-md border border-[#dfe3ed] hover:bg-[#f6f7fb]"><ChevronLeft size={16} /></button>
-        <button type="button" aria-label="Next period" onClick={() => onShift(1)} className="grid size-8 place-items-center rounded-md border border-[#dfe3ed] hover:bg-[#f6f7fb]"><ChevronRight size={16} /></button>
-        <div role="group" aria-label="Calendar view" className="flex rounded-md bg-[#eef1f5] p-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1 rounded-lg border border-[#e1e4ed] bg-[#fafbfe] p-1">
+          <button type="button" onClick={onToday} className="h-7 rounded-md px-2.5 text-[10px] font-semibold text-[#59647a] transition hover:bg-white hover:text-[#252a37]">Today</button>
+          <button type="button" aria-label="Previous period" onClick={() => onShift(-1)} className="grid size-7 place-items-center rounded-md text-[#59647a] transition hover:bg-white hover:text-[#252a37]"><ChevronLeft size={15} /></button>
+          <button type="button" aria-label="Next period" onClick={() => onShift(1)} className="grid size-7 place-items-center rounded-md text-[#59647a] transition hover:bg-white hover:text-[#252a37]"><ChevronRight size={15} /></button>
+        </div>
+        <div role="group" aria-label="Calendar view" className="flex rounded-lg bg-[#edf0f7] p-1">
           {(["week", "agenda"] as const).map((option) => (
             <button
               key={option}
               type="button"
               aria-pressed={view === option}
               onClick={() => onViewChange(option)}
-              className={`rounded px-2 py-1 text-[10px] font-semibold capitalize ${view === option ? "bg-white text-[#252a37] shadow-sm" : "text-[#767d8d]"}`}
+              className={`rounded-md px-2.5 py-1.5 text-[10px] font-semibold capitalize transition ${view === option ? "bg-white text-[#252a37] shadow-[0_1px_4px_rgba(37,42,55,0.12)]" : "text-[#767d8d] hover:text-[#252a37]"}`}
             >
               {option}
             </button>
           ))}
         </div>
+        <button type="button" onClick={onCreateSlot} className="flex h-9 items-center gap-1.5 rounded-lg bg-[#efb92d] px-3 text-[11px] font-bold text-[#282313] shadow-[0_2px_6px_rgba(205,145,0,0.2)] transition hover:-translate-y-px hover:bg-[#e7ad1d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b77d00]"><Plus size={14} /> New slot</button>
       </div>
     </header>
   );

@@ -58,7 +58,7 @@ export function WeekDayCalendar() {
     const today = new Date();
     let start = defaultStartTime(today);
     let date = today;
-    if (!start || start > "22:00") {
+    if (!start || start > "22:30") {
       date = addDays(today, 1);
       start = defaultStartTime(date) ?? "10:00";
     }
@@ -71,7 +71,7 @@ export function WeekDayCalendar() {
       date: dateKey(date),
       start,
       end,
-      location: "",
+      location: null,
       category: "Social",
       capacity: 1,
       joinedCount: 0,
