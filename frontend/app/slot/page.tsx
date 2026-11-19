@@ -1,7 +1,7 @@
 "use client";
 
 import { WeekDayCalendar } from "@/components/slot/week-day-calendar";
-import Sidebar from "../../component/leftbar";
+import Sidebar from "@/components/layout/leftbar";
 
 export default function Home() {
   return (
