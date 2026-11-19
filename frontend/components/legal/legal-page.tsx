@@ -1,3 +1,5 @@
+import Image from 'next/image';
+
 type LegalSection = {
   title: string;
   paragraphs: string[];
@@ -16,7 +18,7 @@ export function LegalPage({ title, intro, sections }: LegalPageProps) {
         <header className="mb-12 flex items-center justify-between gap-4">
           <a href="/auth/login" className="flex items-center gap-2 text-sm">
             <span className="h-7 w-7 overflow-hidden rounded-lg border border-[var(--color-role-border)] bg-[var(--color-role-black)]">
-              <img src="/logo.png" alt="WeMeet logo" width={28} height={28} />
+              <Image src="/logo.png" alt="WeMeet logo" width={28} height={28} />
             </span>
             <span>WeMeet</span>
           </a>

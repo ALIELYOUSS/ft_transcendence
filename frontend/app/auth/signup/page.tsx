@@ -1,9 +1,10 @@
-import { SignupPage } from "@/components/signup/signup";
+import { AuthLayout } from '@/components/auth/auth-layout';
+import { SignupCard } from '@/components/signup/signup-card';
 
-export default function Signup() {
+export default function SignupPage() {
   return (
-    <div className="bg-white h-screen w-screen">
-        <SignupPage />
-    </div>
-  )
+    <AuthLayout>
+      <SignupCard />
+    </AuthLayout>
+  );
 }
