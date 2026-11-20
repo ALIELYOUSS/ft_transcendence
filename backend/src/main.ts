@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
+import cookieParser from 'cookie-parser';
 import 'dotenv/config';
 
 async function bootstrap() {
@@ -28,7 +29,7 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // app.use(cookieParser());
+  app.use(cookieParser());
 
   await app.listen(process.env.PORT ?? 3001);
 }
