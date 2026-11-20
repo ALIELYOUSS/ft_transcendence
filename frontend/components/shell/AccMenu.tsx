@@ -2,13 +2,14 @@
 
 import Image from "next/image"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { LogOut } from "lucide-react"
-import { useToast } from "@/components/ui/Toast"
+import { logout } from "@/lib/auth"
 import { currentUser } from "@/lib/mock-data"
 
 export function AccountMenu() {
-  const notify = useToast()
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -54,7 +55,7 @@ export function AccountMenu() {
             <Link href="/s_profile" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
               Profile
             </Link>
-            <Link href="/s_profile" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
+            <Link href="/slot" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
               Slots
             </Link>
             <Link href="/settings/notifications" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
@@ -67,9 +68,11 @@ export function AccountMenu() {
           <div className="border-t border-line p-2">
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 closeMenu()
-                notify("Logged out")
+                // Clears the login cookies on the backend, then back to the login page.
+                await logout()
+                router.replace("/auth/login")
               }}
               className="flex w-full items-center gap-2 rounded-xl px-3 py-3 text-sm text-danger hover:bg-red-50"
             >

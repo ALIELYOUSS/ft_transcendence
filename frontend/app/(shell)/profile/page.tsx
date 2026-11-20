@@ -39,14 +39,14 @@ export default function ProfilePage() {
 
   if (!user) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#fdfcf9] text-sm text-black/60">
+      <div className="flex flex-1 items-center justify-center text-sm text-black/60">
         Loading your profile...
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#fdfcf9] px-4 py-10 text-black">
+    <div className="flex flex-1 items-center justify-center py-6 text-black">
       <div className="w-full max-w-md rounded-xl border-2 border-[#E8E4D8] bg-white p-8 shadow-sm">
         <div className="flex items-center gap-4">
           {user.avatarUrl ? (
@@ -112,7 +112,7 @@ export default function ProfilePage() {
           </button>
         </div>
       </div>
-    </main>
+    </div>
   );
 }
 
