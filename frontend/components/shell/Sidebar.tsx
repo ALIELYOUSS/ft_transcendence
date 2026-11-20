@@ -16,7 +16,7 @@ const items = [
 
 export function AppSidebar() {
   const pathname = usePathname()
-  const logo = <Image src="../../public/logo.png" alt="" width={28} height={28} />
+  const logo = <Image src="/logo.png" alt="" width={28} height={28} />
 
   return (
     <aside className="hidden w-19 shrink-0 flex-col items-center justify-between py-6 md:flex">
