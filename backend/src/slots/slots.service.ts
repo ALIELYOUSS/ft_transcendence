@@ -16,7 +16,7 @@ type SlotRecord = {
   attendeeCount: number;
   status: 'OPEN' | 'FULL';
   host: {
-    id: string;
+    id: string | undefined;
     name: string;
     username: string;
   };
@@ -31,9 +31,9 @@ export class SlotsService {
     const endAt = new Date(dto.endAt);
     this.validateSlotTime(startAt, endAt);
 
-    if (dto.hostId && dto.hostId !== DEMO_USER_ID) {
-      throw new NotFoundException('Host user not found');
-    }
+    //if (dto.hostId && dto.hostId !== DEMO_USER_ID) {
+      //throw new NotFoundException('Host user not found');
+    //}
 
     const slot: SlotRecord = {
       id: randomUUID(),
@@ -46,7 +46,7 @@ export class SlotsService {
       attendeeCount: 0,
       status: 'OPEN',
       host: {
-        id: DEMO_USER_ID,
+        id: dto.hostId,
         name: 'demo-user',
         username: 'demo-user',
       },
@@ -132,4 +132,19 @@ export class SlotsService {
       throw new BadRequestException('endAt must be after startAt');
     }
   }
+ findAllLocations() {
+  return {
+    currentUserId: DEMO_USER_ID,
+    slots: this.slots.map((slot) => ({
+      id: slot.id,
+      title: slot.title,
+      location: {
+        x: slot.location.x,
+        y: slot.location.y,
+        name: slot.location.name,
+      },
+      hostId: slot.host.id,
+    })),
+  };
+}
 }
