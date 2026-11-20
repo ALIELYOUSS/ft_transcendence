@@ -10,7 +10,7 @@ export default function ChatLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [selectedChat, setSelectedChat] = useState<number | null>(null);
+  const [selectedChat, setSelectedChat] = useState<string | null>(null);
 
   return (
     <ChatProvider
