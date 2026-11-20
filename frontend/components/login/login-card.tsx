@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import type { FormEvent } from 'react';
 import Image from 'next/image';
 import { AuthPrompt } from '@/components/auth/auth-prompt';
@@ -10,7 +11,18 @@ import { LegalNotice } from '@/components/auth/legal-notice';
 import { PasswordInput } from '@/components/auth/password-input';
 import { PrimaryButton } from '@/components/auth/primary-button';
 
+// Where to go after login: the page saved in ?next=... by proxy.ts, or the feed.
+// Only paths on our own site are allowed ("/chat"), never "https://other.site" or "//other.site".
+function pageAfterLogin(): string {
+  const next = new URLSearchParams(window.location.search).get('next');
+  if (next && next.startsWith('/') && !next.startsWith('//')) {
+    return next;
+  }
+  return '/feed';
+}
+
 export function LoginCard() {
+  const router = useRouter();
   const [error, setError] = useState('');
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
@@ -33,8 +45,9 @@ export function LoginCard() {
         throw new Error(data.message || 'Invalid email or password');
       }
 
+      // The backend has set the httpOnly cookies: go to the app.
       setError('');
-      // Auth cookies are set by the backend (httpOnly). TODO: redirect once the home page exists.
+      router.replace(pageAfterLogin());
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Something went wrong');
     }
