@@ -17,21 +17,51 @@ Last update: 20 November 2026.
 ## Run it
 
 ```bash
-cp .env.example .env                    # database settings
+cp .env.example .env                    # database settings, ports, public URL
 cp backend/.env.example backend/.env    # backend secrets (JWT, Google)
 docker compose up -d --build
 ```
 
-Open **https://localhost** (self-signed certificate: accept the browser warning).
+Open **https://localhost**. The HTTPS certificate is self-signed: accept the browser
+warning once.
 
-| Service | URL |
-|---|---|
-| App (through nginx) | https://localhost |
-| API (through nginx) | https://localhost/api |
-| API docs (Swagger) | https://localhost/api/docs |
-| Database viewer (Adminer) | http://localhost:8080 |
+| Service | Normal machine | 1337 cluster |
+|---|---|---|
+| App | https://localhost | https://localhost:8443 |
+| API | https://localhost/api | https://localhost:8443/api |
+| API docs (Swagger) | https://localhost/api/docs | https://localhost:8443/api/docs |
+| HTTP (redirects to HTTPS) | http://localhost | http://localhost:8000 |
+| Database viewer (Adminer) | http://localhost:8080 | http://localhost:9090 |
 
-API tests for VS Code (REST Client extension): `backend/.http.rest`.
+### On the 1337 cluster
+
+Ports under 1024 (80, 443) and 8080 are reserved on the cluster posts. The same code
+runs there; only `.env` changes. In `.env` set:
+
+```bash
+PUBLIC_URL=https://localhost:8443
+HTTPS_PORT=8443
+HTTP_PORT=8000
+ADMINER_PORT=9090
+```
+
+For Google sign-in, add `https://localhost:8443/api/auth/google/callback` to the
+Authorized redirect URIs in Google Cloud Console (next to `https://localhost/...`).
+
+### How the configuration works
+
+- **One public URL.** `PUBLIC_URL` in `.env` is the address in the browser.
+  `docker-compose.yml` builds `FRONTEND_URL` and the Google callback URL from it, so they
+  can never point to a different port (this was the "port 0" Google bug).
+- **All published ports come from `.env`** (`HTTPS_PORT`, `HTTP_PORT`, `ADMINER_PORT`,
+  `DB_PORT`, `BACKEND_PORT`, `FRONTEND_PORT`), with normal defaults.
+- **nginx makes its own certificate** while its image is built (`nginx/Dockerfile`,
+  `openssl`, valid one year). No certificate or key is stored in git or needed on disk.
+- **nginx keeps the port** the browser used (`Host: $http_host`, `X-Forwarded-Host`,
+  `X-Forwarded-Port`), so redirects from the backend and from Next.js stay on `:8443`.
+
+API tests for VS Code (REST Client extension): `backend/.http.rest`
+(on the cluster, change `@baseUrl` at the top to `https://localhost:8443/api`).
 
 ---
 
@@ -164,7 +194,26 @@ Everything below ran against the real Docker stack through nginx (`https://local
 | Browser: 8 pages open with no JavaScript error | pass |
 | Browser: "Log Out" in the menu → login page, `/api/auth/me` → 401 | pass |
 
+The same API and browser tests were run a second time with the cluster ports
+(`8443`, `8000`, `9090`, nothing on 80 or 443): all pass. Google's `redirect_uri` is
+`https://localhost:8443/api/auth/google/callback` there.
+
 Test users were deleted afterwards.
+
+### The `clusster-v` bug report, after this merge
+
+`clusster-v` is no longer needed: this branch runs on the cluster. Its `BUGS.md`, item by item:
+
+| # | Bug | Status |
+|---|---|---|
+| 1 | Google callback URL with port `0` | fixed: built from `PUBLIC_URL` |
+| 2 | Google callback page expects tokens in the URL | fixed: tokens only in httpOnly cookies |
+| 3 | Login does not keep you logged in / no redirect | fixed: cookies + redirect to `?next=` or `/feed` |
+| 4 | CORS origin without the `:8443` port | fixed: `FRONTEND_URL` = `PUBLIC_URL` |
+| 5 | Self-signed certificate not trusted | expected for local HTTPS: accept the warning once |
+| 6 | Missing `X-Forwarded-Host` / `X-Forwarded-Port` | fixed in nginx |
+| 7 | Frontend has no cookie session flow | fixed: `apiFetch`, `/auth/me`, `proxy.ts` |
+| 8 | Access token in the redirect URL | fixed: never in a URL |
 
 ---
 
@@ -178,4 +227,4 @@ Test users were deleted afterwards.
 | "Guidelines" and "Support" pages | The footer links to pages that don't exist yet | Team |
 | **Protect the slots API** | `/api/slots` has no `JwtGuard`: anyone can create, edit or delete any slot, and `join`/`leave` take the user id from the URL. Use `@UseGuards(JwtGuard)` + `@CurrentUserId()` | Marwan |
 | Unused components | `components/slot/month-calendar-view.tsx`, `components/slot/booking-dialog.tsx`, `components/feed/likes.tsx` are not used yet: finish or remove | Marwan, Oumaima |
-| `clusster-v` | Contains `backend/.env` (secrets): remove it from git and change the secrets. Its `auth.controller.ts` and `.http.rest` are older than `merge_test` | Salah |
+| **Change the leaked secrets** | `clusster-v` had `.env`, `backend/.env` and the nginx private key committed to GitHub. Generate new JWT secrets and a new Google client secret, and change the database password | Ali, Salah |
