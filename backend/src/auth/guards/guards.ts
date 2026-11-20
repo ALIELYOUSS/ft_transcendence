@@ -14,7 +14,7 @@ import { readUserIdFromAccessToken } from '../jwt/tokens';
 // if it throws an error the request is stopped.
 
 // After JwtGuard runs, `request.user.sub` holds the id of the logged-in user.
-type LoggedInRequest = Request & { user?: { sub: string } };
+export type LoggedInRequest = Request & { user?: { sub: string } };
 
 // The browser sends the token in a cookie.
 // Tools like Swagger or curl can send it as "Authorization: Bearer <token>" instead.

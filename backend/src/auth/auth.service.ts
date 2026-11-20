@@ -204,6 +204,22 @@ export class AuthService {
     });
   }
 
+  // Returns the logged-in user (safe fields only).
+  // The token can still be valid after the account was deleted,
+  // so a missing user means "not logged in" (401), not "not found".
+  async getMe(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: publicUserFields,
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('You must be logged in');
+    }
+
+    return user;
+  }
+
   // ---------------------------------------------------------------------------
   // User account management
   // ---------------------------------------------------------------------------
