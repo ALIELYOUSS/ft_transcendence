@@ -20,7 +20,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
           <h1 className="text-[28px] font-semibold">{current.label}</h1>
           <p className="mt-2 text-sm text-muted">{current.description}</p>
         </div>
-        <Link href="/profile" className={buttonStyles("outline")}>
+        <Link href="/s_profile" className={buttonStyles("outline")}>
           <ArrowUpRight className="size-4" aria-hidden />
           <span className="hidden sm:inline">View profile</span>
         </Link>
