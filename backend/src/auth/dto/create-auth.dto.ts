@@ -1,4 +1,4 @@
-import { IsArray, IsEmail, IsNotEmpty, IsString, ArrayMinSize, isNotEmpty } from 'class-validator';
+import { ArrayMinSize, IsArray, IsEmail, IsNotEmpty, IsString } from 'class-validator';
 
 export class CreateAuthDto {
   @IsNotEmpty()
