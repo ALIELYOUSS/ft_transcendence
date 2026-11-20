@@ -17,6 +17,7 @@ import { AuthGuard } from '@nestjs/passport';
 import type { Request, Response } from 'express';
 import { REFRESH_TOKEN_COOKIE, clearAuthCookies, setAuthCookies } from './cookies/auth-cookies';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { CurrentUserId } from './decorators/current-user-id.decorator';
 import { CreateAuthDto } from './dto/create-auth.dto';
 import { LoginDto } from './dto/login.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
@@ -102,6 +103,15 @@ export class AuthController {
 
     clearAuthCookies(response);
     return { message: 'Logged out successfully' };
+  }
+
+  // Who is logged in? The frontend calls this to know the current user.
+  // Must stay ABOVE @Get(':id'), otherwise Nest reads "me" as an id.
+  @Get('me')
+  @UseGuards(JwtGuard)
+  async getMe(@CurrentUserId() userId: string) {
+    const user = await this.authService.getMe(userId);
+    return { user };
   }
 
   // ---------------------------------------------------------------------------
