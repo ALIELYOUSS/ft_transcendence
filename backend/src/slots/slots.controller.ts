@@ -11,6 +11,10 @@ export class SlotsController {
   create(@Body() dto: CreateSlotDto) {
     return this.slotsService.create(dto);
   }
+  @Get('locations')
+  findAllLocations() {
+  return this.slotsService.findAllLocations();
+}
 
   @Get()
   findAll() {
