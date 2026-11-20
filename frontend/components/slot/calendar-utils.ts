@@ -24,8 +24,14 @@ export const HOUR_HEIGHT = 64;
 export const HALF_HOUR_MINUTES = 30;
 export const meetingCategories: MeetingCategory[] = ["Outdoor", "Fitness", "Culture", "Food & Drink", "Social"];
 export const slotColors = {
-  mine: { dot: "bg-[#efb92d]", event: "border-[#e8a70c] bg-[#f7bb3d] text-[#282313]" },
-  friend: { dot: "bg-[#293044]", event: "border-[#293044] bg-[#293044] text-white" },
+  mine: {
+    dot: "bg-[var(--color-slot-mine)]",
+    event: "border-[var(--color-slot-mine-event-border)] bg-[var(--color-slot-mine-event)] text-[var(--color-slot-mine-text)]",
+  },
+  friend: {
+    dot: "bg-[var(--color-slot-other)]",
+    event: "border-[var(--color-slot-other)] bg-[var(--color-slot-other)] text-white",
+  },
 };
 
 export const pad = (value: number) => String(value).padStart(2, "0");
