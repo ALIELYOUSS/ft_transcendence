@@ -1,8 +1,8 @@
 import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-  UnauthorizedException,
+    ConflictException,
+    Injectable,
+    NotFoundException,
+    UnauthorizedException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -10,10 +10,15 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { CreateAuthDto } from './dto/create-auth.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
-const Jwt = require('jsonwebtoken');
+import { GoogleUser } from './google/google.strategy';
+import { createAccessToken, createRefreshToken, readUserIdFromRefreshToken } from './jwt/tokens';
 
-// The only user fields ever sent to a client. Never add password, refreshedToken or googleId.
-const SAFE_USER_SELECT = {
+// How much work bcrypt does when hashing. 10 is the usual default.
+const SALT_ROUNDS = 10;
+
+// The user fields we are allowed to send back to the browser.
+// Never add password, refreshedToken or googleId here.
+const publicUserFields = {
   id: true,
   username: true,
   email: true,
@@ -23,15 +28,24 @@ const SAFE_USER_SELECT = {
   createdAt: true,
   updatedAt: true,
   interests: { select: { name: true } },
-} satisfies Prisma.UserSelect;
+};
 
-// Turns Prisma "unique constraint" / "record not found" errors into 409 / 404 instead of 500.
-function rethrowPrismaError(error: unknown): never {
+// Turns a list of interest names into the shape Prisma needs:
+// "link the interest if it exists, otherwise create it".
+function linkInterests(names: string[]) {
+  return names.map(name => ({
+    where: { name },
+    create: { name },
+  }));
+}
+
+// Prisma throws its own error codes. We turn the common ones into clear HTTP errors:
+//   P2002 = unique value already used  -> 409 Conflict
+//   P2025 = record not found           -> 404 Not Found
+function handlePrismaError(error: unknown): never {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === 'P2002') {
-      const target = error.meta?.target;
-      const field = Array.isArray(target) ? target.join(', ') : String(target ?? 'value');
-      throw new ConflictException(`That ${field} is already taken`);
+      throw new ConflictException('That username or email is already taken');
     }
     if (error.code === 'P2025') {
       throw new NotFoundException('User not found');
@@ -44,241 +58,207 @@ function rethrowPrismaError(error: unknown): never {
 export class AuthService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async loginWithGoogle(googleUser: {
-    googleId: string;
-    email?: string;
-    username?: string;
-    interests?: string[];
-  }) {
-    if (!googleUser.email) {
-      throw new ConflictException('Google account does not have an email');
-    }
+  // ---------------------------------------------------------------------------
+  // Tokens
+  // ---------------------------------------------------------------------------
 
-    let user = await this.prisma.user.findUnique({
-      where: { googleId: googleUser.googleId },
-    });
-
-    if (!user) {
-      user = await this.prisma.user.findUnique({
-        where: { email: googleUser.email },
-      });
-    }
-
-    let response;
-    if (user) {
-      response = await this.prisma.user.update({
-        where: { id: user.id },
-        data: {
-          googleId: googleUser.googleId,
-        },
-        select: SAFE_USER_SELECT,
-      });
-    } else {
-      const username = `${googleUser.username || googleUser.email.split('@')[0]}-${googleUser.googleId.slice(-6)}`;
-
-      response = await this.prisma.user.create({
-        data: {
-          username,
-          email: googleUser.email,
-          googleId: googleUser.googleId,
-          password: null,
-          interests: {
-            connectOrCreate: [],
-          },
-        },
-        select: SAFE_USER_SELECT,
-      });
-    }
-
-    const tokens = await this.createTokens(response.id);
-
-    return { response, ...tokens };
-  }
-
-  async login(email: string, password: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-      select: { ...SAFE_USER_SELECT, password: true },
-    });
-
-    if (!user || !user.password) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
-    const isPasswordValid = await bcrypt.compare(password, user.password);
-    if (!isPasswordValid) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
-    const { accessToken, refreshToken } = await this.createTokens(user.id);
-
-    const { password: _, ...response } = user;
-    return { response, accessToken, refreshToken };
-  }
-
+  // Creates a new pair of tokens and saves a hash of the refresh token in the database.
+  // Saving it lets us cancel it later (logout, password change).
   private async createTokens(userId: string) {
-    const jwtPayload = { sub: userId };
-    const accessToken = Jwt.sign(jwtPayload, process.env.ACCESS_TOKEN_SECRET, { expiresIn: '15m' });
-    const refreshToken = Jwt.sign(jwtPayload, process.env.REFRESH_TOKEN_SECRET, {
-      expiresIn: '7d',
-    });
+    const accessToken = createAccessToken(userId);
+    const refreshToken = createRefreshToken(userId);
 
+    const hashedRefreshToken = await bcrypt.hash(refreshToken, SALT_ROUNDS);
     await this.prisma.user.update({
       where: { id: userId },
-      data: { refreshedToken: await bcrypt.hash(refreshToken, 10) },
+      data: { refreshedToken: hashedRefreshToken },
     });
 
     return { accessToken, refreshToken };
   }
 
   async refresh(refreshToken: string) {
-    let payload: {
-      email: string;
-      sub: string;
-    };
-    try {
-      payload = Jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET) as {
-        email: string;
-        sub: string;
-      };
-    } catch (error) {
+    const userId = readUserIdFromRefreshToken(refreshToken);
+    if (!userId) {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-    });
-
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || !user.refreshedToken) {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    const isRefreshTokenValid = await bcrypt.compare(refreshToken, user.refreshedToken);
-    if (!isRefreshTokenValid) {
+    // The token must match the one we saved, otherwise it was already used or cancelled.
+    const isSameToken = await bcrypt.compare(refreshToken, user.refreshedToken);
+    if (!isSameToken) {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    const tokens = await this.createTokens(user.id);
-    return tokens;
+    return this.createTokens(user.id);
   }
 
-  async reg(createAuthDto: CreateAuthDto) {
-    const { email, password, username, interests } = createAuthDto;
+  // ---------------------------------------------------------------------------
+  // Register / login / logout
+  // ---------------------------------------------------------------------------
 
-    const existingUser = await this.prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (existingUser) {
+  async register(data: CreateAuthDto) {
+    const emailTaken = await this.prisma.user.findUnique({ where: { email: data.email } });
+    if (emailTaken) {
       throw new ConflictException('Email is already registered');
     }
 
-    const existingUsername = await this.prisma.user.findUnique({
-      where: { username },
-      select: { id: true },
-    });
-
-    if (existingUsername) {
+    const usernameTaken = await this.prisma.user.findUnique({ where: { username: data.username } });
+    if (usernameTaken) {
       throw new ConflictException('Username is already taken');
     }
 
-    const hashPass = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(data.password, SALT_ROUNDS);
 
-    // The checks above give clear messages; the catch still covers two sign-ups racing.
-    return this.prisma.user
-      .create({
+    try {
+      return await this.prisma.user.create({
+        data: {
+          username: data.username,
+          email: data.email,
+          password: hashedPassword,
+          interests: { connectOrCreate: linkInterests(data.interests) },
+        },
+        select: publicUserFields,
+      });
+    } catch (error) {
+      // Still needed: two people could sign up with the same email at the same moment.
+      handlePrismaError(error);
+    }
+  }
+
+  async login(email: string, password: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { ...publicUserFields, password: true },
+    });
+
+    // Google-only accounts have no password, so they cannot log in this way.
+    if (!user || !user.password) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    const isPasswordCorrect = await bcrypt.compare(password, user.password);
+    if (!isPasswordCorrect) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    const tokens = await this.createTokens(user.id);
+
+    // Remove the password before sending the user back.
+    const { password: _password, ...publicUser } = user;
+    return { user: publicUser, ...tokens };
+  }
+
+  async loginWithGoogle(googleUser: GoogleUser) {
+    if (!googleUser.email) {
+      throw new UnauthorizedException('Your Google account has no email address');
+    }
+
+    // 1. Look for someone who already used this Google account.
+    let user = await this.prisma.user.findUnique({ where: { googleId: googleUser.googleId } });
+
+    // 2. Otherwise look for someone who signed up with the same email.
+    if (!user) {
+      user = await this.prisma.user.findUnique({ where: { email: googleUser.email } });
+    }
+
+    if (user) {
+      // Existing user: remember their Google id for next time.
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { googleId: googleUser.googleId },
+      });
+    } else {
+      // New user: create an account. We add part of the Google id to the username
+      // so two people called "John" don't clash.
+      const baseName = googleUser.username || googleUser.email.split('@')[0];
+      const username = `${baseName}-${googleUser.googleId.slice(-6)}`;
+
+      user = await this.prisma.user.create({
         data: {
           username,
-          email,
-          password: hashPass,
-          interests: {
-            connectOrCreate: interests.map(interestName => ({
-              where: {
-                name: interestName,
-              },
-              create: {
-                name: interestName,
-              },
-            })),
-          },
+          email: googleUser.email,
+          googleId: googleUser.googleId,
         },
-        select: SAFE_USER_SELECT,
-      })
-      .catch(rethrowPrismaError);
+      });
+    }
+
+    return this.createTokens(user.id);
   }
 
-  create(createAuthDto: CreateAuthDto) {
-    return this.reg(createAuthDto);
+  // Deletes the saved refresh token so it can't be used again.
+  // If the token is invalid there is nothing to cancel, so we just do nothing.
+  async logout(refreshToken: string) {
+    const userId = readUserIdFromRefreshToken(refreshToken);
+    if (!userId) {
+      return;
+    }
+
+    await this.prisma.user.updateMany({
+      where: { id: userId },
+      data: { refreshedToken: null },
+    });
   }
+
+  // Returns the logged-in user (safe fields only).
+  // The token can still be valid after the account was deleted,
+  // so a missing user means "not logged in" (401), not "not found".
+  async getMe(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: publicUserFields,
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('You must be logged in');
+    }
+
+    return user;
+  }
+
+  // ---------------------------------------------------------------------------
+  // User account management
+  // ---------------------------------------------------------------------------
 
   findAll() {
     return this.prisma.user.findMany({
-      select: {
-        id: true,
-        email: true,
-      },
+      select: { id: true, email: true },
     });
   }
 
   findOne(id: string) {
     return this.prisma.user.findUnique({
       where: { id },
-      select: {
-        id: true,
-        email: true,
-      },
+      select: { id: true, email: true },
     });
   }
 
-  async logout(refreshToken: string) {
-    let payload: { sub: string };
-
+  async update(id: string, data: UpdateAuthDto) {
     try {
-      payload = Jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET) as { sub: string };
-    } catch {
-      throw new UnauthorizedException('Invalid refresh token');
-    }
-
-    await this.prisma.user.updateMany({
-      where: {
-        id: payload.sub,
-        refreshedToken: {
-          not: null,
-        },
-      },
-      data: {
-        refreshedToken: null,
-      },
-    });
-
-    return { message: 'Logged out successfully' };
-  }
-
-  update(id: string, updateAuthDto: UpdateAuthDto) {
-    const { username, bio, avatarUrl, interests } = updateAuthDto;
-    return this.prisma.user
-      .update({
+      return await this.prisma.user.update({
         where: { id },
         data: {
-          username,
-          bio,
-          avatarUrl,
-          ...(interests && {
-            interests: {
-              set: [],
-              connectOrCreate: interests.map(name => ({
-                where: { name },
-                create: { name },
-              })),
-            },
-          }),
+          username: data.username,
+          bio: data.bio,
+          avatarUrl: data.avatarUrl,
+          // Only touch interests if the client sent them.
+          // "set: []" removes the old ones, then we link the new ones.
+          interests: data.interests
+            ? { set: [], connectOrCreate: linkInterests(data.interests) }
+            : undefined,
         },
-        select: SAFE_USER_SELECT,
-      })
-      .catch(rethrowPrismaError);
+        select: publicUserFields,
+      });
+    } catch (error) {
+      handlePrismaError(error);
+    }
   }
 
-  async changePassword(id: string, { currentPassword, newPassword }: ChangePasswordDto) {
+  async changePassword(id: string, data: ChangePasswordDto) {
     const user = await this.prisma.user.findUnique({
       where: { id },
       select: { password: true },
@@ -288,23 +268,32 @@ export class AuthService {
       throw new NotFoundException('User not found');
     }
 
-    // Google-only accounts have no password yet and may set one directly.
+    // If the account already has a password, the user must prove they know it.
+    // Google-only accounts have no password yet, so they can set one directly.
     if (user.password) {
-      const isValid =
-        currentPassword !== undefined && (await bcrypt.compare(currentPassword, user.password));
-      if (!isValid) {
+      if (!data.currentPassword) {
+        throw new UnauthorizedException('Current password is incorrect');
+      }
+      const isCorrect = await bcrypt.compare(data.currentPassword, user.password);
+      if (!isCorrect) {
         throw new UnauthorizedException('Current password is incorrect');
       }
     }
 
-    // Clearing the refresh token logs out other sessions after a password change.
+    const hashedPassword = await bcrypt.hash(data.newPassword, SALT_ROUNDS);
+
+    // Clearing the refresh token logs the user out everywhere else.
     await this.prisma.user.update({
       where: { id },
-      data: { password: await bcrypt.hash(newPassword, 10), refreshedToken: null },
+      data: { password: hashedPassword, refreshedToken: null },
     });
   }
 
   async remove(id: string) {
-    await this.prisma.user.delete({ where: { id }, select: { id: true } }).catch(rethrowPrismaError);
+    try {
+      await this.prisma.user.delete({ where: { id } });
+    } catch (error) {
+      handlePrismaError(error);
+    }
   }
 }

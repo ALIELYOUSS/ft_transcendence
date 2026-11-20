@@ -1,21 +1,12 @@
-"use client";
+'use client';
 
-import { useEffect } from "react";
+import { useEffect } from 'react';
 
+// The backend has already set the httpOnly auth cookies before redirecting here,
+// so there is nothing to read from the URL.
 export default function GoogleCallbackPage() {
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const accessToken = params.get("accessToken");
-    const refreshToken = params.get("refreshToken");
-
-    if (!accessToken || !refreshToken) {
-      window.location.replace("/auth/login");
-      return ;
-    }
-
-    localStorage.setItem("accessToken", accessToken);
-    localStorage.setItem("refreshToken", refreshToken);
-    window.location.replace("/auth/login");
+    window.location.replace('/auth/login');
   }, []);
 
   return <main className="flex min-h-screen items-center justify-center">Signing you in...</main>;

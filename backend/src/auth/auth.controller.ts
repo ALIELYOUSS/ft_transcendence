@@ -4,79 +4,119 @@ import {
   Delete,
   Get,
   HttpCode,
-  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
   Req,
   Res,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request, Response } from 'express';
-import { AuthService } from './auth.service';
+import { REFRESH_TOKEN_COOKIE, clearAuthCookies, setAuthCookies } from './cookies/auth-cookies';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { CurrentUserId } from './decorators/current-user-id.decorator';
 import { CreateAuthDto } from './dto/create-auth.dto';
 import { LoginDto } from './dto/login.dto';
-import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
-import { AdminGuard, JwtGuard, OwnerOrAdminGuard } from './Guards/guards';
+import { GoogleUser } from './google/google.strategy';
+import { AdminGuard, JwtGuard, OwnerOrAdminGuard } from './guards/guards';
+import { AuthService } from './auth.service';
+
+// Note on `@Res({ passthrough: true })`: it gives us the response object so we can
+// set cookies, while still letting Nest send whatever we `return` as the JSON body.
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Get('google')
-  @UseGuards(AuthGuard('google'))
-  googleLogin() {}
+  // ---------------------------------------------------------------------------
+  // Email + password
+  // ---------------------------------------------------------------------------
 
-  @Post('logout')
-  async logout(@Body() { refreshToken }: RefreshTokenDto) {
-    return this.authService.logout(refreshToken);
+  @Post('register')
+  register(@Body() body: CreateAuthDto) {
+    return this.authService.register(body);
   }
 
-  @Post('refresh')
-  async refresh(@Body() { refreshToken }: RefreshTokenDto) {
-    return this.authService.refresh(refreshToken);
+  @Post('login')
+  @HttpCode(200)
+  async login(@Body() body: LoginDto, @Res({ passthrough: true }) response: Response) {
+    const { user, accessToken, refreshToken } = await this.authService.login(
+      body.email,
+      body.password
+    );
+
+    setAuthCookies(response, { accessToken, refreshToken });
+    return { user };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Google login
+  // Step 1: the browser opens /auth/google and gets sent to Google.
+  // Step 2: Google sends the browser back to /auth/google/callback.
+  // ---------------------------------------------------------------------------
+
+  @Get('google')
+  @UseGuards(AuthGuard('google'))
+  googleLogin() {
+    // Empty on purpose: the Google guard redirects to Google before this runs.
   }
 
   @Get('google/callback')
   @UseGuards(AuthGuard('google'))
   async googleCallback(@Req() request: Request, @Res() response: Response) {
-    const tokens = await this.authService.loginWithGoogle(
-      request.user as {
-        googleId: string;
-        email?: string;
-        username?: string;
-      }
-    );
+    const googleUser = request.user as GoogleUser;
+    const tokens = await this.authService.loginWithGoogle(googleUser);
 
-    response.cookie('refreshToken', tokens.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
-
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost';
-    const callbackUrl = new URL(`${frontendUrl}/auth/google/callback`);
-    callbackUrl.searchParams.set('accessToken', tokens.accessToken);
-    callbackUrl.searchParams.set('refreshToken', tokens.refreshToken);
-
-    return response.redirect(callbackUrl.toString());
+    // Tokens go in httpOnly cookies, never in the URL.
+    setAuthCookies(response, tokens);
+    response.redirect(`${process.env.FRONTEND_URL}/auth/google/callback`);
   }
 
-  @Post('login')
-  @HttpCode(HttpStatus.OK)
-  login(@Body() credentials: LoginDto) {
-    return this.authService.login(credentials.email, credentials.password);
+  // ---------------------------------------------------------------------------
+  // Session
+  // ---------------------------------------------------------------------------
+
+  @Post('refresh')
+  @HttpCode(200)
+  async refresh(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    const refreshToken = request.cookies?.[REFRESH_TOKEN_COOKIE];
+    if (!refreshToken) {
+      throw new UnauthorizedException('Refresh token is required');
+    }
+
+    const tokens = await this.authService.refresh(refreshToken);
+    setAuthCookies(response, tokens);
+    return { message: 'Tokens refreshed' };
   }
 
-  @Post('register')
-  create(@Body() createAuthDto: CreateAuthDto) {
-    return this.authService.create(createAuthDto);
+  @Post('logout')
+  @HttpCode(200)
+  async logout(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    const refreshToken = request.cookies?.[REFRESH_TOKEN_COOKIE];
+    if (refreshToken) {
+      await this.authService.logout(refreshToken);
+    }
+
+    clearAuthCookies(response);
+    return { message: 'Logged out successfully' };
   }
+
+  // Who is logged in? The frontend calls this to know the current user.
+  // Must stay ABOVE @Get(':id'), otherwise Nest reads "me" as an id.
+  @Get('me')
+  @UseGuards(JwtGuard)
+  async getMe(@CurrentUserId() userId: string) {
+    const user = await this.authService.getMe(userId);
+    return { user };
+  }
+
+  // ---------------------------------------------------------------------------
+  // User accounts (protected routes)
+  // ---------------------------------------------------------------------------
 
   @Get('list')
   @UseGuards(JwtGuard, AdminGuard)
@@ -92,23 +132,20 @@ export class AuthController {
 
   @Patch(':id')
   @UseGuards(JwtGuard, OwnerOrAdminGuard)
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() updateAuthDto: UpdateAuthDto) {
-    return this.authService.update(id, updateAuthDto);
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateAuthDto) {
+    return this.authService.update(id, body);
   }
 
   @Patch(':id/password')
   @UseGuards(JwtGuard, OwnerOrAdminGuard)
-  @HttpCode(HttpStatus.NO_CONTENT)
-  changePassword(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() changePasswordDto: ChangePasswordDto
-  ) {
-    return this.authService.changePassword(id, changePasswordDto);
+  @HttpCode(204)
+  changePassword(@Param('id', ParseUUIDPipe) id: string, @Body() body: ChangePasswordDto) {
+    return this.authService.changePassword(id, body);
   }
 
   @Delete(':id')
   @UseGuards(JwtGuard, OwnerOrAdminGuard)
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(204)
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.authService.remove(id);
   }
