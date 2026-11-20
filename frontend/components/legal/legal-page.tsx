@@ -13,7 +13,7 @@ type LegalPageProps = {
 
 export function LegalPage({ title, intro, sections }: LegalPageProps) {
   return (
-    <main className="min-h-screen bg-[var(--color-role-base)] px-6 py-10 text-[var(--color-role-white)] sm:px-10 sm:py-14">
+    <main className="min-h-screen bg-[var(--color-role-base)] px-6 py-10 text-[var(--color-role-black)] sm:px-10 sm:py-14">
       <div className="mx-auto max-w-3xl">
         <header className="mb-12 flex items-center justify-between gap-4">
           <a href="/auth/login" className="flex items-center gap-2 text-sm">
@@ -24,7 +24,7 @@ export function LegalPage({ title, intro, sections }: LegalPageProps) {
           </a>
           <a
             href="/auth/login"
-            className="text-sm text-[var(--color-role-subtext)] hover:text-[var(--color-role-white)]"
+            className="text-sm text-[var(--color-role-subtext)] hover:text-[var(--color-role-black)]"
           >
             Back to sign in
           </a>
@@ -46,7 +46,7 @@ export function LegalPage({ title, intro, sections }: LegalPageProps) {
         <div className="mt-12 space-y-9 border-t border-[var(--color-role-border)] pt-9">
           {sections.map((section) => (
             <section key={section.title}>
-              <h2 className="text-xl font-medium text-[var(--color-role-white)]">
+              <h2 className="text-xl font-medium text-[var(--color-role-black)]">
                 {section.title}
               </h2>
               {section.paragraphs.map((paragraph) => (

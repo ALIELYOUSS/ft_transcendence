@@ -11,7 +11,7 @@ export function AuthPrompt({ question, linkText, href }: AuthPromptProps) {
       {question}{' '}
       <a
         href={href}
-        className="font-medium text-[var(--color-role-amber)] underline underline-offset-2 hover:text-black focus:outline-none focus:ring-2 focus:ring-[#f8b50e]"
+        className="font-medium text-[var(--color-role-amber)] underline underline-offset-2 hover:text-black focus:outline-none focus:ring-2 focus:ring-[var(--color-role-amber)]"
       >
         {linkText}
       </a>
