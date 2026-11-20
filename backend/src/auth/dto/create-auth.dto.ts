@@ -1,4 +1,10 @@
-import { IsArray, IsEmail, IsNotEmpty, IsString, ArrayMinSize, isNotEmpty } from 'class-validator';
+import { ArrayMinSize, IsArray, IsEmail, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_TOO_LONG,
+  PASSWORD_TOO_SHORT,
+} from './password-rules';
 
 export class CreateAuthDto {
   @IsNotEmpty()
@@ -9,8 +15,9 @@ export class CreateAuthDto {
   @IsNotEmpty()
   email: string;
 
-  @IsNotEmpty()
   @IsString()
+  @MinLength(PASSWORD_MIN_LENGTH, { message: PASSWORD_TOO_SHORT })
+  @MaxLength(PASSWORD_MAX_LENGTH, { message: PASSWORD_TOO_LONG })
   password: string;
 
   @IsArray()
