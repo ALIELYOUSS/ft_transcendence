@@ -3,7 +3,23 @@
 
 import dynamic from "next/dynamic";
 
-const LeafletMap = dynamic(
+export type MapSlot = {
+  id: string;
+  title: string;
+  hostId: string;
+  isMine: boolean;
+  location: {
+    x: number;
+    y: number;
+    name: string;
+  };
+};
+
+type MapProps = {
+  onSlotSelect: (slot: MapSlot | null) => void;
+};
+
+const LeafletMap = dynamic<MapProps>(
   () => import("./LeafletMap"),
   {
     ssr: false,
@@ -15,7 +31,7 @@ const LeafletMap = dynamic(
   }
 );
 
-export default function Map() {
-  return <LeafletMap />;
+export default function Map({ onSlotSelect }: MapProps) {
+  return <LeafletMap onSlotSelect={onSlotSelect} />;
 }
 
