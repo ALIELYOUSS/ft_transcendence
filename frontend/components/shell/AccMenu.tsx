@@ -51,10 +51,10 @@ export function AccountMenu() {
           </div>
 
           <nav className="grid gap-1 p-2">
-            <Link href="/profile" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
+            <Link href="/s_profile" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
               Profile
             </Link>
-            <Link href="/profile" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
+            <Link href="/s_profile" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
               Slots
             </Link>
             <Link href="/settings/notifications" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">

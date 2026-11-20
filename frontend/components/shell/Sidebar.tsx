@@ -10,7 +10,7 @@ const items = [
   { href: "/explore", label: "Explore", icon: Compass },
   { href: "/calendar", label: "Calendar", icon: CalendarClock },
   { href: "/messages", label: "Messages", icon: MessagesSquare, unread: true },
-  { href: "/profile", label: "Profile", icon: CircleUser },
+  { href: "/s_profile", label: "Profile", icon: CircleUser },
   { href: "/settings", label: "Settings", icon: Settings },
 ]
 

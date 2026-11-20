@@ -9,7 +9,7 @@ const badges = [
 ]
 
 export function ProfileHeader() {
-  const { firstname, lastname, username, bio, avatarUrl, verified, online } = currentUser
+  const { firstname, lastname, username, bio, avatarUrl, interests, verified, online } = currentUser
   const stats = [
     { value: profileStats.posts, label: "Posts", gold: false },
     { value: profileStats.followers, label: "Followers", gold: false },
@@ -54,6 +54,17 @@ export function ProfileHeader() {
           </ul>
 
           <p className="mt-3 max-w-md text-sm leading-6 text-muted">{bio}</p>
+
+          <div className="mt-5">
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">Interests &amp; passions</p>
+            <div className="flex flex-wrap gap-2">
+              {interests.map((interest) => (
+                <span key={interest} className="rounded-full border border-brand/40 bg-[#fff8df] px-3 py-1.5 text-xs font-medium text-[#6f5100]">
+                  {interest}
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
 
         <div className="flex flex-col gap-3 sm:ml-auto">
