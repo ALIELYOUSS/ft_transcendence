@@ -20,10 +20,12 @@ type SlotDialogProps = {
 export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, onDelete, isSaving }: SlotDialogProps) {
   const [query, setQuery] = useState(draft.location?.name ?? "");
   const [suggestions, setSuggestions] = useState<Place[]>([]);
+  // Below 2 letters there is nothing to suggest.
+  const isQueryTooShort = query.trim().length < 2;
+  const visibleSuggestions = isQueryTooShort ? [] : suggestions;
 
   useEffect(() => {
-    if (query.trim().length < 2) {
-      setSuggestions([]);
+    if (isQueryTooShort) {
       return;
     }
 
@@ -43,13 +45,13 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
         const data: { features: Array<{ geometry: { coordinates: [number, number] }; properties: { name?: string; city?: string; country?: string } }> } = await response.json();
 
         setSuggestions(
-          data.features.map((feature: any) => {
+          data.features.map((feature) => {
             const [x, y] = feature.geometry.coordinates;
             const properties = feature.properties;
 
             return {
               name: [properties.name, properties.city, properties.country]
-                .filter(Boolean)
+                .filter((value): value is string => Boolean(value))
                 .filter((value: string, index: number, array: string[]) =>
                   array.indexOf(value) === index
                 )
@@ -70,7 +72,7 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [query]);
+  }, [query, isQueryTooShort]);
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -101,9 +103,9 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
               className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal outline-none focus:border-[#efb92d]"
             />
 
-            {suggestions.length > 0 && (
+            {visibleSuggestions.length > 0 && (
               <ul className="absolute left-0 top-full z-[100] mt-1 max-h-48 w-full overflow-y-auto rounded border border-[#dfe3ed] bg-white shadow-lg">
-                {suggestions.map((place, index) => (
+                {visibleSuggestions.map((place, index) => (
                   <li key={`${place.x}-${place.y}-${index}`}>
                     <button
                       type="button"
