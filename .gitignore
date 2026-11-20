@@ -1,18 +1,39 @@
 # Local database data
-data
+/data/
 TODO.md
 
-# Dependencies and generated output
-/node_modules/
-*/node_modules/
-frontend/.next/
-
-# Local logs and environment files
-*.log
+# Environment files (secrets): only the examples are committed
 .env
 .env.*
 !.env.example
+!**/.env.example
 
-# Build output
-*/dist/
+# Dependencies
+node_modules/
+
+# Build and generated output
+dist/
+.next/
+coverage/
 *.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Docker and local runtime
+.docker/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Certificates and keys (nginx creates its own at build time, see nginx/Dockerfile)
+*.pem
+*.key
+*.crt
+nginx/certs/
