@@ -8,6 +8,11 @@
   --color-role-amber: #efb92d;
   --color-role-amber-bright: #ffd66b;
   --color-role-cool: #3c64c8;
+  --color-slot-mine: #efb92d;
+  --color-slot-mine-event: #f7bb3d;
+  --color-slot-mine-event-border: #e8a70c;
+  --color-slot-mine-text: #282313;
+  --color-slot-other: #293044;
   --color-role-input: #e8e4d8;
   --color-role-input-hover: #f3f0e8;
   --color-role-subtext: rgb(37 42 55 / 60%);
@@ -50,11 +55,15 @@
   border: 3px solid white;
   border-radius: 50% 50% 50% 0;
   transform: rotate(-45deg);
-  background: #efb92d;
+  background: var(--color-slot-mine);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.profile-pin-other {
+  background: var(--color-slot-other);
 }
 
 .profile-pin img {
