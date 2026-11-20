@@ -113,3 +113,24 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Profile, settings and app shell theme (from the sbouaa branch).
+   Salah's grey text is called --color-ink-muted here because --color-muted
+   already belongs to the calendar theme above. */
+@theme inline {
+  --color-ink: #141b2b;
+  --color-ink-muted: #5c5e63;
+  --color-subtle: #929399;
+  --color-line: #e9eaf1;
+  --color-canvas: #f9f9ff;
+  --color-tint: #f1f3ff;
+  --color-active: #e9edff;
+  --color-field: #fcfcfe;
+  --color-brand: #f8b50e;
+  --color-brand-ink: #1a1200;
+  --color-gold: #7c5800;
+  --color-success: #168565;
+  --color-success-bg: #eaf7f1;
+  --color-danger: #b44343;
+  --color-night: #0b0e12;
+}
