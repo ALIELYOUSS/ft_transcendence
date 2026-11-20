@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react";
 
 type ChatContextType = {
-  selectedChat: number | null;
+  selectedChat: string | null;
   goBackToChats: () => void;
 };
 
