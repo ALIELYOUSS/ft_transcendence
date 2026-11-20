@@ -18,7 +18,7 @@ export function InterestPicker({ value, onChange }: InterestPickerProps) {
   }
 
   return (
-    <section className="w-full rounded-xl border border-[#E8E4D8] bg-[#FBFAF6] p-4">
+    <section className="w-full rounded-xl border border-[var(--color-role-input)] bg-[#FBFAF6] p-3 sm:p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-black">Build your circle</h3>
@@ -26,7 +26,7 @@ export function InterestPicker({ value, onChange }: InterestPickerProps) {
             Pick interests to personalize your people and meetups.
           </p>
         </div>
-        <span className="rounded-full bg-[#f8b50e]/20 px-2 py-1 text-[11px] text-black">
+        <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--color-role-amber)]/20 px-2 py-1 text-[11px] text-black">
           {value.length} selected
         </span>
       </div>
@@ -43,9 +43,9 @@ export function InterestPicker({ value, onChange }: InterestPickerProps) {
             role="tab"
             aria-selected={activeCategory === category}
             onClick={() => setActiveCategory(category)}
-            className={`flex-1 rounded-md px-2 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#f8b50e] ${
+            className={`flex-1 whitespace-nowrap rounded-md px-2 py-2 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--color-role-amber)] ${
               activeCategory === category
-                ? 'bg-[#f8b50e] text-black'
+                ? 'bg-[var(--color-role-amber)] text-black'
                 : 'text-black/55 hover:text-black'
             }`}
           >
@@ -54,7 +54,7 @@ export function InterestPicker({ value, onChange }: InterestPickerProps) {
         ))}
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2 rounded-lg border border-[#E8E4D8] p-3">
+      <div className="mt-3 flex flex-wrap gap-2 rounded-lg border border-[var(--color-role-input)] p-2 sm:p-3">
         {INTERESTS[activeCategory].map(interest => {
           const selected = value.includes(interest);
           return (
@@ -63,10 +63,10 @@ export function InterestPicker({ value, onChange }: InterestPickerProps) {
               type="button"
               aria-pressed={selected}
               onClick={() => toggleInterest(interest)}
-              className={`rounded-full border px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#f8b50e] ${
+              className={`rounded-full border px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--color-role-amber)] ${
                 selected
-                  ? 'border-[#f8b50e] bg-[#f8b50e] text-black'
-                  : 'border-[#E8E4D8] bg-white text-black/65 hover:border-[#f8b50e]'
+                  ? 'border-[var(--color-role-amber)] bg-[var(--color-role-amber)] text-black'
+                  : 'border-[var(--color-role-input)] bg-white text-black/65 hover:border-[var(--color-role-amber)]'
               }`}
             >
               {selected ? '✓ ' : '+ '}

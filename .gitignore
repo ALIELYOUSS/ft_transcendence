@@ -12,3 +12,7 @@ frontend/.next/
 .env
 .env.*
 !.env.example
+
+# Build output
+*/dist/
+*.tsbuildinfo
