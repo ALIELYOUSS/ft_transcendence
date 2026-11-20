@@ -8,7 +8,7 @@ export default function Home() {
   const { selectedChat, goBackToChats } = useChat();
 
   return (
-    <main className="my-3 mb-20 mx-3 flex min-w-0 flex-1 flex-col rounded-2xl border border-gray-200 bg-white md:mx-0 md:mr-3 md:mb-3">
+    <div className="flex min-w-0 flex-1 flex-col rounded-2xl border border-gray-200 bg-white">
 
       <div className="p-3 md:hidden">
         <button
@@ -38,6 +38,6 @@ export default function Home() {
       ) : (
         <ChatConversation chatId={selectedChat} />
       )}
-    </main>
+    </div>
   );
 }

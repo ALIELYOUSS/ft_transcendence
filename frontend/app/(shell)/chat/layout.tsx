@@ -3,7 +3,6 @@
 import { useState } from "react";
 import ChatSidebar from "@/components/chat/chatSidebar";
 import { ChatProvider } from "@/components/chat/ChatContext";
-import Sidebar from "@/components/layout/leftbar";
 
 export default function ChatLayout({
   children,
@@ -19,11 +18,7 @@ export default function ChatLayout({
         goBackToChats: () => setSelectedChat(null),
       }}
     >
-      <div className="flex min-h-screen w-full bg-[#F5F5F2]">
-        <Sidebar />
-
-        <main className="flex min-w-0 flex-1 flex-col pt-16">
-          <div className="mx-auto flex w-full min-w-0 flex-1">
+      <div className="flex min-h-[70vh] w-full min-w-0 flex-1 gap-3">
             <ChatSidebar
               selectedChat={selectedChat}
               onSelectChat={setSelectedChat}
@@ -36,8 +31,6 @@ export default function ChatLayout({
             >
               {children}
             </div>
-          </div>
-        </main>
       </div>
     </ChatProvider>
   );

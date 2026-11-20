@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 
-// "/" has no page of its own yet, so send visitors to the profile.
+// "/" has no page of its own: the feed is the home page.
 export default function Home() {
-  redirect("/s_profile")
+  redirect("/feed")
 }
