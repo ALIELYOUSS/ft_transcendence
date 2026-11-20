@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Camera, Calendar, Play, User, X } from "lucide-react";
 
 interface CreatePostProps {
@@ -15,24 +15,19 @@ export const CreatePost: React.FC<CreatePostProps> = ({
 }) => {
   const [caption, setCaption] = useState("");
   const [image, setImage] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // The preview URL comes straight from the chosen image...
+  const preview = useMemo(() => (image ? URL.createObjectURL(image) : null), [image]);
+
+  // ...and is freed when the image changes or the component goes away.
   useEffect(() => {
-    if (!image) {
-      setPreview(null);
-      return;
-    }
-
-    const imageUrl = URL.createObjectURL(image);
-    setPreview(imageUrl);
-
     return () => {
-      URL.revokeObjectURL(imageUrl);
+      if (preview) URL.revokeObjectURL(preview);
     };
-  }, [image]);
+  }, [preview]);
 
   const handlePhotoClick = () => {
     fileInputRef.current?.click();
