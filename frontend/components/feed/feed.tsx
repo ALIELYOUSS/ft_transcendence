@@ -122,7 +122,7 @@ export function Feed() {
   };
 
   return (
-    <main className="min-h-screen bg-[#F8F9FA] text-gray-900 pt-6 pb-16 flex justify-center px-4 sm:px-6">
+    <div className="flex justify-center text-gray-900">
       <div className="w-full max-w-3xl flex flex-col gap-6">
         <DiscoverPeople />
 
@@ -157,7 +157,7 @@ export function Feed() {
 
         <MeetSlotCard />
       </div>
-    </main>
+    </div>
   );
 }
 
