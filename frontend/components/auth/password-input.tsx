@@ -7,9 +7,19 @@ type PasswordInputProps = {
   id: string;
   placeholder?: string;
   autoComplete?: 'new-password' | 'current-password';
+  // Only for NEW passwords (signup). The login form leaves these empty,
+  // so users with an older, shorter password can still sign in.
+  minLength?: number;
+  maxLength?: number;
 };
 
-export function PasswordInput({ id, placeholder, autoComplete = 'new-password' }: PasswordInputProps) {
+export function PasswordInput({
+  id,
+  placeholder,
+  autoComplete = 'new-password',
+  minLength,
+  maxLength,
+}: PasswordInputProps) {
   const [isVisible, setIsVisible] = useState(false);
 
   return (
@@ -22,6 +32,8 @@ export function PasswordInput({ id, placeholder, autoComplete = 'new-password' }
           type={isVisible ? 'text' : 'password'}
           placeholder={placeholder}
           autoComplete={autoComplete}
+          minLength={minLength}
+          maxLength={maxLength}
           className={`${inputClassName} pr-16`}
         />
         <button
