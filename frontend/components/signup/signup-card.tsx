@@ -55,25 +55,28 @@ export function SignupCard() {
   }
 
   return (
-    <div className="flex w-[590px] max-w-full flex-col items-center rounded-xl border-2 border-[#E8E4D8] bg-white/75 px-8 py-8 shadow-sm backdrop-blur-sm">
+    // w-full + max-w: takes the whole width on phones, stops growing at 590px on bigger screens.
+    <div className="flex w-full max-w-[590px] flex-col items-center rounded-2xl border-2 border-[var(--color-role-input)] bg-white px-5 py-8 shadow-xl shadow-black/10 sm:px-10 sm:py-10">
       <Image
         src="/logo.png"
         alt="WeMeet logo"
-        width={72}
-        height={72}
-        className="h-[72px] w-[72px] rounded-2xl object-contain"
+        width={80}
+        height={80}
+        className="h-16 w-16 rounded-2xl object-cover sm:h-20 sm:w-20"
       />
-      <h2 className="mt-5 text-center text-2xl font-semibold text-black">
+      <h2 className="mt-5 text-center text-2xl font-semibold sm:text-3xl">
         Create your <span className="text-[var(--color-role-amber)]">WeMeet</span> account
       </h2>
-      <p className="mt-2 text-center text-sm text-black/65">Start making meaningful connections.</p>
+      <p className="mt-2 text-center text-sm text-black/65 sm:text-base">
+        Start making meaningful connections.
+      </p>
 
-      <form onSubmit={handleSubmit} className="mt-7 flex w-full flex-col gap-4">
+      <form onSubmit={handleSubmit} className="mt-8 flex w-full flex-col gap-5">
         <GoogleButton label="Sign up with Google" />
         <div className="flex items-center gap-3 text-xs text-black/50">
-          <span className="h-px flex-1 bg-[#E8E4D8]" />
+          <span className="h-px flex-1 bg-[var(--color-role-input)]" />
           <span>or sign up with</span>
-          <span className="h-px flex-1 bg-[#E8E4D8]" />
+          <span className="h-px flex-1 bg-[var(--color-role-input)]" />
         </div>
         <SignupFields />
         <InterestPicker value={selectedInterests} onChange={setSelectedInterests} />
