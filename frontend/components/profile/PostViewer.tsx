@@ -209,7 +209,7 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
 
         
           <div className="flex min-h-0 shrink-0 flex-col bg-[#fffdf9] md:w-120">
-            <header className="flex items-center gap-3 border-b border-line px-4 py-3">
+            <header className="sticky top-0 z-10 flex shrink-0 items-center gap-3 border-b border-line bg-[#fffdf9] px-4 py-3">
               <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
               <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author.username}</p>
               <div ref={menuRef} className="relative">
@@ -259,7 +259,7 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
               {comments.length === 0 && <p className="mt-6 text-center text-xs text-ink-muted">No comments yet. Start the conversation.</p>}
             </div>
 
-            <footer className="border-t border-line">
+            <footer className="sticky bottom-0 z-10 shrink-0 border-t border-line bg-[#fffdf9]">
               <div className="flex items-center gap-3 px-4 pt-3">
                 <button type="button" aria-label={extra.liked ? "Unlike" : "Like"} aria-pressed={extra.liked} onClick={toggleLike} className="rounded focus-visible:outline-2 focus-visible:outline-brand">
                   <Heart className={`size-6 ${extra.liked ? "fill-amber-400 text-amber-500" : ""}`} aria-hidden />
