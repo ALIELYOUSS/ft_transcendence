@@ -67,12 +67,14 @@
 }
 
 .profile-pin img {
+  display: block;
+  flex: 0 0 42px;
   width: 42px;
   height: 42px;
+  border: 2px solid white;
   border-radius: 50%;
   object-fit: cover;
   transform: rotate(45deg);
-  border: 2px solid white;
 }
 
 @theme inline {
