@@ -3,8 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { CreateSlotDto, Place } from './dto/create-slot.dto';
 import { UpdateSlotDto } from './dto/update-slot.dto';
 
-const DEMO_USER_ID = '10000000-0000-4000-8000-000000000001';
-
 type SlotRecord = {
   id: string;
   title: string;
@@ -16,7 +14,7 @@ type SlotRecord = {
   attendeeCount: number;
   status: 'OPEN' | 'FULL';
   host: {
-    id: string | undefined;
+    id : string;
     name: string;
     username: string;
   };
@@ -26,14 +24,10 @@ type SlotRecord = {
 export class SlotsService {
   private readonly slots: SlotRecord[] = [];
 
-  create(dto: CreateSlotDto): SlotRecord {
+  create(dto: CreateSlotDto, currentUserId: string): SlotRecord {
     const startAt = new Date(dto.startAt);
     const endAt = new Date(dto.endAt);
     this.validateSlotTime(startAt, endAt);
-
-    //if (dto.hostId && dto.hostId !== DEMO_USER_ID) {
-      //throw new NotFoundException('Host user not found');
-    //}
 
     const slot: SlotRecord = {
       id: randomUUID(),
@@ -46,7 +40,7 @@ export class SlotsService {
       attendeeCount: 0,
       status: 'OPEN',
       host: {
-        id: dto.hostId,
+        id: currentUserId,
         name: 'demo-user',
         username: 'demo-user',
       },
@@ -57,9 +51,9 @@ export class SlotsService {
     return slot;
   }
 
-  findAll() {
+  findAll(currentUserId: string) {
     return {
-      currentUserId: DEMO_USER_ID,
+      currentUserId,
       slots: [...this.slots].sort(
         (first, second) => Date.parse(first.startAt) - Date.parse(second.startAt),
       ),
@@ -94,7 +88,7 @@ export class SlotsService {
     return { deleted: true, id };
   }
 
-  join(id: string, userId?: string): SlotRecord {
+  join(id: string, userId: string): SlotRecord {
     const slot = this.findSlot(id);
     this.validateUser(userId);
 
@@ -108,7 +102,7 @@ export class SlotsService {
     return slot;
   }
 
-  leave(id: string, userId?: string): SlotRecord {
+  leave(id: string, userId: string): SlotRecord {
     const slot = this.findSlot(id);
     this.validateUser(userId);
 
@@ -123,8 +117,8 @@ export class SlotsService {
     return slot;
   }
 
-  private validateUser(userId?: string): void {
-    if (userId && userId !== DEMO_USER_ID) throw new NotFoundException('User not found');
+  private validateUser(userId: string): void {
+    if (!userId) throw new NotFoundException('User not found');
   }
 
   private validateSlotTime(startAt: Date, endAt: Date): void {
@@ -132,9 +126,9 @@ export class SlotsService {
       throw new BadRequestException('endAt must be after startAt');
     }
   }
- findAllLocations() {
+ findAllLocations(currentUserId: string) {
   return {
-    currentUserId: DEMO_USER_ID,
+    currentUserId,
     slots: this.slots.map((slot) => ({
       id: slot.id,
       title: slot.title,
