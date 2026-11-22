@@ -9,13 +9,12 @@ import { Switch } from "@/components/ui/Switch"
 const rows = [
   { key: "slots", title: "Meet Slot updates", description: "Requests, confirmations, and reminders for your upcoming meetups." },
   { key: "messages", title: "Messages & circle activity", description: "New conversations, replies, and updates from your circles." },
-  { key: "weekly", title: "Weekly inspiration", description: "A weekly email with new people, circles, and Meet Slots to explore." },
 ] as const
 
 type Key = (typeof rows)[number]["key"]
 
 export default function NotificationSettings() {
-  const [prefs, setPrefs] = useState<Record<Key, boolean>>({ slots: true, messages: true, weekly: false })
+  const [prefs, setPrefs] = useState<Record<Key, boolean>>({ slots: true, messages: true,})
 
   return (
     <SettingsCard section="notifications">

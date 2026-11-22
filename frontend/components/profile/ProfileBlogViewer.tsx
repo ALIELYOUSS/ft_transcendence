@@ -112,8 +112,17 @@ export function ProfileBlogViewer({ posts, index, onClose, onNavigate }: Props) 
 
       <article className="flex max-h-full w-full max-w-280 overflow-y-auto rounded-xl bg-[#fffdf9] shadow-2xl md:h-[min(88vh,760px)] md:min-h-105 md:flex-row md:overflow-hidden">
         <section className="flex min-h-80 flex-col bg-white p-6 sm:p-8 md:w-[55%]">
-          <div className="mb-6 flex items-start justify-between gap-4">
+          <div className="mb-6">
             <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-gold">{post.category}</p>
+          </div>
+          <h2 className="max-w-xl text-3xl leading-tight font-semibold text-ink sm:text-[38px]">{post.title}</h2>
+          <p className="mt-5 max-w-xl text-base leading-7 text-ink-muted">{post.body}</p>
+          <time className="mt-auto pt-6 text-xs text-subtle">{post.date} &middot; {post.readTime}</time>
+        </section>
+
+        <section className="flex min-h-105 flex-col border-t border-line bg-[#fffdf9] md:w-[45%] md:border-t-0 md:border-l">
+          <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+            <p className="text-sm font-semibold">Conversation</p>
             <div ref={menuRef} className="relative">
               <button type="button" aria-label="More options" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint">
                 <Ellipsis className="size-5" aria-hidden />
@@ -135,14 +144,7 @@ export function ProfileBlogViewer({ posts, index, onClose, onNavigate }: Props) 
                 </div>
               )}
             </div>
-          </div>
-          <h2 className="max-w-xl text-3xl leading-tight font-semibold text-ink sm:text-[38px]">{post.title}</h2>
-          <p className="mt-5 max-w-xl text-base leading-7 text-ink-muted">{post.body}</p>
-          <time className="mt-auto pt-6 text-xs text-subtle">{post.date} &middot; {post.readTime}</time>
-        </section>
-
-        <section className="flex min-h-105 flex-col border-t border-line bg-[#fffdf9] md:w-[45%] md:border-t-0 md:border-l">
-          <header className="border-b border-line px-4 py-3 text-sm font-semibold">Conversation</header>
+          </header>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
             {comments.length === 0 ? (
               <p className="mt-8 text-center text-xs text-ink-muted">No comments yet. Start the conversation.</p>

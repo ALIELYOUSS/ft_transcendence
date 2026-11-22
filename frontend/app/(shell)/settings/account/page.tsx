@@ -8,8 +8,7 @@ import { useToast } from "@/components/ui/Toast"
 import { currentUser } from "@/lib/mock-data"
 import { useState } from "react"
 
-const languages = ["English (US)", "English (UK)"] as const
-const timeZones = ["Casblanca", "Rabat", "Khouribga"] as const
+const languages = ["English", "French", "Spanish"] as const
 
 export default function AccountSettings() {
   const notify = useToast()
@@ -31,7 +30,6 @@ export default function AccountSettings() {
           <input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+212 6 00 00 00 00" className={`${inputClass} h-10`} />
         </Field>
         <SelectField label="Language" options={languages} />
-        <SelectField label="Time zone" options={timeZones} />
       </div>
       <div className=" mt-10 flex gap-2.5">
           <Button type="button" onClick={() => notify("Changes discarded")}>Cancel</Button>
