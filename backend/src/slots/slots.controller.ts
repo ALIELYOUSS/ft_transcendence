@@ -1,24 +1,29 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
 import { SlotsService } from './slots.service';
 import { CreateSlotDto } from './dto/create-slot.dto';
 import { UpdateSlotDto } from './dto/update-slot.dto';
+import { CurrentUserId } from '../auth/decorators/current-user-id.decorator';
+import { JwtGuard } from '../auth/guards/guards';
 
 @Controller('slots')
 export class SlotsController {
   constructor(private readonly slotsService: SlotsService) {}
 
   @Post()
-  create(@Body() dto: CreateSlotDto) {
-    return this.slotsService.create(dto);
+  @UseGuards(JwtGuard)
+  create(@Body() dto: CreateSlotDto, @CurrentUserId() userId: string) {
+    return this.slotsService.create(dto, userId);
   }
   @Get('locations')
-  findAllLocations() {
-  return this.slotsService.findAllLocations();
+  @UseGuards(JwtGuard)
+  findAllLocations(@CurrentUserId() userId: string) {
+  return this.slotsService.findAllLocations(userId);
 }
 
   @Get()
-  findAll() {
-    return this.slotsService.findAll();
+  @UseGuards(JwtGuard)
+  findAll(@CurrentUserId() userId: string) {
+    return this.slotsService.findAll(userId);
   }
 
   @Get(':id')
@@ -37,12 +42,14 @@ export class SlotsController {
   }
 
   @Post(':id/join')
-  join(@Param('id') id: string, @Query('userId') userId?: string) {
+  @UseGuards(JwtGuard)
+  join(@Param('id') id: string, @CurrentUserId() userId: string) {
     return this.slotsService.join(id, userId);
   }
 
   @Post(':id/leave')
-  leave(@Param('id') id: string, @Query('userId') userId?: string) {
+  @UseGuards(JwtGuard)
+  leave(@Param('id') id: string, @CurrentUserId() userId: string) {
     return this.slotsService.leave(id, userId);
   }
 }

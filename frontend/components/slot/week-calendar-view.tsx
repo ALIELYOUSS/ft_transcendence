@@ -22,6 +22,61 @@ type WeekCalendarViewProps = {
   onEventSelect: (event: CalendarEvent) => void;
 };
 
+type PositionedEvent = {
+  event: CalendarEvent;
+  lane: number;
+  laneCount: number;
+};
+
+function positionOverlappingEvents(events: CalendarEvent[]): PositionedEvent[] {
+  const timedEvents = events
+    .map((event) => {
+      const [startHour, startMinute] = event.start.split(":").map(Number);
+      const [endHour, endMinute] = event.end.split(":").map(Number);
+      return {
+        event,
+        start: startHour * 60 + startMinute,
+        end: endHour * 60 + endMinute,
+      };
+    })
+    .sort((first, second) =>
+      first.start - second.start ||
+      first.end - second.end ||
+      first.event.id.localeCompare(second.event.id),
+    );
+  const positioned: PositionedEvent[] = [];
+
+  for (let index = 0; index < timedEvents.length;) {
+    const cluster = [timedEvents[index]];
+    let clusterEnd = timedEvents[index].end;
+    index += 1;
+
+    while (index < timedEvents.length && timedEvents[index].start < clusterEnd) {
+      cluster.push(timedEvents[index]);
+      clusterEnd = Math.max(clusterEnd, timedEvents[index].end);
+      index += 1;
+    }
+
+    const laneEnds: number[] = [];
+    const assignments = cluster.map((timedEvent) => {
+      let lane = laneEnds.findIndex((end) => end <= timedEvent.start);
+      if (lane === -1) lane = laneEnds.length;
+      laneEnds[lane] = timedEvent.end;
+      return { event: timedEvent.event, lane };
+    });
+
+    positioned.push(
+      ...assignments.map(({ event, lane }) => ({
+        event,
+        lane,
+        laneCount: laneEnds.length,
+      })),
+    );
+  }
+
+  return positioned;
+}
+
 export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount, onEventSelect }: WeekCalendarViewProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, index) => FIRST_HOUR + index);
@@ -75,7 +130,7 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
                     className={`border-b ${time.endsWith(":00") ? "border-[#e5e8ef]" : "border-[#f1f2f5]"}`}
                   />
                 ))}
-                {events.filter((event) => event.date === dayKey).map((event) => {
+                {positionOverlappingEvents(events.filter((event) => event.date === dayKey)).map(({ event, lane, laneCount }) => {
                   const [startHour, startMinute] = event.start.split(":").map(Number);
                   const [endHour, endMinute] = event.end.split(":").map(Number);
                   const top = ((startHour + startMinute / 60) - FIRST_HOUR) * HOUR_HEIGHT;
@@ -100,8 +155,15 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
                       type="button"
                       disabled={!isMine}
                       onClick={() => onEventSelect(event)}
-                      style={{ top, height }}
-                      className={`absolute left-1 right-1 z-10 overflow-hidden rounded-lg border py-1.5 pl-2.5 pr-1.5 text-left shadow-[0_2px_8px_rgba(37,42,55,0.12)] transition duration-150 ${color.event} ${isMine ? "cursor-pointer hover:-translate-y-px hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#293044]" : "cursor-default"}`}
+                      aria-label={`${event.title}, ${displayTime(event.start)} to ${displayTime(event.end)}`}
+                      title={`${event.title} · ${displayTime(event.start)} - ${displayTime(event.end)}`}
+                      style={{
+                        top,
+                        height,
+                        left: `calc(${(100 * lane) / laneCount}% + 4px)`,
+                        right: `calc(${(100 * (laneCount - lane - 1)) / laneCount}% + 4px)`,
+                      }}
+                      className={`absolute z-10 overflow-hidden rounded-lg border py-1.5 pl-2.5 pr-1.5 text-left shadow-[0_2px_8px_rgba(37,42,55,0.12)] transition duration-150 ${color.event} ${isMine ? "cursor-pointer hover:-translate-y-px hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#293044]" : "cursor-default"}`}
                     >
                       <span aria-hidden="true" className={`absolute bottom-2 left-0 top-2 w-0.5 rounded-r ${isMine ? "bg-[#9b6500]" : "bg-[#aeb9d6]"}`} />
                       {details}

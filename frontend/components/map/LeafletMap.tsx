@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { apiFetch } from "../../lib/api";
 
 import {
   MapContainer,
@@ -14,6 +15,7 @@ import {
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { MapSlot } from "./Map";
+import { SLOT_PROFILE_IMAGE_URL } from "./Map";
 
 type SlotData = {
   id: string;
@@ -31,19 +33,47 @@ type SlotsResponse = {
   slots: SlotData[];
 };
 
-const PROFILE_IMAGE_URL =
-  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTH37MxCuOqN0ROHlzaycbQacKpH9ObC49BmO2290bH7A&s=10";
+function randomizeOverlappingMarkers(slots: MapSlot[]): MapSlot[] {
+  const groups = new Map<string, MapSlot[]>();
+  for (const slot of slots) {
+    const key = `${slot.location.x.toFixed(6)},${slot.location.y.toFixed(6)}`;
+    const group = groups.get(key) ?? [];
+    group.push(slot);
+    groups.set(key, group);
+  }
 
-const createProfileIcon = (isMine: boolean) =>
+  return [...groups.values()].flatMap((group) => {
+    if (group.length < 2) return group;
+
+    const radius = Math.max(48, (group.length * 64) / (2 * Math.PI));
+    const rotation = Math.random() * 2 * Math.PI;
+    return group.map((slot, index) => {
+      const angle = rotation + (2 * Math.PI * index) / group.length;
+      return {
+        ...slot,
+        markerOffset: {
+          x: Math.cos(angle) * radius,
+          y: Math.sin(angle) * radius,
+        },
+      };
+    });
+  });
+}
+
+const createProfileIcon = (
+  isMine: boolean,
+  markerOffset: MapSlot["markerOffset"],
+  profileImageUrl: string,
+) =>
   L.divIcon({
     className: "custom-profile-marker",
     html: `
       <div class="profile-pin ${isMine ? "" : "profile-pin-other"}">
-        <img src="${PROFILE_IMAGE_URL}" alt="Slot host profile" />
+        <img src="${profileImageUrl}" alt="Slot host profile" />
       </div>
     `,
     iconSize: [56, 66],
-    iconAnchor: [28, 66],
+    iconAnchor: [28 - (markerOffset?.x ?? 0), 66 - (markerOffset?.y ?? 0)],
     popupAnchor: [0, -66],
   });
 
@@ -92,7 +122,11 @@ function LocationMarkers({
           <Marker
             key={slot.id}
             position={position}
-            icon={createProfileIcon(slot.isMine)}
+            icon={createProfileIcon(
+              slot.isMine,
+              slot.markerOffset,
+              slot.profileImageUrl,
+            )}
             eventHandlers={{
               click: () => {
                 onSlotSelect(slot);
@@ -136,10 +170,7 @@ export default function LeafletMap({
   useEffect(() => {
     async function fetchLocations() {
       try {
-        const response = await fetch(
-          "http://localhost:3001/slots/locations",
-          { cache: "no-store" }
-        );
+        const response = await apiFetch("/slots/locations", { cache: "no-store" });
 
         if (!response.ok) {
           throw new Error(`HTTP error: ${response.status}`);
@@ -152,10 +183,11 @@ export default function LeafletMap({
               Number.isFinite(slot.location.x) &&
               Number.isFinite(slot.location.y)
           );
-        const mapSlots = validSlots.map((slot) => ({
+        const mapSlots = randomizeOverlappingMarkers(validSlots.map((slot) => ({
           ...slot,
           isMine: slot.hostId === data.currentUserId,
-        }));
+          profileImageUrl: SLOT_PROFILE_IMAGE_URL,
+        })));
 
         setSlots(mapSlots);
         onSlotSelect(mapSlots[0] ?? null);
