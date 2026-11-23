@@ -44,6 +44,7 @@ model User {
   googleId              String?                @unique @map("google_id")
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
+  blogPosts             BlogPost[]
 }
 
 model Profile {
@@ -68,14 +69,13 @@ model Friend {
 }
 
 model UserSettings  {
-  id                  String  @id @default(uuid()) @db.Uuid
-  userId              String  @unique @db.Uuid
-  slotNotifications   Boolean @default(true)
-  messageNotifications Boolean @default(true)
-  profileVisibility   String  @default("EVERYONE")
-  showOnlineStatus    Boolean @default(true)
-  user                User    @relation(fields: [userId], references: [id])
-
+  id                    String  @id @default(uuid()) @db.Uuid
+  userId                String  @unique @db.Uuid
+  slotNotifications     Boolean @default(true)
+  messageNotifications  Boolean @default(true)
+  profileVisibility     ProfileVisibility @default(EVERYONE)
+  showOnlineStatus      Boolean @default(true)
+  user                  User    @relation(fields: [userId], references: [id])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -83,10 +83,10 @@ model UserSettings  {
 model Post {
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @db.Uuid
-  content   String
+  content   String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
-  user      User      @relation(fields: [userId], references: [id])
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   comments  Comment[]
   likes     Like[]
   caption   String?
@@ -101,7 +101,7 @@ model BlogPost {
   body     String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  user     User     @relation(fields: [userId], references: [id])
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Comment {
@@ -188,6 +188,12 @@ model GroupChatParticipant {
   user      User      @relation(fields: [userId], references: [id])
 
   @@unique([chatId, userId])
+}
+
+enum ProfileVisibility {
+  EVERYONE
+  FOLLOWERS
+  PRIVATE
 }
 
 enum UserRole {
