@@ -77,27 +77,10 @@ export default function SecuritySettings() {
           </PreferenceRow>
         </div>
       </SettingsCard>
-
-      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-line p-5">
-        <FolderDown className="size-5 text-ink-muted" aria-hidden />
-        <div className="min-w-55 flex-1">
-          <p className="text-[13px] font-medium">Your account, your choice</p>
-          <p className="mt-1 text-xs text-ink-muted">Download a copy of your data or permanently delete your account.</p>
-        </div>
-        <div className="flex gap-4 text-xs font-medium">
-          <button type="button" className="text-gold" onClick={() => notify("Data export requested")}>Export data</button>
-          <button type="button" className="text-danger" onClick={() => notify("Delete account opened")}>Delete account</button>
-        </div>
-      </div>
-
       <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
         <p className="flex items-center gap-2 text-xs text-ink-muted">
           <Lock className="size-3.5 text-gold" aria-hidden /> Your preferences are always private to you.
         </p>
-      </div>
-      <div className="mt-5 flex gap-2.5">
-          <Button type="button" onClick={() => notify("Changes discarded")}>Cancel</Button>
-          <Button variant="primary" onClick={() => notify("Security settings saved")}>Save changes</Button>
       </div>
     </div>
   )

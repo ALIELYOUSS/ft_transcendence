@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { blogPosts } from "@/lib/mock-data"
+import { blogPosts, currentUser } from "@/lib/mock-data"
 import { ProfileBlogViewer } from "./ProfileBlogViewer"
 
 export function ProfileBlogs() {
@@ -34,6 +34,7 @@ export function ProfileBlogs() {
         <ProfileBlogViewer
           posts={blogPosts}
           index={openIndex}
+          author={{ username: currentUser.username, avatarUrl: currentUser.avatarUrl }}
           onClose={() => setOpenIndex(null)}
           onNavigate={setOpenIndex}
         />

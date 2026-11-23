@@ -1,19 +1,32 @@
 "use client"
 
 import { ChevronLeft, ChevronRight, Copy, Ellipsis, Heart, MessageCircle, Pencil, Share2, Trash2, X } from "lucide-react"
+import Image from "next/image"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom"
 import { useToast } from "@/components/ui/Toast"
 import type { BlogPost } from "@/lib/mock-data"
 
+export type BlogViewerAuthor = { username: string; avatarUrl?: string | null }
+
 type Props = {
   posts: BlogPost[]
   index: number
+  author: BlogViewerAuthor
   onClose: () => void
   onNavigate: (index: number) => void
 }
 
-export function ProfileBlogViewer({ posts, index, onClose, onNavigate }: Props) {
+function Avatar({ name, src, className }: { name: string; src?: string | null; className: string }) {
+  const initials = name.trim().split(/\s+/).map((word) => word[0]).join("").slice(0, 2).toUpperCase() || "?"
+  return (
+    <span className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-active font-semibold ${className}`}>
+      {src ? <Image src={src} alt="" fill sizes="40px" unoptimized className="object-cover" /> : initials}
+    </span>
+  )
+}
+
+export function ProfileBlogViewer({ posts, index, author, onClose, onNavigate }: Props) {
   const post = posts[index]
   const notify = useToast()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -110,7 +123,35 @@ export function ProfileBlogViewer({ posts, index, onClose, onNavigate }: Props) 
         </button>
       )}
 
-      <article className="flex max-h-full w-full max-w-280 overflow-y-auto rounded-xl bg-[#fffdf9] shadow-2xl md:h-[min(88vh,760px)] md:min-h-105 md:flex-row md:overflow-hidden">
+      <article className="flex max-h-full w-full max-w-280 flex-col overflow-y-auto rounded-xl bg-[#fffdf9] shadow-2xl md:h-[min(88vh,760px)] md:min-h-105 md:flex-row md:overflow-hidden">
+        <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-line bg-[#fffdf9] px-4 py-3 md:hidden">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
+            <p className="min-w-0 truncate text-sm font-semibold">{author.username}</p>
+          </div>
+          <div ref={menuRef} className="relative">
+            <button type="button" aria-label="More options" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint">
+              <Ellipsis className="size-5" aria-hidden />
+            </button>
+            {menuOpen && (
+              <div className="absolute top-full right-0 z-10 mt-1 w-44 rounded-xl border border-line bg-white py-1 shadow-lg">
+                <button type="button" role="menuitem" autoFocus onClick={copyLink} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0]">
+                  <Copy className="size-4" aria-hidden /> Copy link
+                </button>
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); notify("Edit blog opened") }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0]">
+                  <Pencil className="size-4" aria-hidden /> Edit post
+                </button>
+                <button type="button" role="menuitem" onClick={sharePost} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0]">
+                  <Share2 className="size-4" aria-hidden /> Share post
+                </button>
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onClose(); notify("Delete blog opened") }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-danger hover:bg-red-50">
+                  <Trash2 className="size-4" aria-hidden /> Delete post
+                </button>
+              </div>
+            )}
+          </div>
+        </header>
+
         <section className="flex min-h-80 flex-col bg-white p-6 sm:p-8 md:w-[55%]">
           <div className="mb-6">
             <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-gold">{post.category}</p>
@@ -121,8 +162,11 @@ export function ProfileBlogViewer({ posts, index, onClose, onNavigate }: Props) 
         </section>
 
         <section className="flex min-h-105 flex-col border-t border-line bg-[#fffdf9] md:w-[45%] md:border-t-0 md:border-l">
-          <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
-            <p className="text-sm font-semibold">Conversation</p>
+          <header className="hidden items-center justify-between gap-3 border-b border-line px-4 py-3 md:flex">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
+              <p className="min-w-0 truncate text-sm font-semibold">{author.username}</p>
+            </div>
             <div ref={menuRef} className="relative">
               <button type="button" aria-label="More options" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint">
                 <Ellipsis className="size-5" aria-hidden />
