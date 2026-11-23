@@ -158,7 +158,6 @@ export function ProfileBlogViewer({ posts, index, author, onClose, onNavigate }:
           </div>
           <h2 className="max-w-xl text-3xl leading-tight font-semibold text-ink sm:text-[38px]">{post.title}</h2>
           <p className="mt-5 max-w-xl text-base leading-7 text-ink-muted">{post.body}</p>
-          <time className="mt-auto pt-6 text-xs text-subtle">{post.date} &middot; {post.readTime}</time>
         </section>
 
         <section className="flex min-h-105 flex-col border-t border-line bg-[#fffdf9] md:w-[45%] md:border-t-0 md:border-l">

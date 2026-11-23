@@ -72,9 +72,6 @@ export default function SecuritySettings() {
           <PreferenceRow title="Two-factor authentication" description="An extra layer of protection with your authenticator app.">
             <Switch label="Two-factor authentication" checked={twoFactor} onChange={setTwoFactor} />
           </PreferenceRow>
-          <PreferenceRow title="Active sessions" description="MacBook Pro · San Francisco, CA · Active now">
-            <Button onClick={() => notify("Device manager opened")}>Manage devices</Button>
-          </PreferenceRow>
         </div>
       </SettingsCard>
       <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
