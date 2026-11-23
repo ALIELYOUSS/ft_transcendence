@@ -24,9 +24,6 @@ export default function PrivacySettings() {
         <PreferenceRow title="Show my online status" description="Let people know when you’re around for a conversation.">
           <Switch label="Show my online status" checked={online} onChange={setOnline} />
         </PreferenceRow>
-        <PreferenceRow title="Discoverable by email" description="Allow people who have your email address to find you.">
-          <Switch label="Discoverable by email" checked={discoverable} onChange={setDiscoverable} />
-        </PreferenceRow>
       </div>
       <button type="button" onClick={() => notify("No blocked accounts")} className="mt-5 flex w-full items-center justify-between text-xs font-medium text-gold">
         Manage blocked accounts

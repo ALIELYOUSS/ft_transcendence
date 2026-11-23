@@ -181,6 +181,32 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
 
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-14 py-4 sm:px-20">
         <article className="pointer-events-auto flex max-h-full w-full max-w-105 flex-col overflow-y-auto rounded-xl bg-white shadow-2xl md:h-[min(94vh,900px,calc(100vw_-_520px))] md:min-h-105 md:w-auto md:max-w-none md:flex-row md:overflow-hidden">
+          <header className="sticky top-0 z-10 flex shrink-0 items-center gap-3 border-b border-line bg-[#fffdf9] px-4 py-3 md:hidden">
+            <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author.username}</p>
+            <div ref={menuRef} className="relative">
+              <button type="button" aria-label="More options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint focus-visible:outline-2 focus-visible:outline-brand">
+                <Ellipsis className="size-5" aria-hidden />
+              </button>
+              {menuOpen && (
+                <div role="menu" className="absolute top-full right-0 z-10 mt-1 w-44 rounded-xl border border-line bg-white py-1 shadow-lg">
+                  <button type="button" role="menuitem" autoFocus onClick={copyLink} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0] focus-visible:bg-tint focus-visible:outline-none">
+                    <Copy className="size-4" aria-hidden /> Copy link
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => setMenuOpen(false)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0] focus-visible:bg-tint focus-visible:outline-none">
+                    <Pencil className="size-4" aria-hidden /> Edit post
+                  </button>
+                  <button type="button" role="menuitem" onClick={sharePost} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0] focus-visible:bg-tint focus-visible:outline-none">
+                    <Share2 className="size-4" aria-hidden /> Share post
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => onDelete(post.id)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-danger hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none">
+                    <Trash2 className="size-4" aria-hidden /> Delete post
+                  </button>
+                </div>
+              )}
+            </div>
+          </header>
+
           {/* image side */}
           <div
             style={{ aspectRatio: imageRatio }}
@@ -209,7 +235,7 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
 
         
           <div className="flex min-h-0 shrink-0 flex-col bg-[#fffdf9] md:w-120">
-            <header className="sticky top-0 z-10 flex shrink-0 items-center gap-3 border-b border-line bg-[#fffdf9] px-4 py-3">
+            <header className="sticky top-0 z-10 hidden shrink-0 items-center gap-3 border-b border-line bg-[#fffdf9] px-4 py-3 md:flex">
               <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
               <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author.username}</p>
               <div ref={menuRef} className="relative">
@@ -238,9 +264,8 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 md:min-h-30">
               {detail.caption && (
                 <div className="flex gap-3">
-                  <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
                   <div className="min-w-0 text-[13px] leading-5">
-                    <p><span className="font-semibold">{author.username}</span> {detail.caption}</p>
+                    <p className="text-ink-muted font-semibold">{detail.caption}</p>
                     <p className="mt-1 text-[11px] text-subtle">{detail.ago}</p>
                   </div>
                 </div>
