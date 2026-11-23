@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button"
 import { Field, inputClass } from "@/components/ui/Field"
 import { useToast } from "@/components/ui/Toast"
 import { currentUser } from "@/lib/mock-data"
+import { InterestPicker } from "@/components/signup/interest-picker"
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024
 
@@ -21,7 +22,7 @@ export default function ProfileSettings() {
     website: currentUser.website,
   })
   const [avatar, setAvatar] = useState<string | null>(currentUser.avatarUrl)
-
+  const [interests, setInterests] = useState(currentUser.interests)
 
   const update = (key: keyof typeof form) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }))
@@ -75,6 +76,10 @@ export default function ProfileSettings() {
         <Field label="Location"><input value={form.location} onChange={update("location")} className={`${inputClass} h-10`} /></Field>
         <Field label="Website"><input value={form.website} onChange={update("website")} className={`${inputClass} h-10`} /></Field>
       </div>
+        <div className="mt-6">
+            <InterestPicker value={interests} onChange={setInterests} />
+        </div>
+
       <div className="mt-5 flex gap-2.5">
           <Button type="button" onClick={() => notify("Changes discarded")}>Cancel</Button>
           <Button variant="primary" onClick={() => notify("Profile settings saved")}>Save changes</Button>
