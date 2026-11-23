@@ -1,6 +1,4 @@
 "use client"
-
-import { Check } from "lucide-react"
 import { SettingsCard } from "@/components/settings/SettingsCard"
 import { Button } from "@/components/ui/Button"
 import { Field, inputClass, SelectField } from "@/components/ui/Field"
@@ -20,10 +18,6 @@ export default function AccountSettings() {
         <Field label="Email address">
           <div className="relative">
             <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className={`${inputClass} h-10 pr-24`} />
-            <span className="absolute top-1/2 right-3 flex -translate-y-1/2 items-center gap-1 rounded-full bg-success-bg px-2 py-1 text-[10px] font-medium text-success">
-              <Check className="size-3" aria-hidden />
-              Verified
-            </span>
           </div>
         </Field>
         <Field label="Phone number">
