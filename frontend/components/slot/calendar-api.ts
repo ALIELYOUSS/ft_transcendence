@@ -3,7 +3,7 @@ import type { CalendarEvent, Place } from "./calendar-utils";
 type ApiSlot = {
   id: string;
   title: string;
-  location: Place;
+  location: Place | null;
   category: string;
   startAt: string;
   endAt: string;
