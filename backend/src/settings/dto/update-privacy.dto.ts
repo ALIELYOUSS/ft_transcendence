@@ -7,7 +7,7 @@ export enum ProfileVisibility {
     PRIVATE = 'PRIVATE',
 }
 
-export class UpdateSettingsDto
+export class UpdatePrivacyDto
 {
     @ApiPropertyOptional({ enum: ProfileVisibility, example: ProfileVisibility.EVERYONE})
     @IsOptional()
