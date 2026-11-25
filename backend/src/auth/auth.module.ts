@@ -17,5 +17,6 @@ import { AuthService } from './auth.service';
   ],
   controllers: [AuthController],
   providers: [AuthService, GoogleStrategy, JwtGuard, AdminGuard, OwnerOrAdminGuard],
+  exports: [JwtGuard],//ana lizadtha
 })
 export class AuthModule {}
