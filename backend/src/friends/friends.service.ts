@@ -12,7 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 export class FriendsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  // 1. Send a friend request
+  
   async sendRequest(senderId: string, receiverId: string) {
     if (senderId === receiverId) {
       throw new BadRequestException('You cannot add yourself');
@@ -63,7 +63,7 @@ export class FriendsService {
     });
   }
 
-  // 2. Get incoming friend requests
+  
   async getIncomingRequests(userId: string) {
     return this.prisma.friend.findMany({
       where: {
@@ -88,7 +88,7 @@ export class FriendsService {
     });
   }
 
-  // 3. Accept a friend request
+  
   async acceptRequest(requestId: string, userId: string) {
     const request = await this.prisma.friend.findUnique({
       where: { id: requestId },
@@ -114,7 +114,7 @@ export class FriendsService {
     });
   }
 
-  // 4. Reject a friend request
+ 
   async rejectRequest(requestId: string, userId: string) {
     const request = await this.prisma.friend.findUnique({
       where: { id: requestId },
