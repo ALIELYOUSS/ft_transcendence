@@ -1,8 +1,8 @@
 import { IsEmail, IsIn, IsOptional, IsPhoneNumber, IsString, ValidateIf, } from 'class-validator';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdateAccountDto {
-    @ApiPropertyOptional({ example: 'sbouaa@gmail.com'})
+    @ApiPropertyOptional({ example: 'username@gmail.com'})
     @IsOptional()
     @IsEmail()
     email?: string;
