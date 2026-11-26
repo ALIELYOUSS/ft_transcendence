@@ -9,12 +9,12 @@ import { PrivacyService } from './privacy.service'
 export class PrivacyController {
   constructor(private readonly privacyService: PrivacyService) {}
 
-  @Get()
+  @Get('me')
   getPrivacy(@CurrentUserId() userId: string) {
     return this.privacyService.getPrivacy(userId)
   }
 
-  @Patch()
+  @Patch('me')
   updatePrivacy(
     @CurrentUserId() userId: string,
     @Body() body: UpdatePrivacyDto,
