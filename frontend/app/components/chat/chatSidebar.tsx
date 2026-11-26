@@ -1,9 +1,10 @@
 
 "use client";
 
-import { conversations } from "./conversation";
-import { Search } from "lucide-react";
+import { conversations, CHATBOT_ID } from "./conversation";
+import Image from "next/image";
 import { useState } from "react";
+import { useChat } from "./ChatContext";
 
 type ChatSidebarProps = {
   selectedChat: string | null;
@@ -14,58 +15,62 @@ const ChatSidebar = ({
   selectedChat,
   onSelectChat,
 }: ChatSidebarProps) => {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [activeFilter, setActiveFilter] = useState("All");
 
-  const filteredChats = conversations.filter((chat) => {
-    const matchesFilter =
-      activeFilter === "Active"
-        ? chat.isActive
-        : activeFilter === "Archived"
-          ? !chat.isActive
-          : true;
+  const { messagesByChat } = useChat();
 
-    const matchesSearch = chat.title
-      .toLowerCase()
-      .includes(searchQuery.toLowerCase());
+  const filteredChats = conversations
+    .filter((chat) => {
+      const matchesFilter =
+        activeFilter === "Active"
+          ? chat.isActive
+          : activeFilter === "Archived"
+            ? !chat.isActive
+            : true;
 
-    return matchesFilter && matchesSearch;
-  });
+      const matchesSearch = chat.title
+        .toLowerCase()
+
+      return matchesFilter && matchesSearch;
+    })
+    .sort((a, b) => {
+      const aMessages = messagesByChat[a.id] ?? a.messages;
+      const bMessages = messagesByChat[b.id] ?? b.messages;
+
+      const aLatest = Math.max(
+        0,
+        ...aMessages.map((message) =>
+          new Date(message.createdAt).getTime()
+        )
+      );
+
+      const bLatest = Math.max(
+        0,
+        ...bMessages.map((message) =>
+          new Date(message.createdAt).getTime()
+        )
+      );
+
+      return bLatest - aLatest;
+    });
 
   return (
     <aside
-      className={`mt-3 mx-3 mb-20 flex h-[calc(100%-5.75rem)] w-[calc(100%-1.5rem)] shrink-0 flex-col rounded-2xl border border-gray-200 bg-white md:my-3 md:h-[calc(100%-1.5rem)] md:w-80 ${
+      className={`mt-3 mx-3 mb-20 flex h-[calc(100%-5.75rem)] min-h-0 w-[calc(100%-1.5rem)] shrink-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white md:my-3 md:h-[calc(100%-1.5rem)] md:w-80 ${
         selectedChat !== null ? "hidden md:flex" : "flex"
       }`}
     >
-      <header className="flex items-center gap-2 border-b border-gray-200 px-4 py-5">
-        {isSearchOpen ? (
-          <input
-            type="search"
-            autoFocus
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search..."
-            className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-[#f8b50e]"
-          />
-        ) : (
-          <h2 className="flex-1 text-2xl font-bold text-[#0b0e12]">
-            Messages
-          </h2>
-        )}
+    <header className="flex h-[88px] shrink-0 flex-col justify-center gap-1 border-b border-gray-200 px-4">
+      <h2 className="text-2xl font-bold text-[#0b0e12]">
+        Messages
+      </h2>
 
-        <button
-          onClick={() => setIsSearchOpen(!isSearchOpen)}
-          type="button"
-          aria-label="Toggle search"
-          className="shrink-0 rounded-full p-2 text-[#0b0e12] transition hover:bg-gray-100"
-        >
-          <Search size={20} />
-        </button>
-      </header>
+      <p className="text-sm text-gray-500">
+        {conversations.length} active conversations
+      </p>
+    </header>
 
-      <div className="flex items-center gap-2 px-4 py-4">
+      <div className="flex shrink-0 items-center gap-2 px-4 py-4">
         {["All", "Active", "Archived"].map((filter) => (
           <button
             key={filter}
@@ -81,7 +86,41 @@ const ChatSidebar = ({
         ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 pb-3">
+      <button
+        type="button"
+        onClick={() => onSelectChat(CHATBOT_ID)}
+        className={`mx-3 mb-2 flex shrink-0 items-center gap-3 rounded-xl border p-3 text-left transition ${
+          selectedChat === CHATBOT_ID
+            ? "border-[#333333] bg-[#171717]"
+            : "border-[#333333] bg-[#171717] hover:bg-[#262626]"
+        }`}
+      >
+        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 border-[#f8b50e]">
+          <Image
+            src="/Bot-avatar.png"
+            alt="WeMeet Assistant"
+            width={44}
+            height={44}
+            className="h-full w-full object-cover"
+          />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-semibold text-white">
+            WeMeet AI
+          </h3>
+
+          <p className="truncate text-xs text-gray-400">
+            Your personal WeMeet sidekick
+          </p>
+        </div>
+
+        <span className="rounded-full bg-[#f8b50e]/20 px-2 py-1 text-[10px] font-semibold text-[#f8b50e]">
+          AI
+        </span>
+      </button>
+
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
         {filteredChats.map((chat) => (
           <button
             onClick={() => onSelectChat(chat.id)}
@@ -97,6 +136,7 @@ const ChatSidebar = ({
                 <h3 className="truncate text-sm font-semibold text-[#0b0e12]">
                   {chat.title}
                 </h3>
+
                 <span className="shrink-0 text-xs text-gray-500">
                   {chat.time}
                 </span>
@@ -128,3 +168,4 @@ const ChatSidebar = ({
 };
 
 export default ChatSidebar;
+

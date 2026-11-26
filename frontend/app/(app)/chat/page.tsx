@@ -1,14 +1,17 @@
+
 "use client";
 
 import { MessagesSquare, ArrowLeft } from "lucide-react";
 import { useChat } from "../../components/chat/ChatContext";
 import ChatConversation from "../../components/chat/ChatConversation";
+import { CHATBOT_ID } from "../../components/chat/conversation";
+import ChatbotConversation from "../../components/chatbot/ChatbotConversation";
 
 export default function Home() {
   const { selectedChat, goBackToChats } = useChat();
 
   return (
-    <main className="my-3 mb-20 mx-3 flex min-w-0 flex-1 flex-col rounded-2xl border border-gray-200 bg-white md:mx-0 md:mr-3 md:mb-3">
+    <main className="my-3 mb-20 mx-3 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white md:mx-0 md:mr-3 md:mb-3">
 
       <div className="p-3 md:hidden">
         <button
@@ -35,9 +38,12 @@ export default function Home() {
             to meet beyond the screen.
           </p>
         </div>
+      ) : selectedChat === CHATBOT_ID ? (
+        <ChatbotConversation />
       ) : (
         <ChatConversation chatId={selectedChat} />
       )}
     </main>
   );
 }
+
