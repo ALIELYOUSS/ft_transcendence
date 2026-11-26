@@ -26,6 +26,9 @@ yarn-error.log*
 # Docker and local runtime
 .docker/
 
+/backend/src/settings/profile
+
+
 # Editors and operating systems
 .vscode/
 .idea/

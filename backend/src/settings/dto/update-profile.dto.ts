@@ -1,4 +1,4 @@
-import { ArrayMaxSize, ArrayUnique, IsNotEmpty, IsArray, IsOptional, IsString, IsUrl, Matches, MaxLength, MinLength,} from 'class-validator';
+import { IsArray, IsOptional, IsString, IsUrl, Matches, MaxLength, MinLength, ValidateNested,} from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdateProfileDto {
@@ -7,7 +7,6 @@ export class UpdateProfileDto {
         example: 'sbouaa1337',
     })
     @IsOptional()
-    @IsNotEmpty()
     @IsString()
     @MinLength(3)
     @MaxLength(20)
@@ -35,7 +34,7 @@ export class UpdateProfileDto {
     lastname?: string;
 
     @ApiPropertyOptional({
-        example: 'Web developer interested in Linux and C/C++',
+        example: 'Web developer interested in Linux',
         maxLength: 200,
     })
     @IsOptional()
@@ -43,7 +42,7 @@ export class UpdateProfileDto {
     @MaxLength(200)
     bio?: string;
 
-    @ApiPropertyOptional({ example: 'Khouribga, Morocco' })
+    @ApiPropertyOptional({ example: 'sale, Morocco' })
     @IsOptional()
     @IsString()
     @MaxLength(100)
@@ -56,17 +55,16 @@ export class UpdateProfileDto {
     website?: string;
 
     @ApiPropertyOptional({
-        description: 'Selected interests. Send an empty array to remove all interests.',
+        description: 'lists of interests, use isnew: true to create false to keep',
         example: ['Gaming', 'Programming'],
         isArray: true,
         maxItems: 5,
     })
     @IsOptional()
     @IsArray()
-    @ArrayMaxSize(5)
-    @ArrayUnique()
     @IsString({ each: true })
-    @MinLength(2, { each: true })
-    @MaxLength(30, { each: true })
+    @ValidateNested({each: true})
     interests?: string[];
+
+    //avatarUrl
 }
