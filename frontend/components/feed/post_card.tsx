@@ -22,14 +22,21 @@ interface CommentData {
   id: string;
   username: string;
   text: string;
+  replies: CommentData[];
+  likesCount: number;
+  isLiked: boolean;
 }
 
 interface BackendComment {
   id: string;
   content: string;
+  parentId: string | null;
   user: {
+    id: string;
     username: string;
+    avatarUrl: string | null;
   };
+  replies?: BackendComment[];
 }
 
 interface LikesResponse {
@@ -73,10 +80,17 @@ export const PostCard: React.FC<PostCardProps> = ({
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState("");
   const [newComment, setNewComment] = useState("");
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [replyContent, setReplyContent] = useState("");
+  const [replySubmitting, setReplySubmitting] = useState(false);
   const [commentSubmitting, setCommentSubmitting] = useState(false);
+
+  // Track the comment or reply currently being liked.
+  const [likingCommentId, setLikingCommentId] = useState<string | null>(null);
 
   const [showShareModal, setShowShareModal] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [shareUrl, setShareUrl] = useState("");
 
   const [showMenu, setShowMenu] = useState(false);
   const [isHidden, setIsHidden] = useState(false);
@@ -95,7 +109,12 @@ export const PostCard: React.FC<PostCardProps> = ({
   const [editError, setEditError] = useState("");
 
   // The backend already returns a relative URL like /uploads/xxx.jpg
+<<<<<<< HEAD
   const displayedImage = imageUrl;
+=======
+  const displayedImages =
+    images.length > 0 ? images : imageUrl ? [imageUrl] : [];
+>>>>>>> 04dc46a (adding replying to comments)
 
   // Get the real likes count and the current user's like status.
   useEffect(() => {
@@ -114,25 +133,82 @@ export const PostCard: React.FC<PostCardProps> = ({
     fetchLikes();
   }, [postId]);
 
+  // Get likes count and like status for a comment or reply.
+  const fetchCommentLikes = async (
+    commentId: string
+  ): Promise<LikesResponse> => {
+    try {
+      const response = await apiFetch(`/comments/${commentId}/likes`);
+
+      if (!response.ok) {
+        throw new Error("Failed to load comment likes");
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error("Error fetching comment likes:", error);
+      return { count: 0, isLiked: false };
+    }
+  };
+
   // Get comments from the backend.
   const fetchComments = async () => {
     setCommentsLoading(true);
     setCommentsError("");
 
     try {
+<<<<<<< HEAD
       const response = await apiFetch(`/api/posts/${postId}/comments`);
       if (!response.ok) throw new Error("Failed to load comments");
+=======
+      const response = await apiFetch(`/posts/${postId}/comments`);
+
+      if (!response.ok) {
+        throw new Error("Failed to load comments");
+      }
+>>>>>>> 04dc46a (adding replying to comments)
 
       const data: BackendComment[] = await response.json();
 
-      setComments(
-        data.map((comment) => ({
-          id: comment.id,
-          username: comment.user.username,
-          text: comment.content,
-        }))
+      const commentsWithLikes = await Promise.all(
+        data.map(async (comment) => {
+          const likes = await fetchCommentLikes(comment.id);
+
+          const repliesWithLikes = await Promise.all(
+            (comment.replies ?? []).map(async (reply) => {
+              const replyLikes = await fetchCommentLikes(reply.id);
+
+              return {
+                id: reply.id,
+                username: reply.user.username,
+                text: reply.content,
+                replies: [],
+                likesCount: replyLikes.count,
+                isLiked: replyLikes.isLiked,
+              };
+            })
+          );
+
+          return {
+            id: comment.id,
+            username: comment.user.username,
+            text: comment.content,
+            replies: repliesWithLikes,
+            likesCount: likes.count,
+            isLiked: likes.isLiked,
+          };
+        })
       );
-      setCommentCount(data.length);
+
+      setComments(commentsWithLikes);
+
+      setCommentCount(
+        data.reduce(
+          (count, comment) =>
+            count + 1 + (comment.replies?.length ?? 0),
+          0
+        )
+      );
     } catch (error) {
       console.error("Error fetching comments:", error);
       setCommentsError("Could not load comments.");
@@ -159,18 +235,108 @@ export const PostCard: React.FC<PostCardProps> = ({
     try {
       const method = likeState.liked ? "DELETE" : "POST";
 
+<<<<<<< HEAD
       const response = await apiFetch(`/api/posts/${postId}/likes`, { method });
       if (!response.ok) throw new Error("Failed to update like");
 
       const likesResponse = await apiFetch(`/api/posts/${postId}/likes`);
       if (!likesResponse.ok) throw new Error("Failed to refresh likes");
+=======
+      const response = await apiFetch(`/posts/${postId}/likes`, {
+        method,
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to update like");
+      }
+
+      const likesResponse = await apiFetch(`/posts/${postId}/likes`);
+
+      if (!likesResponse.ok) {
+        throw new Error("Failed to refresh likes");
+      }
+>>>>>>> 04dc46a (adding replying to comments)
 
       const data: LikesResponse = await likesResponse.json();
-      setLikeState({ liked: data.isLiked, count: data.count });
+
+      setLikeState({
+        liked: data.isLiked,
+        count: data.count,
+      });
     } catch (error) {
       console.error("Error updating like:", error);
     } finally {
       setLikesLoading(false);
+    }
+  };
+
+  // Like or unlike a comment or a reply.
+  const handleCommentLike = async (commentId: string) => {
+    if (likingCommentId !== null) return;
+
+    // Find the comment or reply in the current comments state.
+    const parentComment = comments.find(
+      (comment) =>
+        comment.id === commentId ||
+        comment.replies.some((reply) => reply.id === commentId)
+    );
+
+    if (!parentComment) return;
+
+    // Determine whether the target is a root comment or a reply.
+    const target =
+      parentComment.id === commentId
+        ? parentComment
+        : parentComment.replies.find((reply) => reply.id === commentId);
+
+    if (!target) return;
+
+    setLikingCommentId(commentId);
+
+    try {
+      const response = await apiFetch(
+        `/comments/${commentId}/likes`,
+        {
+          method: target.isLiked ? "DELETE" : "POST",
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to update comment like");
+      }
+
+      const data: LikesResponse = await response.json();
+
+      // Update the correct comment or reply without replacing the whole list.
+      setComments((previous) =>
+        previous.map((comment) => {
+          if (comment.id === commentId) {
+            return {
+              ...comment,
+              likesCount: data.count,
+              isLiked: data.isLiked,
+            };
+          }
+
+          return {
+            ...comment,
+            replies: comment.replies.map((reply) =>
+              reply.id === commentId
+                ? {
+                    ...reply,
+                    likesCount: data.count,
+                    isLiked: data.isLiked,
+                  }
+                : reply
+            ),
+          };
+        })
+      );
+    } catch (error) {
+      console.error("Error updating comment like:", error);
+      setCommentsError("Could not update the like. Please try again.");
+    } finally {
+      setLikingCommentId(null);
     }
   };
 
@@ -190,7 +356,9 @@ export const PostCard: React.FC<PostCardProps> = ({
         body: JSON.stringify({ content }),
       });
 
-      if (!response.ok) throw new Error("Failed to create comment");
+      if (!response.ok) {
+        throw new Error("Failed to create comment");
+      }
 
       const data: BackendComment = await response.json();
 
@@ -200,6 +368,9 @@ export const PostCard: React.FC<PostCardProps> = ({
           id: data.id,
           username: data.user.username,
           text: data.content,
+          replies: [],
+          likesCount: 0,
+          isLiked: false,
         },
       ]);
 
@@ -213,7 +384,63 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
-  // Save / unsave (instant UI, rolled back if the request fails).
+  // Create a reply in the database.
+  const handleAddReply = async () => {
+    const content = replyContent.trim();
+
+    if (!content || !replyingTo || replySubmitting) return;
+
+    setReplySubmitting(true);
+    setCommentsError("");
+
+    try {
+      const response = await apiFetch(`/posts/${postId}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content,
+          parentId: replyingTo,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to create reply");
+      }
+
+      const data: BackendComment = await response.json();
+
+      const newReply: CommentData = {
+        id: data.id,
+        username: data.user.username,
+        text: data.content,
+        replies: [],
+        likesCount: 0,
+        isLiked: false,
+      };
+
+      setComments((previous) =>
+        previous.map((comment) =>
+          comment.id === replyingTo
+            ? {
+                ...comment,
+                replies: [...comment.replies, newReply],
+              }
+            : comment
+        )
+      );
+
+      setCommentCount((previous) => previous + 1);
+      setReplyContent("");
+      setReplyingTo(null);
+    } catch (error) {
+      console.error("Error creating reply:", error);
+      setCommentsError("Could not post your reply. Please try again.");
+    } finally {
+      setReplySubmitting(false);
+    }
+  };
+
+  // Save / unsave post.
   const handleSave = async () => {
     const next = !isSaved;
     setIsSaved(next);
@@ -222,7 +449,10 @@ export const PostCard: React.FC<PostCardProps> = ({
       const response = await apiFetch(`/api/posts/${postId}/save`, {
         method: next ? "POST" : "DELETE",
       });
-      if (!response.ok) throw new Error("Failed to update save");
+
+      if (!response.ok) {
+        throw new Error("Failed to update save");
+      }
     } catch (error) {
       console.error("Error saving post:", error);
       setIsSaved(!next);
@@ -230,17 +460,20 @@ export const PostCard: React.FC<PostCardProps> = ({
   };
 
   const handleShare = () => {
+    const url = `${window.location.origin}/feed?post=${encodeURIComponent(postId)}`;
+
+    setShareUrl(url);
     setLinkCopied(false);
     setShowShareModal(true);
   };
 
   const handleCopyLink = async () => {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(shareUrl);
       setLinkCopied(true);
     } catch (error) {
       console.error("Could not copy link:", error);
-      alert("Could not copy the link. Please copy the URL from your browser.");
+      alert("Could not copy the link. Please copy the URL manually.");
     }
   };
 
@@ -264,7 +497,9 @@ export const PostCard: React.FC<PostCardProps> = ({
         body: JSON.stringify({ content: editedCaption.trim() }),
       });
 
-      if (!response.ok) throw new Error("Failed to edit post");
+      if (!response.ok) {
+        throw new Error("Failed to edit post");
+      }
 
       setCurrentCaption(editedCaption.trim());
       setShowEditModal(false);
@@ -283,7 +518,11 @@ export const PostCard: React.FC<PostCardProps> = ({
       const response = await apiFetch(`/api/posts/${postId}/hide`, {
         method: "POST",
       });
-      if (!response.ok) throw new Error("Failed to hide post");
+
+      if (!response.ok) {
+        throw new Error("Failed to hide post");
+      }
+
       setIsHidden(true);
     } catch (error) {
       console.error("Error hiding post:", error);
@@ -303,7 +542,9 @@ export const PostCard: React.FC<PostCardProps> = ({
         method: "DELETE",
       });
 
-      if (!response.ok) throw new Error("Failed to delete post");
+      if (!response.ok) {
+        throw new Error("Failed to delete post");
+      }
 
       onDelete(postId);
       setShowDeleteConfirm(false);
@@ -322,7 +563,10 @@ export const PostCard: React.FC<PostCardProps> = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: reportReason }),
       });
-      if (!response.ok) throw new Error("Failed to report post");
+
+      if (!response.ok) {
+        throw new Error("Failed to report post");
+      }
 
       setShowReportModal(false);
       setReportSubmitted(true);
@@ -414,6 +658,7 @@ export const PostCard: React.FC<PostCardProps> = ({
       </div>
 
       {/* Post image */}
+<<<<<<< HEAD
       {displayedImage && (
         <div className="relative">
           <img
@@ -421,6 +666,33 @@ export const PostCard: React.FC<PostCardProps> = ({
             alt="Post content"
             className="w-full h-80 object-cover"
           />
+=======
+      {displayedImages.length > 0 && (
+        <div
+          className={`grid gap-2 ${
+            displayedImages.length === 1 ? "grid-cols-1" : "grid-cols-2"
+          }`}
+        >
+          {displayedImages.map((image, index) => {
+            const isLastOddImage =
+              displayedImages.length > 1 &&
+              displayedImages.length % 2 !== 0 &&
+              index === displayedImages.length - 1;
+
+            return (
+              <div
+                key={`${image}-${index}`}
+                className={isLastOddImage ? "col-span-2" : ""}
+              >
+                <img
+                  src={image}
+                  alt={`Post image ${index + 1}`}
+                  className="w-full h-80 object-cover"
+                />
+              </div>
+            );
+          })}
+>>>>>>> 04dc46a (adding replying to comments)
         </div>
       )}
 
@@ -530,11 +802,59 @@ export const PostCard: React.FC<PostCardProps> = ({
             )}
 
             {comments.map((comment) => (
-              <Comment
-                key={comment.id}
-                username={comment.username}
-                text={comment.text}
-              />
+              <div key={comment.id}>
+                <Comment
+                  id={comment.id}
+                  username={comment.username}
+                  text={comment.text}
+                  likesCount={comment.likesCount}
+                  isLiked={comment.isLiked}
+                  likeLoadingId={likingCommentId}
+                  replies={comment.replies}
+                  onLike={handleCommentLike}
+                  onReply={(commentId) => {
+                    setReplyingTo(commentId);
+                    setReplyContent("");
+                  }}
+                />
+
+                {replyingTo === comment.id && (
+                  <div className="ml-11 flex items-center gap-2 mt-2">
+                    <input
+                      type="text"
+                      value={replyContent}
+                      onChange={(event) =>
+                        setReplyContent(event.target.value)
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          handleAddReply();
+                        }
+                      }}
+                      placeholder={`Reply to ${comment.username}...`}
+                      className="flex-1 text-xs border border-gray-200 rounded-full px-3 py-2 outline-none focus:border-amber-400"
+                    />
+
+                    <button
+                      onClick={handleAddReply}
+                      disabled={!replyContent.trim() || replySubmitting}
+                      className="text-xs font-bold text-amber-600 disabled:opacity-40"
+                    >
+                      {replySubmitting ? "Sending..." : "Reply"}
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setReplyingTo(null);
+                        setReplyContent("");
+                      }}
+                      className="text-xs text-gray-500"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </div>
             ))}
 
             <div className="flex items-center gap-2 pt-2">
@@ -726,6 +1046,7 @@ export const PostCard: React.FC<PostCardProps> = ({
       )}
     </div>
   );
+<<<<<<< HEAD
 };
   
 // "use client";
@@ -1480,3 +1801,6 @@ export const PostCard: React.FC<PostCardProps> = ({
 //   );
 // };
 
+=======
+};
+>>>>>>> 04dc46a (adding replying to comments)

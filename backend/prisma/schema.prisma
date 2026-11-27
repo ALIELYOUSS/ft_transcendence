@@ -20,7 +20,7 @@ model User {
   phone                 String?
   location              String?
   website               String?
-  language              String @default("English")
+  language              String                 @default("English")
   settings              UserSettings?
   email                 String                 @unique
   bio                   String?
@@ -36,6 +36,7 @@ model User {
   posts                 Post[]
   comments              Comment[]
   likes                 Like[]
+  commentLikes          CommentLike[]
   messages              Message[]
   hostedSlots           Slot[]                 @relation("SlotHost")
   slotParticipants      SlotParticipant[]
@@ -45,8 +46,8 @@ model User {
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
   blogPosts             BlogPost[]
-  notificationsReceived Notification[] @relation("NotificationRecipient")
-  notificationsSent     Notification[] @relation("NotificationActor")
+  notificationsReceived Notification[]         @relation("NotificationRecipient")
+  notificationsSent     Notification[]         @relation("NotificationActor")
 }
 
 model Profile {
@@ -70,16 +71,16 @@ model Friend {
   @@unique([userId, friendId])
 }
 
-model UserSettings  {
-  id                    String  @id @default(uuid()) @db.Uuid
-  userId                String  @unique @db.Uuid
-  slotNotifications     Boolean @default(true)
-  messageNotifications  Boolean @default(true)
-  profileVisibility     ProfileVisibility @default(EVERYONE)
-  showOnlineStatus      Boolean @default(true)
-  user                  User    @relation(fields: [userId], references: [id])
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+model UserSettings {
+  id                   String            @id @default(uuid()) @db.Uuid
+  userId               String            @unique @db.Uuid
+  slotNotifications    Boolean           @default(true)
+  messageNotifications Boolean           @default(true)
+  profileVisibility    ProfileVisibility @default(EVERYONE)
+  showOnlineStatus     Boolean           @default(true)
+  user                 User              @relation(fields: [userId], references: [id])
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
 }
 
 model Post {
@@ -92,29 +93,46 @@ model Post {
   comments  Comment[]
   likes     Like[]
   caption   String?
-  imageUrl  String? @map("image_url")
+  imageUrl  String?   @map("image_url")
 }
 
 model BlogPost {
-  id       String   @id @default(uuid()) @db.Uuid
-  userId   String   @db.Uuid
-  category String
-  title    String
-  body     String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model Comment {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @db.Uuid
-  postId    String   @db.Uuid
-  content   String
+  category  String
+  title     String
+  body      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id])
-  post      Post     @relation(fields: [postId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+
+model Comment {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @db.Uuid
+  postId    String        @db.Uuid
+  parentId  String?       @db.Uuid
+  content   String
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  user      User          @relation(fields: [userId], references: [id])
+  post      Post          @relation(fields: [postId], references: [id])
+  parent    Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[]     @relation("CommentReplies")
+  likes     CommentLike[]
+}
+
+model CommentLike {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  commentId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, commentId])
 }
 
 model Like {
@@ -128,6 +146,7 @@ model Like {
 
   @@unique([userId, postId])
 }
+
 
 model Slot {
   id             String            @id @default(uuid()) @db.Uuid
