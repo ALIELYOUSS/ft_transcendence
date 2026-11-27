@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { DiscoverPeople } from "./discover_people";
 import { CreatePost } from "./create_post";
 import { PostCard } from "./post_card";
-import { MeetSlotCard } from "./MeetSlotCard";
 import { apiFetch, getMe } from "@/lib/auth";
 
 interface BackendPost {
@@ -33,6 +32,27 @@ export function Feed() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [sharedPostId, setSharedPostId] = useState<string | null>(null);
+
+  useEffect(() => {
+  const params = new URLSearchParams(window.location.search);
+  const postId = params.get("post");
+
+    if (postId) {
+      setSharedPostId(postId);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (loading || !sharedPostId) return;
+
+    const postElement = document.getElementById(`post-${sharedPostId}`);
+
+    postElement?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [loading, posts, sharedPostId]);
 
   // Who is logged in (to show Edit/Delete only on your own posts).
   useEffect(() => {
@@ -137,8 +157,9 @@ export function Feed() {
         {!loading &&
           !error &&
           posts.map((post) => (
-            <PostCard
+            <div
               key={post.id}
+<<<<<<< HEAD
               postId={post.id}
               caption={post.content ?? ""}
               imageUrl={post.imageUrl}
@@ -153,9 +174,31 @@ export function Feed() {
                 );
               }}
             />
+=======
+              id={`post-${post.id}`}
+              className={
+                sharedPostId === post.id
+                  ? "ring-2 ring-amber-400 rounded-2xl"
+                  : ""
+              }
+            >
+              <PostCard
+                postId={post.id}
+                caption={post.content ?? ""}
+                imageUrl={post.imageUrl}
+                images={post.images?.map((image) => image.fileUrl) ?? []}
+                username={post.user.username}
+                initialLikes={post._count?.likes ?? 0}
+                initialComments={post._count?.comments ?? 0}
+                initialSaved={post.isSaved ?? false}
+                isOwner={post.user.id === currentUserId}
+                onDelete={handleDeletePost}
+              />
+            </div>
+>>>>>>> 04dc46a (adding replying to comments)
           ))}
 
-        <MeetSlotCard />
+        
       </div>
     </div>
   );
