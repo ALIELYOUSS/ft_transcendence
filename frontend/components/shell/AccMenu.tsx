@@ -32,7 +32,7 @@ export function AccountMenu() {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-3 w-72 overflow-hidden rounded-2xl border border-line bg-white shadow-xl">
+        <div className="absolute right-0 z-[1000] mt-3 w-72 overflow-hidden rounded-2xl border border-line bg-white shadow-xl">
           <div className="border-b border-line p-5">
             <div className="flex items-center gap-3">
               <Image src={currentUser.avatarUrl} alt={currentUser.firstname} width={48} height={48} className="size-12 rounded-full object-cover"
