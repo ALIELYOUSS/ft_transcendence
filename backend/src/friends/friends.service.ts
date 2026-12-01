@@ -138,6 +138,24 @@ export class FriendsService {
       where: { id: requestId },
     });
   }
+
+  async cancelRequest(senderId: string, receiverId: string) {
+    const request = await this.prisma.friend.findFirst({
+      where: {
+        userId: senderId,
+        friendId: receiverId,
+        status: FriendStatus.PENDING,
+      },
+    });
+
+    if (!request) {
+      throw new NotFoundException('Pending friend request not found');
+    }
+
+    return this.prisma.friend.delete({
+      where: { id: request.id },
+    });
+  }
 }
 
 

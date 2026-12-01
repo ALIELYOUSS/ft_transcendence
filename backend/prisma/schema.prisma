@@ -37,6 +37,7 @@ model User {
   comments              Comment[]
   likes                 Like[]
   commentLikes          CommentLike[]
+  uploadedFiles         UploadedFile[]
   messages              Message[]
   hostedSlots           Slot[]                 @relation("SlotHost")
   slotParticipants      SlotParticipant[]
@@ -94,6 +95,27 @@ model Post {
   likes     Like[]
   caption   String?
   imageUrl  String?   @map("image_url")
+  images    UploadedFile[]
+}
+
+model UploadedFile {
+  id           String       @id @default(uuid()) @db.Uuid
+  ownerId      String       @map("owner_id") @db.Uuid
+  originalName String       @map("original_name")
+  storageKey   String       @unique @map("storage_key")
+  mimeType     String       @map("mime_type")
+  size         Int
+  purpose      UploadPurpose
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  postId String? @map("post_id") @db.Uuid
+  post   Post?   @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@index([ownerId])
+  @@map("uploaded_files")
 }
 
 model BlogPost {
@@ -243,11 +265,18 @@ enum UserRole {
   ADMIN
 }
 
+enum UploadPurpose {
+  AVATAR
+  POST
+  CHAT
+}
+
 enum FriendStatus {
   PENDING
   ACCEPTED
   BLOCKED
 }
+
 
 enum SlotStatus {
   OPEN

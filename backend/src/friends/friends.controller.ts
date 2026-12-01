@@ -49,4 +49,12 @@ export class FriendsController {
   ) {
     return this.friendsService.rejectRequest(requestId, userId);
   }
+
+  @Delete('requests/sent/:userId')
+  cancelRequest(
+    @CurrentUserId() senderId: string,
+    @Param('userId', ParseUUIDPipe) receiverId: string,
+  ) {
+    return this.friendsService.cancelRequest(senderId, receiverId);
+  }
 }

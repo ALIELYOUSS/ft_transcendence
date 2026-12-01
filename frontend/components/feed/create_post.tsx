@@ -1,33 +1,34 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Calendar, Play, User, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Camera, Play, User, X } from "lucide-react";
 
 interface CreatePostProps {
-  onCreatePost: (post: {
-    caption: string;
-    image: File | null;
-  }) => void | Promise<void>;
+  onCreatePost: (
+    post: { caption: string; images: File[] },
+    onProgress: (percent: number) => void
+  ) => void | Promise<void>;
 }
 
 export const CreatePost: React.FC<CreatePostProps> = ({
   onCreatePost,
 }) => {
   const [caption, setCaption] = useState("");
-  const [image, setImage] = useState<File | null>(null);
+  const [images, setImages] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [progress, setProgress] = useState(0); // 🆕 change 2
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // The preview URL comes straight from the chosen image...
-  const preview = useMemo(() => (image ? URL.createObjectURL(image) : null), [image]);
-
-  // ...and is freed when the image changes or the component goes away.
   useEffect(() => {
+    const urls = images.map((image) => URL.createObjectURL(image));
+    setPreviews(urls);
+
     return () => {
-      if (preview) URL.revokeObjectURL(preview);
+      urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [preview]);
+  }, [images]);
 
   const handlePhotoClick = () => {
     fileInputRef.current?.click();
@@ -36,58 +37,82 @@ export const CreatePost: React.FC<CreatePostProps> = ({
   const handleImageChange = (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const selectedFile = event.target.files?.[0];
+    const selectedFiles = Array.from(event.target.files || []);
 
-    if (!selectedFile) return;
+    if (selectedFiles.length === 0) return;
 
-    if (!selectedFile.type.startsWith("image/")) {
-      alert("Please select an image file.");
-      event.target.value = "";
-      return;
+    const validFiles: File[] = [];
+
+    for (const file of selectedFiles) {
+      if (!file.type.startsWith("image/")) {
+        alert(`${file.name} is not an image.`);
+        continue;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        alert(`${file.name} exceeds the 5MB limit.`);
+        continue;
+      }
+
+      validFiles.push(file);
     }
 
-    if (selectedFile.size > 5 * 1024 * 1024) {
-      alert("Image size must be less than 5MB.");
-      event.target.value = "";
-      return;
+    const remainingSlots = 10 - images.length;
+    const filesToAdd = validFiles.slice(0, remainingSlots);
+
+    if (validFiles.length > remainingSlots) {
+      alert("You can upload a maximum of 10 images per post.");
     }
 
-    setImage(selectedFile);
+    setImages((previousImages) => [
+      ...previousImages,
+      ...filesToAdd,
+    ]);
+
+    event.target.value = "";
   };
 
-  const handleRemoveImage = () => {
-    setImage(null);
-
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
+  const handleRemoveImage = (index: number) => {
+    setImages((previousImages) =>
+      previousImages.filter((_, i) => i !== index)
+    );
   };
 
   const handleSubmit = async () => {
-    if (!caption.trim() && !image) {
+    if (!caption.trim() && images.length === 0) {
       alert("Please write something or select an image.");
       return;
     }
 
     try {
       setIsSubmitting(true);
+      setProgress(0);
 
-      await onCreatePost({
-        caption: caption.trim(),
-        image,
-      });
+      //passing setProgress so the upload can update the bar
+      await onCreatePost(
+        {
+          caption: caption.trim(),
+          images,
+        },
+        setProgress
+      );
 
       setCaption("");
-      setImage(null);
+      setImages([]);
 
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
     } catch (error) {
       console.error("Error creating post:", error);
-      alert("Could not create your post. Please try again.");
+      alert(
+        error instanceof Error && error.message
+          ? error.message
+          : "Could not create your post. Please try again."
+      );
     } finally {
       setIsSubmitting(false);
+      setProgress(0);
     }
   };
 
@@ -112,27 +137,51 @@ export const CreatePost: React.FC<CreatePostProps> = ({
         ref={fileInputRef}
         type="file"
         accept="image/*"
+        multiple
         onChange={handleImageChange}
         className="hidden"
       />
 
-      {preview && (
-        <div className="relative w-full">
-          <img
-            src={preview}
-            alt="Selected post image"
-            className="w-full max-h-80 object-cover rounded-xl"
-          />
+      {previews.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {previews.map((preview, index) => (
+            <div key={preview} className="relative">
+              <img
+                src={preview}
+                alt={`Selected image ${index + 1}`}
+                className="w-full h-36 object-cover rounded-xl"
+              />
 
-          <button
-            type="button"
-            onClick={handleRemoveImage}
-            disabled={isSubmitting}
-            aria-label="Remove image"
-            className="absolute top-2 right-2 p-2 rounded-full bg-black/60 text-white hover:bg-black/80"
-          >
-            <X className="w-4 h-4" />
-          </button>
+              <button
+                type="button"
+                onClick={() => handleRemoveImage(index)}
+                disabled={isSubmitting}
+                aria-label={`Remove image ${index + 1}`}
+                className="absolute top-2 right-2 p-2 rounded-full bg-black/60 text-white hover:bg-black/80"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {images.length > 0 && (
+        <p className="text-xs text-gray-500">
+          {images.length}/10 photos selected
+        </p>
+      )}
+
+      {/*progress bar */}
+      {isSubmitting && images.length > 0 && (
+        <div>
+          <div className="h-2 w-full rounded-full bg-gray-100">
+            <div
+              className="h-2 rounded-full bg-amber-500 transition-all"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <p className="mt-1 text-xs text-gray-500">{progress}%</p>
         </div>
       )}
 
@@ -143,23 +192,11 @@ export const CreatePost: React.FC<CreatePostProps> = ({
           <button
             type="button"
             onClick={handlePhotoClick}
-            disabled={isSubmitting}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-stone-700 bg-[#F5F3EE] hover:bg-stone-200/60 transition"
+            disabled={isSubmitting || images.length >= 10}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-stone-700 bg-[#F5F3EE] hover:bg-stone-200/60 transition disabled:opacity-50"
           >
             <Camera className="w-3.5 h-3.5 text-stone-600" />
             <span>Photo</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              alert("Meet Slot page will be connected later.");
-            }}
-            disabled={isSubmitting}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-stone-700 bg-[#F5F3EE] hover:bg-stone-200/60 transition"
-          >
-            <Calendar className="w-3.5 h-3.5 text-amber-700" />
-            <span>Meet Slot</span>
           </button>
         </div>
 
@@ -176,5 +213,3 @@ export const CreatePost: React.FC<CreatePostProps> = ({
     </div>
   );
 };
-
-
