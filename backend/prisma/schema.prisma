@@ -45,6 +45,8 @@ model User {
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
   blogPosts             BlogPost[]
+  notificationsReceived Notification[] @relation("NotificationRecipient")
+  notificationsSent     Notification[] @relation("NotificationActor")
 }
 
 model Profile {
@@ -186,8 +188,29 @@ model GroupChatParticipant {
   createdAt DateTime  @default(now())
   chat      GroupChat @relation(fields: [chatId], references: [id])
   user      User      @relation(fields: [userId], references: [id])
+  isDeleted Boolean   @default(false) @map("is_deleted")
+  clearedAt DateTime? @map("cleared_at")
 
   @@unique([chatId, userId])
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  actorId   String?          @map("actor_id") @db.Uuid
+  type      NotificationType
+  action    NotificationAction
+  title     String
+  message   String
+  data      Json?
+  isRead    Boolean          @default(false) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user      User             @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor     User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
 }
 
 enum ProfileVisibility {
@@ -211,4 +234,23 @@ enum SlotStatus {
   OPEN
   FULL
   CLOSED
+}
+
+enum NotificationType {
+  FRIEND
+  SLOT
+  CHAT
+  POST
+  COMMENT
+  LIKE
+  PROFILE
+  SYSTEM
+}
+
+enum NotificationAction {
+  CREATED
+  UPDATED
+  DELETED
+  JOINED
+  LEFT
 }
