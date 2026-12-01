@@ -1,0 +1,12 @@
+import { IsString, IsNotEmpty, IsUUID, MaxLength } from 'class-validator';
+
+export class SendChatMessageDto
+{
+  @IsUUID()
+  chatId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  content: string;
+}
