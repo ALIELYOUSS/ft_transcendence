@@ -1,10 +1,21 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module';
+import { BotModule } from './bot/bot.module.js';
 import { PrismaModule } from './prisma/prisma.module';
 import { SlotsModule } from './slots/slots.module';
 import { SettingsModule } from './settings/settings.module';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { ConfigModule } from '@nestjs/config';
+import { ChatModule } from './chat/chat.module';
+import { NotificationModule } from './notifications/notification.module';
+import { EventEmitterModule } from '@nestjs/event-emitter';
+
 
 @Module({
-  imports: [AuthModule, PrismaModule, SlotsModule, SettingsModule,],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    EventEmitterModule.forRoot(),
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 10 }]),
+    AuthModule, PrismaModule, SlotsModule, SettingsModule, BotModule, ChatModule, NotificationModule],
 })
 export class AppModule {}
