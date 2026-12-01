@@ -1,65 +1,251 @@
-import React from 'react';
-import { Compass, User } from 'lucide-react';
+"use client";
 
-interface Users {
+import React, { useEffect, useState } from "react";
+import { Check, Compass, LoaderCircle, User, UserPlus , X } from "lucide-react";
+import Link from "next/link";
+import { apiFetch } from "@/lib/auth";
+
+
+type FriendStatus =
+  | "NONE"
+  | "PENDING_SENT"
+  | "PENDING_RECEIVED"
+  | "ACCEPTED"
+  | "BLOCKED";
+
+interface DiscoverApiUser {
   id: string;
   username: string;
+  avatarUrl?: string | null;
+  friendStatus: FriendStatus;
 }
 
-const fake_people: Users[] = [
-  { id: '1', username: '@clara_creative' },
-  { id: '2', username: '@marcus_hikes' },
-  { id: '3', username: '@elena_lens' },
-  { id: '4', username: '@dev_alex' },
-  { id: '5', username: '@sophia_art' },
-];
-
 export const DiscoverPeople: React.FC = () => {
-  return (
-    <div className="w-full bg-[var(--color-role-cream-glow)] rounded-2xl p-4 border border-[var(--color-role-border)]">
+  const [users, setUsers] = useState<DiscoverApiUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [sendingId, setSendingId] = useState<string | null>(null);
+ 
 
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
+  useEffect(() => {
+    let active = true;
+
+    async function loadPeople() {
+      try {
+        setLoading(true);
+        setError("");
+        const response = await apiFetch("/users/discover");
+
+        if (!response.ok) {
+          throw new Error(`Failed to load people (${response.status})`);
+        }
+
+        const data: DiscoverApiUser[] = await response.json();
+        if (active) {
+          setUsers(Array.isArray(data) ? data.slice(0, 5) : []);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error ? err.message : "Could not load people."
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadPeople();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+ async function handleAdd(userId: string) {
+  const user = users.find((item) => item.id === userId);
+
+  if (!user || sendingId || user.friendStatus !== "NONE") return;
+
+  setSendingId(userId);
+  setError("");
+
+  try {
+    const response = await apiFetch(`/friends/requests/${userId}`, {
+      method: "POST",
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        Array.isArray(data.message)
+          ? data.message[0]
+          : data.message || "Could not send request."
+      );
+    }
+
+    setUsers((previousUsers) =>
+      previousUsers.map((item) =>
+        item.id === userId
+          ? { ...item, friendStatus: "PENDING_SENT" }
+          : item
+      )
+    );
+  } catch (err) {
+    setError(
+      err instanceof Error ? err.message : "Could not send request."
+    );
+  } finally {
+    setSendingId(null);
+  }
+
+
+}
+
+  async function handleCancel(userId: string) {
+    if (sendingId) return;
+
+    setSendingId(userId);
+    setError("");
+
+    try {
+      const response = await apiFetch(
+        `/friends/requests/sent/${userId}`,
+        { method: "DELETE" }
+      );
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.message || "Could not cancel request.");
+      }
+
+      setUsers((previousUsers) =>
+        previousUsers.map((item) =>
+          item.id === userId
+            ? { ...item, friendStatus: "NONE" }
+            : item
+        )
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not cancel request."
+      );
+    } finally {
+      setSendingId(null);
+    }
+  }
+
+  return (
+    <div className="w-full rounded-2xl border border-[var(--color-role-border)] bg-[var(--color-role-cream-glow)] p-4">
+      {/* header */}
+      <div className="mb-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Compass className="w-[18px] h-[18px] text-[var(--color-role-amber)]" />
+          <Compass className="h-[18px] w-[18px] text-[var(--color-role-amber)]" />
           <h2 className="text-sm font-bold text-gray-900">
             Discover People
           </h2>
         </div>
 
-        <button className="text-xs font-bold text-[var(--color-role-amber)] hover:brightness-125 transition">
+        <Link
+          href="/discover"
+          className="text-xs font-bold text-[var(--color-role-amber)] transition hover:brightness-125"
+        >
           See All
-        </button>
+        </Link>
       </div>
 
-      {/* User grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-        {fake_people.map((user) => (
-          <div
-            key={user.id}
-            className="flex flex-col items-center p-3 rounded-2xl border border-[var(--color-role-border)] bg-white hover:bg-[var(--color-role-amber-soft)] transition shadow-sm"
-          >
-            {/* Avatar */}
-            <div className="relative mb-2">
-              <div className="w-12 h-12 rounded-full bg-[var(--color-role-amber-soft)] border border-[var(--color-role-amber-glow)] flex items-center justify-center overflow-hidden">
-                <User className="w-5 h-5 text-[var(--color-role-amber)]" />
+      {error && (
+        <p className="mb-3 rounded-lg bg-red-50 px-3 py-1.5 text-xs text-red-600">
+          {error}
+        </p>
+      )}
+
+      {loading ? (
+        <div className="flex justify-center py-6">
+          <LoaderCircle className="h-5 w-5 animate-spin text-[var(--color-role-amber)]" />
+        </div>
+      ) : users.length === 0 ? (
+        <p className="py-4 text-center text-xs text-gray-500">
+          No suggestions right now. Make sure your city/country and interests are set in your profile.
+        </p>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+          {users.map((user) => {
+          const isSending = sendingId === user.id;
+          const statusLabels: Record<FriendStatus, string> = {
+            NONE: "+ Add",
+            PENDING_SENT: "Sent",
+            PENDING_RECEIVED: "Requested you",
+            ACCEPTED: "Friends",
+            BLOCKED: "Unavailable",
+          };
+
+          const canAdd = user.friendStatus === "NONE";
+          const canCancel = user.friendStatus === "PENDING_SENT";
+            
+
+            return (
+              <div
+                key={user.id}
+                className="flex flex-col items-center rounded-2xl border border-[var(--color-role-border)] bg-white p-3 shadow-sm transition hover:bg-[var(--color-role-amber-soft)]"
+              >
+                <div className="relative mb-2">
+                  <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-[var(--color-role-amber-glow)] bg-[var(--color-role-amber-soft)]">
+                    {user.avatarUrl ? (
+                      <img
+                        src={user.avatarUrl}
+                        alt={`${user.username}'s avatar`}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <User className="h-5 w-5 text-[var(--color-role-amber)]" />
+                    )}
+                  </div>
+
+                  <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-[var(--color-role-amber)]" />
+                </div>
+
+                <span className="mb-2 w-full truncate text-center text-[11px] font-bold text-gray-900">
+                  @{user.username}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => canCancel
+                    ? handleCancel(user.id)
+                    : handleAdd(user.id)
+                  }
+                  disabled={(!canAdd && !canCancel) || isSending}
+                  className={`flex w-full items-center justify-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-bold shadow-2xs transition disabled:cursor-not-allowed ${
+                    canAdd
+                      ? "border-[var(--color-role-border)] bg-white text-gray-800 hover:bg-[var(--color-role-amber-soft)] hover:text-amber-700"
+                      : "border-amber-300 bg-amber-50 text-amber-800"
+                  }`}
+                >
+               {isSending ? (
+                <LoaderCircle className="h-3 w-3 animate-spin" />
+              ) : canCancel ? (
+                <X className="h-3 w-3" />
+              ) : user.friendStatus === "ACCEPTED" ? (
+                <Check className="h-3 w-3" />
+              ) : user.friendStatus === "NONE" ? (
+                <UserPlus className="h-3 w-3" />
+              ) : (
+                <Check className="h-3 w-3" />
+              )}
+
+              {isSending
+                ? "Processing..."
+                : canCancel
+                  ? "Cancel"
+                  : statusLabels[user.friendStatus]}
+                </button>
               </div>
-
-              <span className="w-3 h-3 bg-[var(--color-role-amber)] border-2 border-white rounded-full absolute bottom-0 right-0"></span>
-            </div>
-
-            <span className="text-[11px] text-gray-900 font-bold truncate w-full text-center mb-2">
-              {user.username}
-            </span>
-
-            {/* Add button */}
-            <button className="text-[11px] font-bold text-gray-800 bg-white border border-[var(--color-role-border)] rounded-xl px-2.5 py-1 hover:bg-[var(--color-role-amber-soft)] hover:text-amber-700 transition w-full shadow-2xs">
-              + Add
-            </button>
-          </div>
-        ))}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
-
