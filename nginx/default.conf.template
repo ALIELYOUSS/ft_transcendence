@@ -47,7 +47,11 @@ server {
 
     # "/" is handled by the app: it redirects to /feed, and frontend/proxy.ts
     # sends visitors who are not logged in to /auth/login.
-
+    location /socket.io/ {
+        proxy_pass http://backend:3001/socket.io/;
+        proxy_buffering off;
+        proxy_read_timeout 86400s;
+    }
     # Everything else (pages, /_next/static, /logo.png, ...) -> Next.js unchanged.
     location / {
         proxy_pass http://frontend:3000;
