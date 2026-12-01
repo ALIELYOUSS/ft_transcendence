@@ -1,0 +1,452 @@
+import { Injectable, NotFoundException, ForbiddenException, ConflictException, Logger, BadRequestException } from '@nestjs/common';
+import { NotificationAction, NotificationType } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { NotificationService } from '../notifications/notification.service.js';
+import { SendMessageDto } from './dto/send-messgae.dto.js';
+
+@Injectable()
+export class ChatService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationService: NotificationService,
+  ) {}
+
+  private readonly logger = new Logger(ChatService.name);
+  async openChat(slotId: string) {
+    const slot = await this.prisma.slot.findUnique({
+      where: { id: slotId },
+      select: {
+        participants: {
+          select: {
+            userId: true,
+          },
+        },
+      },
+    });
+
+    if (!slot)
+      throw new NotFoundException('Slot not found');
+
+    const existingChat = await this.prisma.groupChat.findUnique({
+      where: { slotId },
+    });
+
+    if (existingChat)
+      return existingChat;
+
+    try {
+      return await this.prisma.groupChat.create({
+        data: {
+          slotId,
+          participants: {
+            create: slot.participants.map((participant) => ({
+              userId: participant.userId,
+            })),
+          },
+        },
+        include: {
+          participants: true,
+        },
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002') {
+        const chat = await this.prisma.groupChat.findUnique({
+          where: { slotId },
+        });
+
+        if (chat)
+          return chat;
+      }
+
+      throw error;
+    }
+  }
+
+  async addParticipant(slotId: string, userId: string) {
+    const chat = await this.prisma.groupChat.findUnique({
+      where: { slotId },
+    });
+
+    if (!chat)
+      throw new NotFoundException('Chat not found');
+
+    if (!chat.isActive)
+      throw new ConflictException('This chat is closed');
+
+    try {
+      return await this.prisma.groupChatParticipant.create({
+        data: {
+          chatId: chat.id,
+          userId,
+        },
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002') {
+        const participant = await this.prisma.groupChatParticipant.findUnique({
+          where: {
+            chatId_userId: {
+              chatId: chat.id,
+              userId,
+            },
+          },
+        });
+
+        if (participant)
+          return participant;
+      }
+
+      throw error;
+    }
+  }
+
+  async removeParticipant(slotId: string, userId: string) {
+    const chat = await this.prisma.groupChat.findUnique({
+      where: { slotId },
+    });
+
+    if (!chat)
+      throw new NotFoundException('Chat not found');
+
+    const participant = await this.prisma.groupChatParticipant.findUnique({
+      where: {
+        chatId_userId: {
+          chatId: chat.id,
+          userId,
+        },
+      },
+    });
+
+    if (!participant)
+      throw new NotFoundException('Chat participant not found');
+
+    return this.prisma.groupChatParticipant.delete({
+      where: {
+        chatId_userId: {
+          chatId: chat.id,
+          userId,
+        },
+      },
+    });
+  }
+
+  async closeChat(slotId: string) {
+    const chat = await this.prisma.groupChat.findUnique({
+      where: { slotId },
+    });
+
+    if (!chat)
+      throw new NotFoundException('Chat not found');
+
+    return this.prisma.groupChat.update({
+      where: { id: chat.id },
+      data: {
+        isActive: false,
+      },
+    });
+  }
+
+  async deleteChat(chatId: string, userId: string) {
+    const participant = await this.prisma.groupChatParticipant.findUnique({
+      where: {
+        chatId_userId: {
+          chatId,
+          userId,
+        },
+      },
+      include: {
+        chat: true,
+      },
+    });
+
+    if (!participant) {
+      throw new NotFoundException('Chat not found');
+    }
+
+    if (participant.chat.isActive) {
+      return this.prisma.groupChatParticipant.update({
+        where: {
+          chatId_userId: {
+            chatId,
+            userId,
+          },
+        },
+        data: {
+          clearedAt: new Date(),
+        },
+      });
+    }
+
+    return this.prisma.groupChatParticipant.update({
+      where: {
+        chatId_userId: {
+          chatId,
+          userId,
+        },
+      },
+      data: {
+        isDeleted: true,
+      },
+    });
+  }
+
+  async findChatParticipant(chatId: string, userId: string) {
+    return this.prisma.groupChatParticipant.findUnique({
+      where: {
+        chatId_userId: {
+          chatId,
+          userId,
+        },
+      },
+    });
+  }
+
+  async findChat(chatId: string) {
+  return this.prisma.groupChat.findUnique({
+    where: {
+      id: chatId,
+    },
+    include: {
+      participants: {
+        where: {
+          isDeleted: false,
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              username: true,
+              avatarUrl: true,
+            },
+          },
+        },
+      },
+    },
+  });
+  }
+  async sendMessage(sendMessageDto: SendMessageDto, userId: string, chatId: string) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      const chat = await tx.groupChat.findUnique({
+        where: { id: chatId },
+        select: {
+          isActive: true,
+          slot: {
+            select: {
+              title: true,
+            },
+          },
+          participants: {
+            select: {
+              userId: true,
+            },
+          },
+        },
+      });
+
+      if (!chat)
+        throw new NotFoundException('Chat not found');
+
+      if (!chat.isActive)
+        throw new ConflictException('This chat is closed');
+
+      const participant = await tx.groupChatParticipant.findUnique({
+        where: {
+          chatId_userId: {
+            chatId,
+            userId,
+          },
+        },
+      });
+
+      if (!participant)
+        throw new ForbiddenException('You are not a participant in this chat');
+
+      const message = await tx.message.create({
+        data: {
+          chatId,
+          senderId: userId,
+          content: sendMessageDto.content,
+        },
+      });
+
+      const recipientIds = chat.participants
+        .map((participant) => participant.userId)
+        .filter((participantId) => participantId !== userId);
+
+      return {
+        message,
+        recipientIds,
+        chatTitle: chat.slot.title,
+      };
+    });
+
+    const notificationResults = await Promise.allSettled(
+      result.recipientIds.map((recipientId) =>
+        this.notificationService.createNotification({
+          userId: recipientId,
+          actorId: userId,
+          type: NotificationType.CHAT,
+          action: NotificationAction.CREATED,
+          title: 'New message',
+          message: `You have a new message in ${result.chatTitle}.`,
+          data: {
+            chatId,
+          },
+        }),
+      ),
+    );
+    
+    notificationResults.forEach((notificationResult) => {
+      if (notificationResult.status === 'rejected') {
+        this.logger.error(
+          'Failed to create chat message notification',
+          notificationResult.reason instanceof Error
+            ? notificationResult.reason.stack
+            : String(notificationResult.reason),
+        );
+      }
+    });
+
+    return result.message;
+  }
+
+  async getMessages(chatId: string, userId: string) {
+    const participant = await this.findChatParticipant(chatId, userId);
+
+    if (!participant) {
+      throw new ForbiddenException('You are not a participant in this chat');
+    }
+
+    return this.prisma.message.findMany({
+      where: {
+        chatId,
+        createdAt: {
+          gt: participant.clearedAt ?? new Date(0),
+        },
+      },
+      orderBy: {
+        createdAt: 'asc',
+      },
+    });
+  }
+
+  async getChatDetails(chatId: string, userId: string) {
+    const participant = await this.findChatParticipant(chatId, userId);
+
+    if (!participant)
+      throw new ForbiddenException('You are not a participant in this chat');
+
+    const chat = await this.prisma.groupChat.findUnique({
+      where: { id: chatId },
+      select: {
+        id: true,
+        isActive: true,
+        slot: {
+          select: {
+            title: true,
+          },
+        },
+        participants: {
+          select: {
+            user: {
+              select: {
+                id: true,
+                username: true,
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!chat)
+      throw new NotFoundException('Chat not found');
+
+    return {
+      id: chat.id,
+      currentUserId: userId,
+      title: chat.slot.title,
+      isActive: chat.isActive,
+      participants: chat.participants.map((p) => p.user),
+    };
+  }
+
+  async getUserChats(userId: string) {
+    const chats = await this.prisma.groupChat.findMany({
+      where: {
+        participants: {
+          some: {
+            userId,
+            isDeleted: false,
+          },
+        },
+      },
+      select: {
+        id: true,
+        isActive: true,
+        slot: {
+          select: {
+            title: true,
+          },
+        },
+        participants: {
+          select: {
+            userId: true,
+            clearedAt: true,
+            user: {
+              select: {
+                id: true,
+                username: true,
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+        messages: {
+          take: 1,
+          orderBy: {
+            createdAt: 'desc',
+          },
+          select: {
+            id: true,
+            senderId: true,
+            content: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+  
+    return chats
+      .map((chat) => {
+        const currentParticipant = chat.participants.find(
+          (participant) => participant.userId === userId,
+        );
+      
+        const lastMessage = chat.messages[0] ?? null;
+      
+        return {
+          id: chat.id,
+          currentUserId: userId,
+          title: chat.slot.title,
+          isActive: chat.isActive,
+          participants: chat.participants.map(
+            (participant) => participant.user,
+          ),
+          lastMessage:
+            lastMessage &&
+            lastMessage.createdAt > (currentParticipant?.clearedAt ?? new Date(0))
+              ? lastMessage
+              : null,
+        };
+      })
+      .sort((a, b) => {
+        const aDate = a.lastMessage?.createdAt.getTime() ?? 0;
+        const bDate = b.lastMessage?.createdAt.getTime() ?? 0;
+        return bDate - aDate;
+      });
+  }
+}
+
+
+
