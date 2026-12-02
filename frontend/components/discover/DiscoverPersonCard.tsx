@@ -86,9 +86,8 @@ export function DiscoverPersonCard({
         </div>
 
         {/* actions  */}
-        <div className="flex shrink-0 items-center gap-2">
-          {!isFeatured && (
-            <>
+        {!isFeatured && (
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() =>
@@ -97,7 +96,7 @@ export function DiscoverPersonCard({
                   : onAddFriend(person.id)
               }
               disabled={isSending}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition disabled:cursor-not-allowed ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition disabled:opacity-50 ${
                 isSent
                   ? "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
                   : "bg-amber-400 text-gray-950 hover:bg-amber-500"
@@ -107,22 +106,29 @@ export function DiscoverPersonCard({
                 "Processing..."
               ) : isSent ? (
                 <>
-                  <X className="h-3.5 w-3.5" />
-                  Cancel Request
+                  <X className="h-4 w-4" />
+                  Cancel
                 </>
               ) : (
                 <>
-                  <UserPlus className="h-3.5 w-3.5" />
+                  <UserPlus className="h-4 w-4" />
                   Follow
                 </>
               )}
             </button>
-              
-            </>
-          )}
 
+            <button
+              type="button"
+              onClick={() => onOpenChat(person)}
+              aria-label={`Chat with ${person.username}`}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700"
+            >
+              <MessageCircle className="h-4 w-4" />
+            </button>
+          </div>
+        )}
         </div>
-      </div>
+    
 
       {/* bio */}
       {person.bio && (
