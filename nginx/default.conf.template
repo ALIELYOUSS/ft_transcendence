@@ -41,6 +41,10 @@ server {
 
     # API requests -> backend. Trailing slash strips the /api prefix:
     # /api/auth/login -> http://backend:3001/auth/login
+    location /uploads/ {
+        proxy_pass http://backend:3001;
+    }
+    
     location /api/ {
         proxy_pass http://backend:3001/;
     }

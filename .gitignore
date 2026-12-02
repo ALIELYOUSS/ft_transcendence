@@ -40,3 +40,6 @@ Thumbs.db
 *.key
 *.crt
 nginx/certs/
+
+# User uploaded files
+/backend/uploads/
