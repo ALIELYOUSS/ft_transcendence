@@ -9,13 +9,18 @@ import 'dotenv/config';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  app.use('/uploads/posts',serveStatic(join(process.cwd(), 'uploads', 'posts')),);
-  app.use('/uploads/avatars',serveStatic(join(process.cwd(), 'uploads', 'avatars')),);
+ const staticOptions = {
+    setHeaders: (res: any) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+    },
+  };
+  app.use('/uploads/posts', serveStatic(join(process.cwd(), 'uploads', 'posts'), staticOptions));
+  app.use('/uploads/avatars', serveStatic(join(process.cwd(), 'uploads', 'avatars'), staticOptions));
+
   const swaggerConfig = new DocumentBuilder()
     .setTitle('wemeet API')
     .setDescription('API documentation for the wemeet platform')
     .setVersion('0.1')
-    .addBearerAuth()
     .build();
 
   const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);

@@ -7,10 +7,12 @@ import {
 } from '@nestjs/common';
 import { FriendStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import {NotificationAction,NotificationType,} from '@prisma/client';
+import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
 export class FriendsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService,private readonly notificationService: NotificationService,) {}
 
   
   async sendRequest(senderId: string, receiverId: string) {
@@ -27,6 +29,21 @@ export class FriendsService {
       throw new NotFoundException('User not found');
     }
 
+    const existingBlock = await this.prisma.block.findFirst({
+      where: {
+        OR: [
+          { blockerId: senderId, blockedId: receiverId },
+          { blockerId: receiverId, blockedId: senderId },
+        ],
+      },
+    });
+
+    if (existingBlock) {
+      throw new ForbiddenException(
+        'You cannot send a friend request to this user',
+      );
+    }
+
     const existing = await this.prisma.friend.findFirst({
       where: {
         OR: [
@@ -41,9 +58,6 @@ export class FriendsService {
         throw new ConflictException('You are already friends');
       }
 
-      if (existing.status === FriendStatus.BLOCKED) {
-        throw new ConflictException('This relationship is blocked');
-      }
 
       if (existing.userId === senderId) {
         throw new ConflictException('Friend request already sent');
@@ -54,13 +68,29 @@ export class FriendsService {
       );
     }
 
-    return this.prisma.friend.create({
+    const request = await this.prisma.friend.create({
       data: {
         userId: senderId,
         friendId: receiverId,
         status: FriendStatus.PENDING,
       },
     });
+
+    await this.notificationService.createNotification({
+      userId: receiverId,
+      actorId: senderId,
+      type: NotificationType.FRIEND,
+      action: NotificationAction.CREATED,
+      title: 'New friend request',
+      message: 'Someone sent you a friend request.',
+      data: {
+        friendRequestId: request.id,
+        senderId,
+      },
+    });
+
+    return request;
+
   }
 
   
@@ -108,10 +138,27 @@ export class FriendsService {
       throw new BadRequestException('This request is not pending');
     }
 
-    return this.prisma.friend.update({
+    const acceptedRequest = await this.prisma.friend.update({
       where: { id: requestId },
       data: { status: FriendStatus.ACCEPTED },
     });
+
+    await this.notificationService.createNotification({
+      userId: request.userId,
+      actorId: userId,
+      type: NotificationType.FRIEND,
+      action: NotificationAction.UPDATED,
+      title: 'Friend request accepted',
+      message: 'Your friend request was accepted.',
+      data: {
+        friendRequestId: requestId,
+        friendId: userId,
+      },
+    });
+
+    return acceptedRequest;
+
+    
   }
 
  
@@ -154,6 +201,102 @@ export class FriendsService {
 
     return this.prisma.friend.delete({
       where: { id: request.id },
+    });
+  }
+
+
+  async blockUser(blockerId: string, blockedId: string) {
+    if (blockerId === blockedId) {
+      throw new BadRequestException('You cannot block yourself');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: blockedId },
+      select: { id: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const existingBlock = await this.prisma.block.findUnique({
+      where: {
+        blockerId_blockedId: {
+          blockerId,
+          blockedId,
+        },
+      },
+    });
+
+    if (existingBlock) {
+      throw new ConflictException('You have already blocked this user');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.friend.deleteMany({
+        where: {
+          OR: [
+            { userId: blockerId, friendId: blockedId },
+            { userId: blockedId, friendId: blockerId },
+          ],
+        },
+      });
+
+      return tx.block.create({
+        data: {
+          blockerId,
+          blockedId,
+        },
+      });
+    });
+  }
+
+
+  async unblockUser(blockerId: string, blockedId: string) {
+    const existingBlock = await this.prisma.block.findUnique({
+      where: {
+        blockerId_blockedId: {
+          blockerId,
+          blockedId,
+        },
+      },
+    });
+
+    if (!existingBlock) {
+      throw new NotFoundException('Block not found');
+    }
+
+    return this.prisma.block.delete({
+      where: {
+        blockerId_blockedId: {
+          blockerId,
+          blockedId,
+        },
+      },
+    });
+  }
+
+
+  async getBlockedUsers(userId: string) {
+    return this.prisma.block.findMany({
+      where: {
+        blockerId: userId,
+      },
+      include: {
+        blocked: {
+          select: {
+            id: true,
+            username: true,
+            firstname: true,
+            lastname: true,
+            avatarUrl: true,
+            bio: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
     });
   }
 }

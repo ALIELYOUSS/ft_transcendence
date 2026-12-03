@@ -1,7 +1,7 @@
-import { Controller,Post,Delete,UseInterceptors, UploadedFile, Body, UseGuards, Req, Param, ParseUUIDPipe,} from '@nestjs/common';
+import { Controller,Post,Delete,Get,UseInterceptors, UploadedFile, Body, UseGuards, Req, Res, Param, ParseUUIDPipe,} from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {ApiBody,ApiConsumes,ApiOperation,ApiBearerAuth,} from '@nestjs/swagger';
-import { Request } from 'express';
+import type { Request, Response } from 'express';
 import { JwtGuard } from '../auth/guards/guards';
 import { UploadsService } from './uploads.service';
 
@@ -87,6 +87,26 @@ export class UploadsController {
       chatId,
       request.user.sub,
     );
+  }
+
+  @Get(':id/download')
+  @ApiOperation({ summary: 'Download or preview a chat file (members only)' })
+  async download(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: AuthenticatedRequest,
+    @Res() res: Response,
+  ) {
+    const file = await this.uploadsService.getFileForDownload(id, request.user.sub);
+    const inline = request.query.inline === '1' && file.mimeType.startsWith('image/');
+
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (inline) {
+      res.setHeader('Content-Disposition', 'inline');
+    } else {
+      res.attachment(file.originalName);
+    }
+    res.setHeader('Content-Type', file.mimeType);
+    res.sendFile(file.path);
   }
 
   @Delete(':id')

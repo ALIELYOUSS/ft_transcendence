@@ -584,7 +584,7 @@ export const PostCard: React.FC<PostCardProps> = ({
       {/* caption when there is no image */}
       {displayedImages.length === 0 && currentCaption && (
         <div className="px-4 pt-4">
-          <p className="text-sm text-gray-800">
+          <p className="text-sm text-gray-800 break-words [overflow-wrap:anywhere] whitespace-pre-wrap">
             <span className="font-bold mr-2">{username}</span>
             {currentCaption}
           </p>
@@ -632,7 +632,7 @@ export const PostCard: React.FC<PostCardProps> = ({
       {/* caption when post has image */}
       {displayedImages.length > 0 && currentCaption && (
         <div className="px-4 pt-2">
-          <p className="text-sm text-gray-800">
+          <p className="text-sm text-gray-800 break-words [overflow-wrap:anywhere] whitespace-pre-wrap">
             <span className="font-bold mr-2">{username}</span>
             {currentCaption}
           </p>

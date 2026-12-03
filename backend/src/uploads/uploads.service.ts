@@ -15,8 +15,17 @@ export class UploadsService {
       throw new BadRequestException('No file provided');
     }
 
+    if (file.size === 0 || file.buffer.length === 0) {
+      throw new BadRequestException('File is empty');
+    }
+
+
     if (file.size > 5 * 1024 * 1024) {
       throw new BadRequestException('File must be smaller than 5MB');
+    }
+
+    if (/\.(php|phtml|exe|sh|js|html?|svg)(\.|$)/i.test(file.originalname)) {
+      throw new BadRequestException('Suspicious file name');
     }
 
     const extension = file.originalname
@@ -93,6 +102,7 @@ export class UploadsService {
     folder: string,
     isPrivate: boolean,
     postId?: string,
+    chatId?: string,
   ) {
     const detected = await this.detectFile(file);
 
@@ -134,6 +144,7 @@ export class UploadsService {
           size: file.size,
           purpose,
           ...(postId && { postId }),
+          ...(chatId && { chatId }),
         },
       });
 
@@ -249,7 +260,34 @@ export class UploadsService {
       'CHAT',
       'private/chat',
       true,
+      undefined,
+      chatId,
     );
+  }
+
+
+  async getFileForDownload(fileId: string, userId: string) {
+    const file = await this.prisma.uploadedFile.findUnique({
+      where: { id: fileId },
+    });
+
+    if (!file || file.purpose !== 'CHAT' || !file.chatId) {
+      throw new NotFoundException('File not found');
+    }
+
+    const participant = await this.prisma.groupChatParticipant.findUnique({
+      where: { chatId_userId: { chatId: file.chatId, userId } },
+    });
+
+    if (!participant) {
+      throw new ForbiddenException('You are not a member of this chat');
+    }
+
+    return {
+      path: join(process.cwd(), 'uploads', file.storageKey),
+      mimeType: file.mimeType,
+      originalName: file.originalName,
+    };
   }
 
   // delete from disk and database
