@@ -3,7 +3,7 @@ services:
     image: postgres:17-alpine
     restart: always
     volumes:
-      - db_data:/var/lib/postgresql/data
+      - ./data/db:/var/lib/postgresql/data
     ports:
       - "5432:5432"
     environment:
@@ -22,7 +22,7 @@ services:
     image: adminer:4
     restart: always
     ports:
-      - "${ADMINER_PORT:-8080}:8080"
+      - "8080:8080"
     networks:
       - bridge
 
@@ -58,14 +58,14 @@ services:
       - bridge
 
   nginx:
-    build:
-      context: ./nginx
+    image: nginx:1.27-alpine
     restart: unless-stopped
     ports:
-      - "${HTTP_PORT:-80}:80"
-      - "${HTTPS_PORT:-443}:443"
-    environment:
-      HTTPS_PORT: ${HTTPS_PORT:-443}
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
     depends_on:
       - frontend
       - backend
@@ -75,6 +75,3 @@ services:
 networks:
   bridge:
     driver: bridge
-
-volumes:
-  db_data:
