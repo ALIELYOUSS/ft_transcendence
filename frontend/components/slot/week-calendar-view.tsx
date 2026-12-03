@@ -153,7 +153,6 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
                     <button
                       key={event.id}
                       type="button"
-                      disabled={!isMine}
                       onClick={() => onEventSelect(event)}
                       aria-label={`${event.title}, ${displayTime(event.start)} to ${displayTime(event.end)}`}
                       title={`${event.title} · ${displayTime(event.start)} - ${displayTime(event.end)}`}
@@ -163,7 +162,7 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
                         left: `calc(${(100 * lane) / laneCount}% + 4px)`,
                         right: `calc(${(100 * (laneCount - lane - 1)) / laneCount}% + 4px)`,
                       }}
-                      className={`absolute z-10 overflow-hidden rounded-lg border py-1.5 pl-2.5 pr-1.5 text-left shadow-[0_2px_8px_rgba(37,42,55,0.12)] transition duration-150 ${color.event} ${isMine ? "cursor-pointer hover:-translate-y-px hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#293044]" : "cursor-default"}`}
+                      className={`absolute z-10 overflow-hidden rounded-lg border py-1.5 pl-2.5 pr-1.5 text-left shadow-[0_2px_8px_rgba(37,42,55,0.12)] transition duration-150 ${color.event} cursor-pointer hover:-translate-y-px hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#293044]`}
                     >
                       <span aria-hidden="true" className={`absolute bottom-2 left-0 top-2 w-0.5 rounded-r ${isMine ? "bg-[#9b6500]" : "bg-[#aeb9d6]"}`} />
                       {details}

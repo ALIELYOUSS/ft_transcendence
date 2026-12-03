@@ -142,7 +142,7 @@ function LocationMarkers({
 
                 <p>{slot.location.name}</p>
 
-                <p>{slot.isMine ? "My slot" : "Other user's slot"}</p>
+                <p>{slot.isMine ? "My slot" : "Friend's slot"}</p>
 
                 <p>
                   Latitude: {slot.location.y}
@@ -225,7 +225,7 @@ export default function LeafletMap({
 
         <div className="flex items-center gap-2">
           <span className="w-3 h-3 rounded-full bg-[var(--color-slot-other)]" />
-          <span>Other slots</span>
+          <span>Friends' slots</span>
         </div>
       </div>
 

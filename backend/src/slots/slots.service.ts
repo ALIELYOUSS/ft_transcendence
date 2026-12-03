@@ -1,8 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { FriendStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSlotDto, Place } from './dto/create-slot.dto';
 import { UpdateSlotDto } from './dto/update-slot.dto';
+import { ChatService } from '../chat/chat.service';
+import { ChatGateway } from '../chat/chat.gateway';
 
 const slotInclude = {
   host: {
@@ -11,9 +13,9 @@ const slotInclude = {
       username: true,
     },
   },
-  _count: {
+  participants: {
     select: {
-      participants: true,
+      userId: true,
     },
   },
 } satisfies Prisma.SlotInclude;
@@ -30,6 +32,7 @@ type SlotRecord = {
   capacityTarget: number;
   attendeeCount: number;
   status: 'OPEN' | 'FULL' | 'CLOSED';
+  isJoined: boolean;
   host: {
     id: string;
     username: string;
@@ -38,7 +41,11 @@ type SlotRecord = {
 
 @Injectable()
 export class SlotsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly chatService: ChatService,
+    private readonly chatGateway: ChatGateway,
+  ) {}
 
   async create(dto: CreateSlotDto, currentUserId: string) {
     const startAt = new Date(dto.startAt);
@@ -59,22 +66,34 @@ export class SlotsService {
         host: {
           connect: { id: currentUserId },
         },
+        participants: {
+          create: {
+            user: { connect: { id: currentUserId } },
+          },
+        },
       },
       include: slotInclude,
     });
-
-    return this.toSlotRecord(slot);
+    await this.chatService.openChat(slot.id);
+    return this.toSlotRecord(slot, true);
   }
 
   async findAll(currentUserId: string) {
+    const hostIds = await this.getVisibleHostIds(currentUserId);
     const slots = await this.prisma.slot.findMany({
+      where: { hostId: { in: hostIds } },
       orderBy: { startAt: 'asc' },
       include: slotInclude,
     });
 
     return {
       currentUserId,
-      slots: slots.map((slot) => this.toSlotRecord(slot)),
+      slots: slots.map((slot) =>
+        this.toSlotRecord(
+          slot,
+          slot.participants.some((participant) => participant.userId === currentUserId),
+        ),
+      ),
     };
   }
 
@@ -94,10 +113,11 @@ export class SlotsService {
     this.validateSlotTime(startAt, endAt);
 
     const capacityTarget = dto.capacityTarget ?? slot.capacityTarget;
+    const attendeeCount = this.getAttendeeCount(slot);
     const status =
       slot.status === 'CLOSED'
         ? 'CLOSED'
-        : slot._count.participants >= capacityTarget
+        : attendeeCount >= capacityTarget
           ? 'FULL'
           : 'OPEN';
 
@@ -124,15 +144,56 @@ export class SlotsService {
   }
 
   async remove(id: string) {
-    await this.findSlot(id);
-    await this.prisma.slot.delete({ where: { id } });
+    const deletedChat = await this.prisma.$transaction(async (transaction) => {
+      const slot = await transaction.slot.findUnique({
+        where: { id },
+        select: { id: true },
+      });
+      if (!slot) throw new NotFoundException('Slot not found');
+
+      const chat = await transaction.groupChat.findUnique({
+        where: { slotId: id },
+        select: {
+          id: true,
+          participants: {
+            select: { userId: true },
+          },
+        },
+      });
+
+      if (chat) {
+        await transaction.message.deleteMany({
+          where: { chatId: chat.id },
+        });
+        await transaction.groupChatParticipant.deleteMany({
+          where: { chatId: chat.id },
+        });
+        await transaction.groupChat.delete({
+          where: { id: chat.id },
+        });
+      }
+
+      await transaction.slotParticipant.deleteMany({
+        where: { slotId: id },
+      });
+      await transaction.slot.delete({ where: { id } });
+
+      return chat;
+    });
+
+    if (deletedChat) {
+      for (const participant of deletedChat.participants) {
+        this.chatGateway.removeUserFromRoom(participant.userId, deletedChat.id);
+      }
+    }
+
     return { deleted: true, id };
   }
 
   async join(id: string, userId: string) {
     this.validateUser(userId);
 
-    return this.prisma.$transaction(async (transaction) => {
+    const joinedSlot = await this.prisma.$transaction(async (transaction) => {
       const slot = await transaction.slot.findUnique({
         where: { id },
         include: slotInclude,
@@ -145,9 +206,11 @@ export class SlotsService {
       const existingParticipant = await transaction.slotParticipant.findUnique({
         where: { slotId_userId: { slotId: id, userId } },
       });
-      if (existingParticipant) return this.toSlotRecord(slot);
+      if (existingParticipant) return this.toSlotRecord(slot, true);
 
-      if (slot._count.participants >= slot.capacityTarget) {
+      const attendeeCount = this.getAttendeeCount(slot);
+      const isHost = userId === slot.hostId;
+      if (!isHost && attendeeCount >= slot.capacityTarget) {
         throw new BadRequestException('Slot is full');
       }
 
@@ -159,19 +222,25 @@ export class SlotsService {
         where: { id },
         data: {
           status:
-            slot._count.participants + 1 >= slot.capacityTarget ? 'FULL' : 'OPEN',
+            attendeeCount + (isHost ? 0 : 1) >= slot.capacityTarget
+              ? 'FULL'
+              : 'OPEN',
         },
         include: slotInclude,
       });
-
-      return this.toSlotRecord(updatedSlot);
+      return this.toSlotRecord(updatedSlot, true);
     });
+
+    await this.chatService.openChat(id);
+    await this.chatService.addParticipant(id, userId);
+
+    return joinedSlot;
   }
 
   async leave(id: string, userId: string) {
     this.validateUser(userId);
 
-    return this.prisma.$transaction(async (transaction) => {
+    const leaveResult = await this.prisma.$transaction(async (transaction) => {
       const slot = await transaction.slot.findUnique({
         where: { id },
         include: slotInclude,
@@ -181,11 +250,25 @@ export class SlotsService {
       const result = await transaction.slotParticipant.deleteMany({
         where: { slotId: id, userId },
       });
-      if (result.count === 0) return this.toSlotRecord(slot);
+      if (result.count === 0) {
+        return {
+          slot: this.toSlotRecord(slot),
+          chatId: null,
+        };
+      }
 
       const attendeeCount = await transaction.slotParticipant.count({
-        where: { slotId: id },
+        where: { slotId: id, userId: { not: slot.hostId } },
       });
+      const chat = await transaction.groupChat.findUnique({
+        where: { slotId: id },
+        select: { id: true },
+      });
+      if (chat) {
+        await transaction.groupChatParticipant.deleteMany({
+          where: { chatId: chat.id, userId },
+        });
+      }
       const updatedSlot = await transaction.slot.update({
         where: { id },
         data: {
@@ -199,8 +282,17 @@ export class SlotsService {
         include: slotInclude,
       });
 
-      return this.toSlotRecord(updatedSlot);
+      return {
+        slot: this.toSlotRecord(updatedSlot),
+        chatId: chat?.id ?? null,
+      };
     });
+
+    if (leaveResult.chatId) {
+      this.chatGateway.removeUserFromRoom(userId, leaveResult.chatId);
+    }
+
+    return leaveResult.slot;
   }
 
   async findSlot(id: string): Promise<SlotRecord> {
@@ -212,9 +304,11 @@ export class SlotsService {
     return this.toSlotRecord(slot);
   }
 
-  findAllLocations(currentUserId: string) {
+  async findAllLocations(currentUserId: string) {
+    const hostIds = await this.getVisibleHostIds(currentUserId);
     return this.prisma.slot.findMany({
       where: {
+        hostId: { in: hostIds },
         locationX: { not: null },
         locationY: { not: null },
       },
@@ -241,7 +335,42 @@ export class SlotsService {
     }));
   }
 
-  private toSlotRecord(slot: SlotWithRelations): SlotRecord {
+  private async getVisibleHostIds(currentUserId: string): Promise<string[]> {
+      const users = await this.prisma.user.findMany({
+        select: { id: true },
+      });
+      return users.map((user) => user.id);
+
+    /*const friendships = await this.prisma.friend.findMany({
+      where: {
+        status: FriendStatus.ACCEPTED,
+        OR: [{ userId: currentUserId }, { friendId: currentUserId }],
+      },
+      select: { userId: true, friendId: true },
+    });
+
+    return [
+      ...new Set([
+        currentUserId,
+        ...friendships.map((friendship) =>
+          friendship.userId === currentUserId
+            ? friendship.friendId
+            : friendship.userId,
+        ),
+      ]),
+    ];*/
+  }
+
+  private getAttendeeCount(slot: SlotWithRelations): number {
+    return slot.participants.filter(
+      (participant) => participant.userId !== slot.hostId,
+    ).length;
+  }
+
+  private toSlotRecord(
+    slot: SlotWithRelations,
+    isJoined = false,
+  ): SlotRecord {
     return {
       id: slot.id,
       title: slot.title,
@@ -257,8 +386,9 @@ export class SlotsService {
       startAt: slot.startAt.toISOString(),
       endAt: slot.endAt.toISOString(),
       capacityTarget: slot.capacityTarget,
-      attendeeCount: slot._count.participants,
+      attendeeCount: this.getAttendeeCount(slot),
       status: slot.status,
+      isJoined,
       host: slot.host,
     };
   }

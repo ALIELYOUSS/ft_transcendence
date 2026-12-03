@@ -1,6 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { SlotsService } from './slots.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ChatService } from '../chat/chat.service';
+import { ChatGateway } from '../chat/chat.gateway';
 
 describe('SlotsService', () => {
   let service: SlotsService;
@@ -10,6 +12,17 @@ describe('SlotsService', () => {
       providers: [
         SlotsService,
         { provide: PrismaService, useValue: { slot: { create: jest.fn() } } },
+        {
+          provide: ChatService,
+          useValue: {
+            openChat: jest.fn(),
+            addParticipant: jest.fn(),
+          },
+        },
+        {
+          provide: ChatGateway,
+          useValue: { removeUserFromRoom: jest.fn() },
+        },
       ],
     }).compile();
 
