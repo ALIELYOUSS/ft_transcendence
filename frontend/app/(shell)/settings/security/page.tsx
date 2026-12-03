@@ -1,6 +1,6 @@
 "use client"
 
-import { CircleAlert, FolderDown, Lock, ShieldCheck } from "lucide-react"
+import { CircleAlert } from "lucide-react"
 import { useState } from "react"
 import { SettingsCard } from "@/components/settings/SettingsCard"
 import { TwoFactorSettings } from "@/components/settings/TwoFactorSettings"
@@ -12,22 +12,14 @@ export default function SecuritySettings() {
   const notify = useToast()
   const [passwordError, setPasswordError] = useState(false)
 
-  const badge = (
-    <span className="flex items-center gap-1.5 rounded-full bg-success-bg px-2.5 py-1 text-[11px] font-medium text-success">
-      <ShieldCheck className="size-3.5" aria-hidden /> Protected
-    </span>
-  )
-
   return (
     <div className="flex flex-col gap-5">
-      <SettingsCard section="security" badge={badge}>
+      <SettingsCard section="security">
         <div>
           <div className="border-b border-line py-3">
-            <p className="text-[13px] font-medium">Password</p>
-            <p className="mt-1 text-xs text-ink-muted">Last updated September 12, 2025</p>
             <form
               noValidate
-              className="mt-4 grid gap-4 sm:grid-cols-5"
+              className="mt-4 grid gap-4 sm:grid-cols-5 xl:grid-cols-3"
               onSubmit={(event) => {
                 event.preventDefault()
                 const values = new FormData(event.currentTarget)
@@ -53,7 +45,7 @@ export default function SecuritySettings() {
                 <input name="confirm" type="password" className={`${inputClass} h-10 ${passwordError ? "border-danger" : ""}`} />
               </label>
               {passwordError && (
-                <p className="flex items-center gap-1.5 text-xs text-danger sm:col-span-5" role="alert">
+                <p className="flex items-center gap-1.5 text-xs text-danger md:col-span-2 xl:col-span-3" role="alert">
                   <CircleAlert className="size-4" aria-hidden />
                   Complete all fields and make sure the passwords match.
                 </p>
@@ -65,15 +57,9 @@ export default function SecuritySettings() {
               </div>
             </form>
           </div>
-          {/* Real 2FA, connected to the backend (/api/auth/2fa/...). */}
           <TwoFactorSettings />
         </div>
       </SettingsCard>
-      <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-        <p className="flex items-center gap-2 text-xs text-ink-muted">
-          <Lock className="size-3.5 text-gold" aria-hidden /> Your preferences are always private to you.
-        </p>
-      </div>
     </div>
   )
 }

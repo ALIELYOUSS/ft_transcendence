@@ -47,7 +47,6 @@ export default function ProfileSettings() {
         <div className="flex size-17 shrink-0 rounded-full bg-brand p-0.75">
           <div className="size-full overflow-hidden rounded-full">
             {avatar ? (
-              // eslint-disable-next-line @next/next/no-img-element
               <img src={avatar} alt={form.username} className="size-full object-cover" />
             ) : (
               <span className="flex size-full items-center justify-center bg-active text-lg font-semibold">{initials}</span>
@@ -55,9 +54,9 @@ export default function ProfileSettings() {
           </div>
         </div>
         <div className="min-w-47 flex-1">
-          <p className="text-[15px] font-semibold">{form.username}</p>
-          <p className="mt-1.5 text-xs text-ink-muted">A familiar face makes the first hello easier.</p>
-          <p className="mt-1.5 text-[11px] text-subtle">JPG or PNG · Up to 5 MB</p>
+          <p className="text-[18px] font-bold">{form.username}</p>
+          <p className="mt-0.5 text-[13px] text-ink-muted">A familiar face makes the first hello easier.</p>
+          <p className="mt-0.5 text-[12px] font-bold text-subtle">JPG or PNG · Up to 5 MB</p>
         </div>
         <input ref={fileInput} type="file" accept="image/png,image/jpeg" className="sr-only" onChange={onPhoto} aria-label="Upload profile photo" />
         <Button onClick={() => fileInput.current?.click()}>Change photo</Button>

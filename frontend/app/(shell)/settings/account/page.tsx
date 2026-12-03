@@ -1,12 +1,10 @@
 "use client"
 import { SettingsCard } from "@/components/settings/SettingsCard"
 import { Button } from "@/components/ui/Button"
-import { Field, inputClass, SelectField } from "@/components/ui/Field"
+import { Field, inputClass } from "@/components/ui/Field"
 import { useToast } from "@/components/ui/Toast"
 import { currentUser } from "@/lib/mock-data"
 import { useState } from "react"
-
-const languages = ["English", "French", "Spanish"] as const
 
 export default function AccountSettings() {
   const notify = useToast()
@@ -23,7 +21,6 @@ export default function AccountSettings() {
         <Field label="Phone number">
           <input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+212 6 00 00 00 00" className={`${inputClass} h-10`} />
         </Field>
-        <SelectField label="Language" options={languages} />
       </div>
       <div className=" mt-10 flex gap-2.5">
           <Button type="button" onClick={() => notify("Changes discarded")}>Cancel</Button>

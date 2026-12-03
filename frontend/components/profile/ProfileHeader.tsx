@@ -1,18 +1,14 @@
-import { BadgeCheck, PlusCircle, ShieldCheck, SlidersHorizontal } from "lucide-react"
+import { PlusCircle, SlidersHorizontal } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
 import { buttonStyles } from "@/components/ui/Button"
 import { currentUser, profileStats } from "@/lib/mock-data"
 
-const badges = [
-  { icon: ShieldCheck, text: "Identity Verified" },
-]
-
 export function ProfileHeader() {
-  const { firstname, lastname, username, bio, avatarUrl, interests, verified, online } = currentUser
+  const { firstname, lastname, username, bio, avatarUrl, interests, online } = currentUser
   const stats = [
     { value: profileStats.posts, label: "Posts", gold: false },
-    { value: profileStats.followers, label: "Followers", gold: false },
+    { value: profileStats.followers, label: "Friends", gold: false },
     { value: profileStats.hosted, label: "Meetups Hosted", gold: false },
   ]
   const name = `${firstname} ${lastname}`.trim()
@@ -21,7 +17,7 @@ export function ProfileHeader() {
   return (
     <section className="relative overflow-hidden rounded-2xl bg-white p-6 shadow-[0_2px_8px_rgba(0,0,0,0.05)] sm:p-8">
       {}
-      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-1/3 bg-linear-to-bl from-[#fff6e0] to-transparent" />
+      <div aria-hidden className="pointer-events-none absolute " />
 
       <div className="relative flex flex-wrap items-start gap-6 sm:gap-8">
         <div className="relative shrink-0">
@@ -40,9 +36,8 @@ export function ProfileHeader() {
         <div className="min-w-64 flex-1">
           <h1 className="flex items-center gap-1.5 text-[28px] leading-tight font-semibold">
             {name}
-            {verified && <BadgeCheck className="size-5 fill-brand text-white" aria-label="Verified" />}
           </h1>
-          <p className="text-xs text-ink-muted">@{username}</p>
+          <p className="text-[20px] text-ink-muted font-bold">@{username}</p>
 
           <ul className="mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-1">
             {stats.map(({ value, label, gold }) => (
@@ -77,13 +72,6 @@ export function ProfileHeader() {
         </div>
       </div>
 
-      <div className="relative mt-6 flex flex-wrap items-center gap-3">
-        {badges.map(({ icon: Icon, text }) => (
-          <span key={text} className="flex items-center gap-1.5 rounded-full bg-tint px-3 py-1.5 text-[11px] font-medium">
-            <Icon className="size-3.5 text-gold" aria-hidden /> {text}
-          </span>
-        ))}
-      </div>
     </section>
   )
 }
