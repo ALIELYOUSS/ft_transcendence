@@ -1,6 +1,5 @@
 "use client"
 
-import { ChevronRight } from "lucide-react"
 import { useState } from "react"
 import { PreferenceRow } from "@/components/settings/PreferenceRow"
 import { SettingsCard } from "@/components/settings/SettingsCard"
@@ -13,7 +12,6 @@ const visibility = ["Everyone on WeMeet", "People I follow", "Only me"] as const
 export default function PrivacySettings() {
   const notify = useToast()
   const [online, setOnline] = useState(true)
-  const [discoverable, setDiscoverable] = useState(false)
 
   return (
     <SettingsCard section="privacy">
@@ -25,10 +23,6 @@ export default function PrivacySettings() {
           <Switch label="Show my online status" checked={online} onChange={setOnline} />
         </PreferenceRow>
       </div>
-      <button type="button" onClick={() => notify("No blocked accounts")} className="mt-5 flex w-full items-center justify-between text-xs font-medium text-gold">
-        Manage blocked accounts
-        <span className="flex items-center gap-2 font-normal text-ink-muted">0 accounts <ChevronRight className="size-4" aria-hidden /></span>
-      </button>
     </SettingsCard>
   )
 }
