@@ -57,4 +57,28 @@ export class FriendsController {
   ) {
     return this.friendsService.cancelRequest(senderId, receiverId);
   }
+
+  @Post('blocks/:userId')
+  blockUser(
+    @CurrentUserId() blockerId: string,
+    @Param('userId', ParseUUIDPipe) blockedId: string,
+  ) {
+    return this.friendsService.blockUser(blockerId, blockedId);
+  }
+
+  
+  @Delete('blocks/:userId')
+  unblockUser(
+    @CurrentUserId() blockerId: string,
+    @Param('userId', ParseUUIDPipe) blockedId: string,
+  ) {
+    return this.friendsService.unblockUser(blockerId, blockedId);
+  }
+
+  
+  @Get('blocks')
+  getBlockedUsers(@CurrentUserId() userId: string) {
+    return this.friendsService.getBlockedUsers(userId);
+  }
+
 }
