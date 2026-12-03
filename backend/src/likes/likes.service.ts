@@ -1,10 +1,12 @@
 
 import {Injectable, NotFoundException,} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import {NotificationAction,NotificationType,} from '@prisma/client';
+import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
 export class LikesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService,private readonly notificationService: NotificationService,) {}
 
   async findAll(postId: string, userId: string) {
     const post = await this.prisma.post.findUnique({
@@ -34,38 +36,64 @@ export class LikesService {
     };
   }
 
-  async create(postId: string, userId: string) {
-    const post = await this.prisma.post.findUnique({
-      where: { id: postId },
-    });
+ async create(postId: string, userId: string) {
+  const post = await this.prisma.post.findUnique({
+    where: { id: postId },
+  });
 
-    if (!post) {
-      throw new NotFoundException('Post not found');
-    }
+  if (!post) {
+    throw new NotFoundException('Post not found');
+  }
 
-    return this.prisma.like.upsert({
-      where: {
-        userId_postId: {
-          userId,
-          postId,
-        },
-      },
-      update: {},
-      create: {
+  const existingLike = await this.prisma.like.findUnique({
+    where: {
+      userId_postId: {
         userId,
         postId,
       },
-      include: {
-        user: {
-          select: {
-            id: true,
-            username: true,
-            avatarUrl: true,
-          },
+    },
+  });
+
+  const like = await this.prisma.like.upsert({
+    where: {
+      userId_postId: {
+        userId,
+        postId,
+      },
+    },
+    update: {},
+    create: {
+      userId,
+      postId,
+    },
+    include: {
+      user: {
+        select: {
+          id: true,
+          username: true,
+          avatarUrl: true,
         },
+      },
+    },
+  });
+
+  if (!existingLike && post.userId !== userId) {
+    await this.notificationService.createNotification({
+      userId: post.userId,
+      actorId: userId,
+      type: NotificationType.LIKE,
+      action: NotificationAction.CREATED,
+      title: 'New like',
+      message: 'Someone liked your post.',
+      data: {
+        postId,
+        likeId: like.id,
       },
     });
   }
+
+  return like;
+}
 
   async remove(postId: string, userId: string) {
     const post = await this.prisma.post.findUnique({
@@ -132,16 +160,13 @@ export class LikesService {
     }
 
     const existingLike = await this.prisma.commentLike.findUnique({
-      where: {
-        userId_commentId: {
-          userId,
-          commentId,
-        },
-      },
-    });
-
-    let isLiked: boolean;
-    let message: string;
+  where: {
+    userId_commentId: {
+      userId,
+      commentId,
+    },
+  },
+});
 
     if (existingLike) {
       await this.prisma.commentLike.delete({
@@ -152,9 +177,6 @@ export class LikesService {
           },
         },
       });
-
-      isLiked = false;
-      message = 'Comment unliked successfully';
     } else {
       await this.prisma.commentLike.create({
         data: {
@@ -163,15 +185,33 @@ export class LikesService {
         },
       });
 
-      isLiked = true;
-      message = 'Comment liked successfully';
+      if (comment.userId !== userId) {
+        await this.notificationService.createNotification({
+          userId: comment.userId,
+          actorId: userId,
+          type: NotificationType.LIKE,
+          action: NotificationAction.CREATED,
+          title: 'New comment like',
+          message: 'Someone liked your comment.',
+          data: {
+            commentId,
+            postId: comment.postId,
+          },
+        });
+      }
     }
 
     const count = await this.prisma.commentLike.count({
       where: { commentId },
     });
 
-    return { message, isLiked, count };
+    return {
+      message: existingLike
+        ? 'Comment unliked successfully'
+        : 'Comment liked successfully',
+      isLiked: !existingLike,
+      count,
+    };
   }
 
   async removeCommentLike(commentId: string, userId: string) {

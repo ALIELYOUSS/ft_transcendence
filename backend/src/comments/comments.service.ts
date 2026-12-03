@@ -1,9 +1,11 @@
 import {Injectable,NotFoundException, BadRequestException,} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import {NotificationAction,NotificationType,} from '@prisma/client';
+import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
 export class CommentsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private readonly notificationService: NotificationService,) {}
 
   async findAll(postId: string) {
     const post = await this.prisma.post.findUnique({
@@ -59,7 +61,7 @@ export class CommentsService {
       }
     }
 
-    return this.prisma.comment.create({
+    const createdComment = await this.prisma.comment.create({
       data: {
         content: content.trim(),
         postId,
@@ -68,10 +70,46 @@ export class CommentsService {
       },
       include: {
         user: {
-          select: { id: true, username: true, avatarUrl: true },
+          select: {
+            id: true,
+            username: true,
+            avatarUrl: true,
+          },
         },
       },
     });
+
+    const recipientId = parentId
+      ? (
+          await this.prisma.comment.findUnique({
+            where: { id: parentId },
+            select: { userId: true },
+          })
+        )?.userId
+      : post.userId;
+
+   
+    if (recipientId && recipientId !== userId) {
+      await this.notificationService.createNotification({
+        userId: recipientId,
+        actorId: userId,
+        type: NotificationType.COMMENT,
+        action: NotificationAction.CREATED,
+        title: parentId ? 'New reply' : 'New comment',
+        message: parentId
+          ? 'Someone replied to your comment.'
+          : 'Someone commented on your post.',
+        data: {
+          postId,
+          commentId: createdComment.id,
+          parentId: parentId || null,
+        },
+      });
+    }
+
+    return createdComment;
+
+    
   }
 }
 

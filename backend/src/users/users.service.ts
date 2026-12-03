@@ -99,6 +99,20 @@ export class UsersService {
       },
     });
 
+
+    const blocks = await this.prisma.block.findMany({
+      where: {
+        OR: [
+          { blockerId: userId },
+          { blockedId: userId },
+        ],
+      },
+      select: {
+        blockerId: true,
+        blockedId: true,
+      },
+    });
+
     const relationByOtherUserId = new Map<
       string,
       'PENDING_SENT' | 'PENDING_RECEIVED' | 'ACCEPTED' | 'BLOCKED'
@@ -109,14 +123,21 @@ export class UsersService {
 
       if (rel.status === FriendStatus.ACCEPTED) {
         relationByOtherUserId.set(otherId, 'ACCEPTED');
-      } else if (rel.status === FriendStatus.BLOCKED) {
-        relationByOtherUserId.set(otherId, 'BLOCKED');
       } else if (rel.status === FriendStatus.PENDING) {
         relationByOtherUserId.set(
           otherId,
           rel.userId === userId ? 'PENDING_SENT' : 'PENDING_RECEIVED',
         );
       }
+    }
+
+    for (const block of blocks) {
+      const otherId =
+        block.blockerId === userId
+          ? block.blockedId
+          : block.blockerId;
+
+      relationByOtherUserId.set(otherId, 'BLOCKED');
     }
 
     const candidates = await this.prisma.user.findMany({
@@ -151,6 +172,10 @@ export class UsersService {
 
     for (const candidate of candidates) {
       const candidateLocation = this.parseLocation(candidate.location);
+
+      if (relationByOtherUserId.get(candidate.id) === 'BLOCKED') {
+        continue;
+      }
 
       if (!candidateLocation) {
         continue;
@@ -237,17 +262,16 @@ export class UsersService {
     }
 
     if (userId !== currentUserId) {
-      const blocked = await this.prisma.friend.findFirst({
+      const blocked = await this.prisma.block.findFirst({
         where: {
-          status: 'BLOCKED',
           OR: [
             {
-              userId: currentUserId,
-              friendId: userId,
+              blockerId: currentUserId,
+              blockedId: userId,
             },
             {
-              userId: userId,
-              friendId: currentUserId,
+              blockerId: userId,
+              blockedId: currentUserId,
             },
           ],
         },
