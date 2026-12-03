@@ -15,6 +15,8 @@ export type CalendarEvent = {
   category: MeetingCategory;
   capacity: number;
   joinedCount: number;
+  status?: "OPEN" | "FULL" | "CLOSED";
+  isJoined?: boolean;
   user: CalendarUser;
 };
 

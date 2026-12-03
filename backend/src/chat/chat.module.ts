@@ -9,6 +9,6 @@ import { NotificationModule } from '../notifications/notification.module.js';
   imports: [PrismaModule, NotificationModule],
   providers: [ChatService, ChatGateway],
   controllers: [ChatController],
-  exports: [ChatGateway]
+  exports: [ChatService, ChatGateway]
 })
 export class ChatModule {}
