@@ -35,7 +35,7 @@ export default function MapPage() {
                     className={`h-3 w-3 rounded-full ${selectedSlot.isMine ? "bg-orange-500" : "bg-blue-600"}`}
                     aria-hidden="true"
                   />
-                  {selectedSlot.isMine ? "My slot" : "Other user's slot"}
+                  {selectedSlot.isMine ? "My slot" : "Friend's slot"}
                 </p>
                 <dl className="space-y-2 border-t border-gray-200 pt-3 text-sm">
                   <div>

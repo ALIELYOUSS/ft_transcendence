@@ -1,3 +1,4 @@
+import { apiFetch } from "../../lib/api";
 import type { CalendarEvent, Place } from "./calendar-utils";
 
 type ApiSlot = {
@@ -9,6 +10,8 @@ type ApiSlot = {
   endAt: string;
   capacityTarget: number;
   attendeeCount: number;
+  status?: "OPEN" | "FULL" | "CLOSED";
+  isJoined?: boolean;
   host: {
     id: string;
     name?: string | null;
@@ -52,6 +55,8 @@ function toCalendarEvent(slot: ApiSlot): CalendarEvent {
     category: slot.category,
     capacity: slot.capacityTarget,
     joinedCount: slot.attendeeCount,
+    status: slot.status,
+    isJoined: slot.isJoined,
     user: {
       id: slot.host.id,
       name: slot.host.name ?? slot.host.username ?? undefined,
@@ -110,5 +115,25 @@ export async function deleteCalendarSlot(id: string): Promise<void> {
 
   if (!response.ok) {
     throw new Error(`Delete request failed (${response.status} ${response.statusText})`);
+  }
+}
+
+export async function joinCalendarSlot(id: string): Promise<void> {
+  const response = await apiFetch(`/slots/${encodeURIComponent(id)}/join`, {
+    method: "POST",
+  });
+
+  if (!response.ok) {
+    throw new Error(`Could not join slot (${response.status} ${response.statusText})`);
+  }
+}
+
+export async function leaveCalendarSlot(id: string): Promise<void> {
+  const response = await apiFetch(`/slots/${encodeURIComponent(id)}/leave`, {
+    method: "POST",
+  });
+
+  if (!response.ok) {
+    throw new Error(`Could not leave slot (${response.status} ${response.statusText})`);
   }
 }

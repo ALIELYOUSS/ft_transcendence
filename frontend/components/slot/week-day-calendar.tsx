@@ -6,9 +6,16 @@ import { AgendaCalendarView } from "./agenda-calendar-view";
 import { CalendarHeader } from "./calendar-header";
 import { dateKey, defaultStartTime, getAttendeeCount as countAttendees, pad } from "./calendar-utils";
 import type { CalendarEvent, CalendarView } from "./calendar-utils";
-import { deleteCalendarSlot, getCalendarSlots, saveCalendarSlot } from "./calendar-api";
+import {
+  deleteCalendarSlot,
+  getCalendarSlots,
+  joinCalendarSlot,
+  leaveCalendarSlot,
+  saveCalendarSlot,
+} from "./calendar-api";
 import { WeekCalendarView } from "./week-calendar-view";
 import { SlotDialog } from "./slot-dialog";
+import { BookingDialog } from "./booking-dialog";
 import type { FormEventHandler } from "react";
 
 const EMPTY_USER_ID = "";
@@ -21,12 +28,53 @@ export function WeekDayCalendar() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [slotDraft, setSlotDraft] = useState<CalendarEvent | null>(null);
+  const [bookingEvent, setBookingEvent] = useState<CalendarEvent | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isBooking, setIsBooking] = useState(false);
 
   async function refreshSlots() {
     const result = await getCalendarSlots();
     setCurrentUserId(result.currentUserId);
     setEvents(result.events);
+    return result.events;
+  }
+
+  function handleEventSelect(event: CalendarEvent) {
+    setError(null);
+    if (event.user.id === currentUserId) {
+      setSlotDraft({ ...event });
+      return;
+    }
+
+    setBookingEvent(event);
+  }
+
+  async function handleBookingAction(join: boolean) {
+    if (!bookingEvent) return;
+
+    setIsBooking(true);
+    setError(null);
+    try {
+      if (join) {
+        await joinCalendarSlot(bookingEvent.id);
+      } else {
+        await leaveCalendarSlot(bookingEvent.id);
+      }
+
+      const refreshedEvents = await refreshSlots();
+      const updatedBooking = refreshedEvents.find(
+        (event) => event.id === bookingEvent.id,
+      );
+      if (updatedBooking) setBookingEvent(updatedBooking);
+    } catch (bookingError) {
+      setError(
+        bookingError instanceof Error
+          ? bookingError.message
+          : "Could not update slot booking",
+      );
+    } finally {
+      setIsBooking(false);
+    }
   }
 
   useEffect(() => {
@@ -131,9 +179,7 @@ export function WeekDayCalendar() {
           events={events}
           currentUserId={currentUserId}
           getAttendeeCount={attendeeCount}
-          onEventSelect={(event) => {
-            if (event.user.id === currentUserId) setSlotDraft({ ...event });
-          }}
+          onEventSelect={handleEventSelect}
         />
       ) : (
         <AgendaCalendarView
@@ -141,9 +187,19 @@ export function WeekDayCalendar() {
           events={events}
           currentUserId={currentUserId}
           getAttendeeCount={attendeeCount}
-          onEventSelect={(event) => {
-            if (event.user.id === currentUserId) setSlotDraft({ ...event });
-          }}
+          onEventSelect={handleEventSelect}
+        />
+      )}
+      {bookingEvent && (
+        <BookingDialog
+          event={bookingEvent}
+          attendeeCount={attendeeCount(bookingEvent)}
+          isBooked={bookingEvent.isJoined ?? false}
+          isSaving={isBooking}
+          error={error}
+          onClose={() => setBookingEvent(null)}
+          onJoin={() => handleBookingAction(true)}
+          onLeave={() => handleBookingAction(false)}
         />
       )}
       {slotDraft && (
