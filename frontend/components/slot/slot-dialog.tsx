@@ -15,9 +15,10 @@ type SlotDialogProps = {
   onSave: FormEventHandler<HTMLFormElement>;
   onDelete: () => void;
   isSaving: boolean;
+  error?: string | null;
 };
 
-export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, onDelete, isSaving }: SlotDialogProps) {
+export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, onDelete, isSaving, error }: SlotDialogProps) {
   const [query, setQuery] = useState(draft.location?.name ?? "");
   const [suggestions, setSuggestions] = useState<Place[]>([]);
   // Below 2 letters there is nothing to suggest.
@@ -75,7 +76,7 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
   }, [query, isQueryTooShort]);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-[1200] grid place-items-center bg-black/35 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <form role="dialog" aria-modal="true" aria-labelledby="slot-dialog-title" onSubmit={onSave} className="w-full max-w-sm rounded-lg bg-white p-5 shadow-xl">
         <div className="mb-4 flex items-start justify-between">
           <div>
@@ -84,6 +85,11 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
           </div>
           <button type="button" aria-label="Close" onClick={onClose} className="text-[#767d8d]"><X size={17} /></button>
         </div>
+        {error && (
+          <p role="alert" className="mb-3 rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            {error}
+          </p>
+        )}
         <div className="space-y-3">
           <label className="block text-xs font-semibold">Title<input required maxLength={70} value={draft.title} onChange={(event) => onDraftChange({ ...draft, title: event.target.value })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal outline-none focus:border-[#efb92d]" /></label>
 

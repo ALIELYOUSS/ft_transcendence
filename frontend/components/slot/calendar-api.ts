@@ -26,11 +26,55 @@ type SlotsResponse = {
 
 const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL ?? "/api").replace(/\/+$/, "");
 
+const userFacingApiErrors: Record<string, string> = {
+  "slot is closed": "This slot is no longer accepting bookings.",
+  "slot has already started": "This slot has already started, so it can no longer be joined.",
+  "slot is full": "This slot is full.",
+  "slot not found": "This slot is no longer available.",
+  "the host cannot leave their own slot":
+    "Hosts cannot leave their own slot. You can edit or delete it instead.",
+  "slot is being updated; please try again":
+    "This slot is being updated. Please try again in a moment.",
+  "endat must be after startat": "The end time must be after the start time.",
+};
+
+function getServerMessage(payload: unknown): string | undefined {
+  if (typeof payload !== "object" || payload === null || !("message" in payload)) {
+    return undefined;
+  }
+
+  const { message } = payload;
+  if (typeof message === "string") return message;
+  if (
+    Array.isArray(message) &&
+    message.every((item): item is string => typeof item === "string")
+  ) {
+    return message.join(". ");
+  }
+  return undefined;
+}
+
+async function getApiError(response: Response, fallback: string): Promise<Error> {
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    return new Error(fallback);
+  }
+
+  const serverMessage = getServerMessage(payload);
+  if (!serverMessage) return new Error(fallback);
+
+  return new Error(
+    userFacingApiErrors[serverMessage.toLowerCase()] ?? fallback,
+  );
+}
+
 async function requestSlots() {
   const response = await fetch(`${apiBaseUrl}/slots`, { cache: "no-store" });
 
   if (!response.ok) {
-    throw new Error(`Backend request failed (${response.status} ${response.statusText})`);
+    throw await getApiError(response, "We could not load the slots. Please try again.");
   }
 
   return response.json() as Promise<SlotsResponse>;
@@ -104,7 +148,12 @@ export async function saveCalendarSlot(
   );
 
   if (!response.ok) {
-    throw new Error(`Slot request failed (${response.status} ${response.statusText})`);
+    throw await getApiError(
+      response,
+      isEditing
+        ? "We could not save your changes. Please try again."
+        : "We could not create the slot. Please try again.",
+    );
   }
 }
 
@@ -114,26 +163,35 @@ export async function deleteCalendarSlot(id: string): Promise<void> {
   });
 
   if (!response.ok) {
-    throw new Error(`Delete request failed (${response.status} ${response.statusText})`);
+    throw await getApiError(response, "We could not delete the slot. Please try again.");
   }
 }
 
-export async function joinCalendarSlot(id: string): Promise<void> {
-  const response = await apiFetch(`/slots/${encodeURIComponent(id)}/join`, {
-    method: "POST",
-  });
+async function updateSlotParticipation(
+  id: string,
+  action: "join" | "leave",
+): Promise<CalendarEvent> {
+  const response = await apiFetch(
+    `/slots/${encodeURIComponent(id)}/${action}`,
+    { method: "POST" },
+  );
 
   if (!response.ok) {
-    throw new Error(`Could not join slot (${response.status} ${response.statusText})`);
+    throw await getApiError(
+      response,
+      action === "join"
+        ? "We could not join this slot. Please try again."
+        : "We could not leave this slot. Please try again.",
+    );
   }
+
+  return toCalendarEvent((await response.json()) as ApiSlot);
 }
 
-export async function leaveCalendarSlot(id: string): Promise<void> {
-  const response = await apiFetch(`/slots/${encodeURIComponent(id)}/leave`, {
-    method: "POST",
-  });
+export async function joinCalendarSlot(id: string): Promise<CalendarEvent> {
+  return updateSlotParticipation(id, "join");
+}
 
-  if (!response.ok) {
-    throw new Error(`Could not leave slot (${response.status} ${response.statusText})`);
-  }
+export async function leaveCalendarSlot(id: string): Promise<CalendarEvent> {
+  return updateSlotParticipation(id, "leave");
 }
