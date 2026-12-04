@@ -27,16 +27,19 @@ export class SlotsController {
   }
 
   @Get(':id')
+  @UseGuards(JwtGuard)
   findOne(@Param('id') id: string) {
     return this.slotsService.findOne(id);
   }
 
   @Patch(':id')
+  @UseGuards(JwtGuard)
   update(@Param('id') id: string, @Body() dto: UpdateSlotDto) {
     return this.slotsService.update(id, dto);
   }
 
   @Delete(':id')
+  @UseGuards(JwtGuard)
   remove(@Param('id') id: string) {
     return this.slotsService.remove(id);
   }

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { FriendStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSlotDto, Place } from './dto/create-slot.dto';
@@ -193,43 +193,65 @@ export class SlotsService {
   async join(id: string, userId: string) {
     this.validateUser(userId);
 
-    const joinedSlot = await this.prisma.$transaction(async (transaction) => {
-      const slot = await transaction.slot.findUnique({
-        where: { id },
-        include: slotInclude,
-      });
-      if (!slot) throw new NotFoundException('Slot not found');
-      if (slot.status === 'CLOSED') {
-        throw new BadRequestException('Slot is closed');
+    let joinedSlot: SlotRecord | undefined;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        joinedSlot = await this.prisma.$transaction(
+          async (transaction) => {
+            const slot = await transaction.slot.findUnique({
+              where: { id },
+              include: slotInclude,
+            });
+            if (!slot) throw new NotFoundException('Slot not found');
+            if (slot.status === 'CLOSED') {
+              throw new BadRequestException('Slot is closed');
+            }
+            if (slot.startAt <= new Date()) {
+              throw new BadRequestException('Slot has already started');
+            }
+
+            const existingParticipant =
+              await transaction.slotParticipant.findUnique({
+                where: { slotId_userId: { slotId: id, userId } },
+              });
+            if (existingParticipant) return this.toSlotRecord(slot, true);
+
+            const attendeeCount = this.getAttendeeCount(slot);
+            const isHost = userId === slot.hostId;
+            if (!isHost && attendeeCount >= slot.capacityTarget) {
+              throw new BadRequestException('Slot is full');
+            }
+
+            await transaction.slotParticipant.create({
+              data: { slotId: id, userId },
+            });
+
+            const updatedSlot = await transaction.slot.update({
+              where: { id },
+              data: {
+                status:
+                  attendeeCount + (isHost ? 0 : 1) >= slot.capacityTarget
+                    ? 'FULL'
+                    : 'OPEN',
+              },
+              include: slotInclude,
+            });
+            return this.toSlotRecord(updatedSlot, true);
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        );
+        break;
+      } catch (error) {
+        if (!this.isSerializationConflict(error)) throw error;
+        if (attempt === 2) {
+          throw new ConflictException('Slot is being updated; please try again');
+        }
       }
+    }
 
-      const existingParticipant = await transaction.slotParticipant.findUnique({
-        where: { slotId_userId: { slotId: id, userId } },
-      });
-      if (existingParticipant) return this.toSlotRecord(slot, true);
-
-      const attendeeCount = this.getAttendeeCount(slot);
-      const isHost = userId === slot.hostId;
-      if (!isHost && attendeeCount >= slot.capacityTarget) {
-        throw new BadRequestException('Slot is full');
-      }
-
-      await transaction.slotParticipant.create({
-        data: { slotId: id, userId },
-      });
-
-      const updatedSlot = await transaction.slot.update({
-        where: { id },
-        data: {
-          status:
-            attendeeCount + (isHost ? 0 : 1) >= slot.capacityTarget
-              ? 'FULL'
-              : 'OPEN',
-        },
-        include: slotInclude,
-      });
-      return this.toSlotRecord(updatedSlot, true);
-    });
+    if (!joinedSlot) {
+      throw new ConflictException('Could not complete the slot booking');
+    }
 
     await this.chatService.openChat(id);
     await this.chatService.addParticipant(id, userId);
@@ -246,6 +268,9 @@ export class SlotsService {
         include: slotInclude,
       });
       if (!slot) throw new NotFoundException('Slot not found');
+      if (userId === slot.hostId) {
+        throw new BadRequestException('The host cannot leave their own slot');
+      }
 
       const result = await transaction.slotParticipant.deleteMany({
         where: { slotId: id, userId },
@@ -395,6 +420,15 @@ export class SlotsService {
 
   private validateUser(userId: string): void {
     if (!userId) throw new NotFoundException('User not found');
+  }
+
+  private isSerializationConflict(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'P2034'
+    );
   }
 
   private validateSlotTime(startAt: Date, endAt: Date): void {
