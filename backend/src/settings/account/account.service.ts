@@ -14,7 +14,6 @@ export class AccountService{
             id: true,
             email:true,
             phone: true,
-            language: true,
             }
         })
         if (!user) {
@@ -24,30 +23,23 @@ export class AccountService{
     }
 
     async updateAccount(userId: string, data: UpdateAccountDto) {
-    if (data.email) {
-     const normalizedEmail = data.email.trim().toLowerCase()
-     const emailOwner = await this.prisma.user.findUnique({
-       where: { email: normalizedEmail },
-       select: { id: true },
-     })
+        const email = data.email?.trim().toLowerCase();
+        let phone = data.phone;
 
-    if (emailOwner && emailOwner.id !== userId) {
-        throw new ConflictException('Email is already in use')
-    }
-        data.email = normalizedEmail
-    }
-
-    if (data.phone === '') {
-        data.phone = null
-    }
-
-    return this.prisma.user.update({
-        where: { id: userId },
-        data: {
-          email: data.email,
-          phone: data.phone,
-          language: data.language,
-        },
-      })
+        if (typeof phone === 'string') {
+            phone = phone.trim() || null;
+        }
+    
+        return this.prisma.user.update({
+            where: { id: userId },
+            data: {
+                email,
+                phone,
+            },
+            select: {
+                email: true,
+                phone: true,
+            },
+        });
     }
 }
