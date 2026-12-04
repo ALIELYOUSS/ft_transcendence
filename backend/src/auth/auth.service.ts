@@ -25,6 +25,7 @@ const publicUserFields = {
   bio: true,
   avatarUrl: true,
   role: true,
+  twoFactorEnabled: true,
   createdAt: true,
   updatedAt: true,
   interests: { select: { name: true } },
@@ -146,11 +147,24 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
+    // Two-factor authentication on: no login cookies yet. The controller sends a
+    // short "waiting for the code" token instead, and POST /auth/2fa/login finishes.
+    if (user.twoFactorEnabled) {
+      return { twoFactorRequired: true as const, userId: user.id };
+    }
+
     const tokens = await this.createTokens(user.id);
 
     // Remove the password before sending the user back.
     const { password: _password, ...publicUser } = user;
-    return { user: publicUser, ...tokens };
+    return { twoFactorRequired: false as const, user: publicUser, ...tokens };
+  }
+
+  // Logs the user in once every check has passed (used after the 2FA code step).
+  async startSession(userId: string) {
+    const user = await this.getMe(userId);
+    const tokens = await this.createTokens(userId);
+    return { user, ...tokens };
   }
 
   async loginWithGoogle(googleUser: GoogleUser) {
@@ -187,7 +201,12 @@ export class AuthService {
       });
     }
 
-    return this.createTokens(user.id);
+    // Same rule as the password login: with 2FA on, the code is still needed.
+    if (user.twoFactorEnabled) {
+      return { twoFactorRequired: true as const, userId: user.id };
+    }
+
+    return { twoFactorRequired: false as const, ...(await this.createTokens(user.id)) };
   }
 
   // Deletes the saved refresh token so it can't be used again.
