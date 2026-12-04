@@ -10,6 +10,7 @@ export type MapSlot = {
   id: string;
   title: string;
   hostId: string;
+  endAt: string;
   isMine: boolean;
   profileImageUrl: string;
   location: {

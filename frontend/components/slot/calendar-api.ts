@@ -1,4 +1,5 @@
 import { apiFetch } from "../../lib/api";
+import { hasSlotEnded } from "./calendar-utils";
 import type { CalendarEvent, Place } from "./calendar-utils";
 
 type ApiSlot = {
@@ -29,6 +30,7 @@ const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL ?? "/api").replace(/\/+$/, "
 const userFacingApiErrors: Record<string, string> = {
   "slot is closed": "This slot is no longer accepting bookings.",
   "slot has already started": "This slot has already started, so it can no longer be joined.",
+  "slot has ended": "This slot has ended and is no longer available.",
   "slot is full": "This slot is full.",
   "slot not found": "This slot is no longer available.",
   "the host cannot leave their own slot":
@@ -117,7 +119,7 @@ export async function getCalendarSlots(): Promise<{ currentUserId: string; event
 
   return {
     currentUserId: data.currentUserId,
-    events: data.slots.map(toCalendarEvent),
+    events: data.slots.map(toCalendarEvent).filter((event) => !hasSlotEnded(event)),
   };
 }
 

@@ -8,7 +8,7 @@ import {
   joinCalendarSlot,
   leaveCalendarSlot,
 } from "./calendar-api";
-import { displayTime, isPastSlot } from "./calendar-utils";
+import { displayTime, hasSlotEnded, isPastSlot } from "./calendar-utils";
 import type { CalendarEvent } from "./calendar-utils";
 
 type BookingDialogProps = {
@@ -42,6 +42,12 @@ export function BookingDialog({
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 5_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -105,6 +111,7 @@ export function BookingDialog({
 
   const isFull = event ? event.joinedCount >= event.capacity : false;
   const isPast = event ? isPastSlot(event.date, event.start) : false;
+  const hasEnded = event ? hasSlotEnded(event, new Date(now)) : false;
   const isClosed = event?.status === "CLOSED";
   const isBooked = event?.isJoined ?? false;
   const isMine = event?.user.id === currentUserId;
@@ -149,6 +156,21 @@ export function BookingDialog({
 
         {event && (
           <>
+            {hasEnded ? (
+              <p
+                role="status"
+                className="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+              >
+                This slot&apos;s time has passed. It is no longer available.
+              </p>
+            ) : isPast ? (
+              <p
+                role="status"
+                className="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+              >
+                This slot has already started. Joining is no longer available.
+              </p>
+            ) : null}
             <dl className="grid min-w-0 grid-cols-[minmax(0,5rem)_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-md bg-[#f8f8f6] p-3 text-xs">
               <dt className="text-[#767d8d]">Host</dt>
               <dd className="min-w-0 break-words font-medium">{event.user.name ?? "Friend"}</dd>
@@ -193,7 +215,7 @@ export function BookingDialog({
           </button>
           {event &&
             (isMine ? (
-              presentation === "card" ? (
+              presentation === "card" && !hasEnded ? (
               <button
                 type="button"
                 onClick={() => onEdit?.(event)}
@@ -203,7 +225,7 @@ export function BookingDialog({
                 Edit slot
               </button>
               ) : null
-            ) : isBooked ? (
+            ) : hasEnded ? null : isBooked ? (
               <button
                 type="button"
                 onClick={() => handleBookingAction(false)}
@@ -223,6 +245,8 @@ export function BookingDialog({
                   ? "Updating..."
                   : isClosed
                     ? "Slot closed"
+                    : isPast
+                      ? "Already started"
                     : isFull
                       ? "Slot full"
                       : "Join slot"}
