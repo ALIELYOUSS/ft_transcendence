@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../../lib/api";
 
 import {
@@ -21,6 +21,7 @@ type SlotData = {
   id: string;
   title: string;
   hostId: string;
+  endAt: string;
   location: {
     x: number;
     y: number;
@@ -80,9 +81,12 @@ const createProfileIcon = (
 // Automatically show all slots
 function FitMarkers({ slots }: { slots: MapSlot[] }) {
   const map = useMap();
+  const lastFitKey = useRef("");
+  const fitKey = slots.map((slot) => slot.id).join(",");
 
   useEffect(() => {
-    if (slots.length === 0) return;
+    if (slots.length === 0 || fitKey === lastFitKey.current) return;
+    lastFitKey.current = fitKey;
 
     const bounds = L.latLngBounds(
       slots.map((slot) => [
@@ -95,7 +99,7 @@ function FitMarkers({ slots }: { slots: MapSlot[] }) {
       padding: [50, 50],
       maxZoom: 13,
     });
-  }, [slots, map]);
+  }, [fitKey, map, slots]);
 
   return null;
 }
@@ -166,6 +170,12 @@ export default function LeafletMap({
   const [slots, setSlots] = useState<MapSlot[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 5_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     async function fetchLocations() {
@@ -180,6 +190,7 @@ export default function LeafletMap({
 
         const validSlots = data.slots.filter(
             (slot) =>
+              new Date(slot.endAt).getTime() > Date.now() &&
               Number.isFinite(slot.location.x) &&
               Number.isFinite(slot.location.y)
           );
@@ -203,7 +214,7 @@ export default function LeafletMap({
     }
 
     fetchLocations();
-  }, []);
+  }, [onSlotSelect]);
 
   if (loading) return <p>Loading map...</p>;
 
@@ -213,6 +224,12 @@ export default function LeafletMap({
     32.8819,
     -6.9063,
   ];
+  const activeSlots = slots.filter(
+    (slot) => new Date(slot.endAt).getTime() > now,
+  );
+  const expiredSlots = slots.filter(
+    (slot) => new Date(slot.endAt).getTime() <= now,
+  );
 
   return (
     <div className="w-full">
@@ -240,13 +257,19 @@ export default function LeafletMap({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         />
 
-        <LocationMarkers slots={slots} onSlotSelect={onSlotSelect} />
+        <LocationMarkers slots={activeSlots} onSlotSelect={onSlotSelect} />
 
-        <FitMarkers slots={slots} />
+        <FitMarkers slots={activeSlots} />
       </MapContainer>
 
+      {expiredSlots.length > 0 && (
+        <p role="status" className="mt-2 text-sm text-amber-800">
+          The time has passed for {expiredSlots.length} slot
+          {expiredSlots.length === 1 ? "" : "s"}. They are no longer available.
+        </p>
+      )}
       <p className="mt-2 text-sm text-gray-500">
-        {slots.length} slots displayed
+        {activeSlots.length} slots displayed
       </p>
     </div>
   );

@@ -1,4 +1,12 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { FriendStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSlotDto, Place } from './dto/create-slot.dto';
@@ -40,12 +48,29 @@ type SlotRecord = {
 };
 
 @Injectable()
-export class SlotsService {
+export class SlotsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(SlotsService.name);
+  private expirationTimer: ReturnType<typeof setInterval> | null = null;
+  private expirationCleanupRunning = false;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly chatService: ChatService,
     private readonly chatGateway: ChatGateway,
   ) {}
+
+  onModuleInit() {
+    this.expirationTimer = setInterval(() => {
+      void this.cleanupExpiredSlots();
+    }, 15_000);
+    void this.cleanupExpiredSlots();
+  }
+
+  onModuleDestroy() {
+    if (this.expirationTimer) {
+      clearInterval(this.expirationTimer);
+    }
+  }
 
   async create(dto: CreateSlotDto, currentUserId: string) {
     const startAt = new Date(dto.startAt);
@@ -79,9 +104,10 @@ export class SlotsService {
   }
 
   async findAll(currentUserId: string) {
+    await this.cleanupExpiredSlots();
     const hostIds = await this.getVisibleHostIds(currentUserId);
     const slots = await this.prisma.slot.findMany({
-      where: { hostId: { in: hostIds } },
+      where: { hostId: { in: hostIds }, endAt: { gt: new Date() } },
       orderBy: { startAt: 'asc' },
       include: slotInclude,
     });
@@ -102,11 +128,15 @@ export class SlotsService {
   }
 
   async update(id: string, dto: UpdateSlotDto) {
+    await this.cleanupExpiredSlots();
     const slot = await this.prisma.slot.findUnique({
       where: { id },
       include: slotInclude,
     });
     if (!slot) throw new NotFoundException('Slot not found');
+    if (slot.endAt <= new Date()) {
+      throw new NotFoundException('Slot is no longer available');
+    }
 
     const startAt = dto.startAt ? new Date(dto.startAt) : slot.startAt;
     const endAt = dto.endAt ? new Date(dto.endAt) : slot.endAt;
@@ -203,11 +233,15 @@ export class SlotsService {
               include: slotInclude,
             });
             if (!slot) throw new NotFoundException('Slot not found');
+            const now = new Date();
+            if (slot.endAt <= now) {
+              throw new BadRequestException('Slot has ended');
+            }
+            if (slot.startAt <= now) {
+              throw new BadRequestException('Slot has already started');
+            }
             if (slot.status === 'CLOSED') {
               throw new BadRequestException('Slot is closed');
-            }
-            if (slot.startAt <= new Date()) {
-              throw new BadRequestException('Slot has already started');
             }
 
             const existingParticipant =
@@ -268,6 +302,9 @@ export class SlotsService {
         include: slotInclude,
       });
       if (!slot) throw new NotFoundException('Slot not found');
+      if (slot.endAt <= new Date()) {
+        throw new NotFoundException('Slot is no longer available');
+      }
       if (userId === slot.hostId) {
         throw new BadRequestException('The host cannot leave their own slot');
       }
@@ -321,8 +358,9 @@ export class SlotsService {
   }
 
   async findSlot(id: string): Promise<SlotRecord> {
-    const slot = await this.prisma.slot.findUnique({
-      where: { id },
+    await this.cleanupExpiredSlots();
+    const slot = await this.prisma.slot.findFirst({
+      where: { id, endAt: { gt: new Date() } },
       include: slotInclude,
     });
     if (!slot) throw new NotFoundException('Slot not found');
@@ -330,10 +368,12 @@ export class SlotsService {
   }
 
   async findAllLocations(currentUserId: string) {
+    await this.cleanupExpiredSlots();
     const hostIds = await this.getVisibleHostIds(currentUserId);
     return this.prisma.slot.findMany({
       where: {
         hostId: { in: hostIds },
+        endAt: { gt: new Date() },
         locationX: { not: null },
         locationY: { not: null },
       },
@@ -344,6 +384,7 @@ export class SlotsService {
         locationName: true,
         locationX: true,
         locationY: true,
+        endAt: true,
       },
     }).then((slots) => ({
       currentUserId,
@@ -351,6 +392,7 @@ export class SlotsService {
         id: slot.id,
         title: slot.title,
         hostId: slot.hostId,
+        endAt: slot.endAt.toISOString(),
         location: {
           x: slot.locationX!,
           y: slot.locationY!,
@@ -422,6 +464,48 @@ export class SlotsService {
     if (!userId) throw new NotFoundException('User not found');
   }
 
+  private async cleanupExpiredSlots(): Promise<void> {
+    if (this.expirationCleanupRunning) return;
+
+    this.expirationCleanupRunning = true;
+    const cutoff = new Date();
+    try {
+      const expiredSlots = await this.prisma.slot.findMany({
+        where: { endAt: { lte: cutoff } },
+        select: {
+          id: true,
+          groupChat: {
+            select: { isActive: true },
+          },
+        },
+      });
+
+      for (const slot of expiredSlots) {
+        try {
+          if (slot.groupChat?.isActive) {
+            await this.chatService.closeChat(slot.id);
+          }
+          await this.prisma.slot.updateMany({
+            where: { id: slot.id, endAt: { lte: cutoff } },
+            data: { status: 'CLOSED' },
+          });
+        } catch (error) {
+          this.logger.error(
+            `Could not expire slot ${slot.id}`,
+            error instanceof Error ? error.stack : String(error),
+          );
+        }
+      }
+    } catch (error) {
+      this.logger.error(
+        'Could not scan for expired slots',
+        error instanceof Error ? error.stack : String(error),
+      );
+    } finally {
+      this.expirationCleanupRunning = false;
+    }
+  }
+
   private isSerializationConflict(error: unknown): boolean {
     return (
       typeof error === 'object' &&
@@ -432,8 +516,13 @@ export class SlotsService {
   }
 
   private validateSlotTime(startAt: Date, endAt: Date): void {
+     const now = new Date();
     if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime()) || endAt <= startAt) {
       throw new BadRequestException('endAt must be after startAt');
+    }
+    if(startAt < now)
+    {
+      throw new BadRequestException('slot start must be in the future');
     }
   }
 }
