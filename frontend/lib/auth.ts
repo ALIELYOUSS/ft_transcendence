@@ -17,6 +17,7 @@ export type User = {
   bio: string | null;
   avatarUrl: string | null;
   role: 'USER' | 'ADMIN';
+  twoFactorEnabled: boolean;
   createdAt: string;
   interests: { name: string }[];
 };
@@ -88,6 +89,39 @@ export function apiFetch(path: string, init: RequestInit = {}): Promise<Response
  */
 export function accessTokenExpiry(): Date | null {
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Two-factor authentication (Settings > Security). See backend/src/auth/two-factor/.
+// ---------------------------------------------------------------------------
+
+export type TwoFactorSetup = {
+  secret: string; // for typing into the app by hand
+  otpauthUrl: string;
+  qrCode: string; // "data:image/png;base64,..." -> use as <img src>
+};
+
+/** Step 1: get a QR code to scan. 2FA is not on yet. */
+export function setupTwoFactor() {
+  return api<TwoFactorSetup>('/2fa/setup', { method: 'POST' });
+}
+
+/** Step 2: the 6-digit code from the app turns 2FA on. Returns the recovery codes (shown once). */
+export function enableTwoFactor(code: string) {
+  return api<{ recoveryCodes: string[] }>('/2fa/enable', {
+    method: 'POST',
+    body: JSON.stringify({ code }),
+  });
+}
+
+/** Turns 2FA off. Accepts a code from the app or a recovery code. */
+export function disableTwoFactor(code: string) {
+  return api('/2fa/disable', { method: 'POST', body: JSON.stringify({ code }) });
+}
+
+/** Second step of the login, after the password (or Google) said twoFactorRequired. */
+export function verifyTwoFactorLogin(code: string) {
+  return api<{ user: User }>('/2fa/login', { method: 'POST', body: JSON.stringify({ code }) });
 }
 
 // Error codes the backend puts in /auth/login?error=... after a failed Google sign-in.

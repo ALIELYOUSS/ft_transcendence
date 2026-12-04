@@ -44,6 +44,12 @@ model User {
   groupChatParticipants GroupChatParticipant[]
   refreshedToken        String?                @map("refreshed_token")
   googleId              String?                @unique @map("google_id")
+  // Two-factor authentication (authenticator app, see src/auth/two-factor/).
+  // The secret is saved by /auth/2fa/setup but only used once /auth/2fa/enable confirms it.
+  twoFactorEnabled       Boolean               @default(false) @map("two_factor_enabled")
+  twoFactorSecret        String?               @map("two_factor_secret")
+  twoFactorRecoveryCodes String[]              @default([]) @map("two_factor_recovery_codes")
+  twoFactorLastUsedStep  Int?                  @map("two_factor_last_used_step")
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
   blogPosts             BlogPost[]
