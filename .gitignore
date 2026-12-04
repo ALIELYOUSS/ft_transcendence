@@ -1,7 +1,8 @@
 # Local database data
 /data/
 TODO.md
-
+README_AUTH_DEPLOY_2FA.md
+README.md
 # Environment files (secrets): only the examples are committed
 .env
 .env.*

@@ -12,6 +12,9 @@
 
 Last update: 20 November 2026.
 
+> **3 December 2026:** deployment + auth audit (bugs found, not fixed) and the new
+> two-factor authentication: see [`README_AUTH_DEPLOY_2FA.md`](README_AUTH_DEPLOY_2FA.md).
+
 ---
 
 ## Run it
