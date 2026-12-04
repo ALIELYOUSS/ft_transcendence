@@ -1,7 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
-import { dateKey, displayTime, findEventColor } from "./calendar-utils";
+import { dateKey, displayTime, findEventColor, isPastSlot } from "./calendar-utils";
 import type { CalendarEvent } from "./calendar-utils";
 
 type AgendaCalendarViewProps = {
@@ -25,15 +25,22 @@ export function AgendaCalendarView({ days, events, currentUserId, getAttendeeCou
               {dayEvents.map((event) => {
                 const color = findEventColor(event, currentUserId);
                 const isMine = event.user.id === currentUserId;
+                const hasStarted = isPastSlot(event.date, event.start);
                 return (
                   <button
                     key={event.id}
                     type="button"
                     onClick={() => onEventSelect(event)}
+                    aria-label={`${event.title}, ${displayTime(event.start)} to ${displayTime(event.end)}${hasStarted ? ", already started; joining is unavailable" : ""}`}
                     className={`flex w-full cursor-pointer items-center gap-3 rounded border px-2 py-1.5 text-left hover:brightness-95 ${color.event}`}
                   >
                     <span className="text-[10px]">{displayTime(event.start)} - {displayTime(event.end)}</span>
                     <span className="truncate text-xs font-semibold">{event.title}</span>
+                    {hasStarted && (
+                      <span className="shrink-0 rounded bg-black/10 px-1.5 py-0.5 text-[9px] font-semibold">
+                        Started · joining unavailable
+                      </span>
+                    )}
                     <span className="text-[10px]">{isMine ? "You" : event.user.name ?? "Friend"} · {event.category} · {getAttendeeCount(event)}/{event.capacity}</span>
                     <span className="ml-auto hidden truncate text-[10px] opacity-70 sm:block">{event.location?.name}</span>
                   </button>

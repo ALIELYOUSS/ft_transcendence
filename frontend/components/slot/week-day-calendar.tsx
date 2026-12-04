@@ -4,7 +4,7 @@ import { addDays, addWeeks, format, startOfWeek } from "date-fns";
 import { useEffect, useState } from "react";
 import { AgendaCalendarView } from "./agenda-calendar-view";
 import { CalendarHeader } from "./calendar-header";
-import { dateKey, defaultStartTime, getAttendeeCount as countAttendees, pad } from "./calendar-utils";
+import { dateKey, defaultStartTime, getAttendeeCount as countAttendees, hasSlotEnded, pad } from "./calendar-utils";
 import type { CalendarEvent, CalendarView } from "./calendar-utils";
 import {
   deleteCalendarSlot,
@@ -28,6 +28,7 @@ export function WeekDayCalendar() {
   const [slotDraft, setSlotDraft] = useState<CalendarEvent | null>(null);
   const [bookingEvent, setBookingEvent] = useState<CalendarEvent | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
 
   async function refreshSlots() {
     const result = await getCalendarSlots();
@@ -66,12 +67,21 @@ export function WeekDayCalendar() {
     };
   }, []);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 5_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const weekStart = startOfWeek(selectedDate);
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
   const periodLabel = `${format(days[0], "MMM d")} – ${format(days[6], "MMM d, yyyy")}`;
   const attendeeCount = (event: CalendarEvent) => countAttendees(event);
+  const currentTime = new Date(now);
+  const expiredEvents = events.filter((event) => hasSlotEnded(event, currentTime));
+  const visibleEvents = events.filter((event) => !hasSlotEnded(event, currentTime));
 
   function openNewSlot() {
+    setError(null);
     const today = new Date();
     let start = defaultStartTime(today);
     let date = today;
@@ -131,7 +141,7 @@ export function WeekDayCalendar() {
 
   return (
     <>
-      {error && <p role="alert" className="mb-3 rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+      {error && !slotDraft && <p role="alert" className="mb-3 rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
       {isLoading && <p role="status" className="mb-3 text-xs text-[#767d8d]">Loading slots...</p>}
       <CalendarHeader
         selectedDate={selectedDate}
@@ -142,10 +152,16 @@ export function WeekDayCalendar() {
         onViewChange={setView}
         onCreateSlot={openNewSlot}
       />
+      {expiredEvents.length > 0 && (
+        <p role="status" className="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          The time has passed for {expiredEvents.length} slot
+          {expiredEvents.length === 1 ? "" : "s"}. They are no longer available.
+        </p>
+      )}
       {view === "week" ? (
         <WeekCalendarView
           days={days}
-          events={events}
+          events={visibleEvents}
           currentUserId={currentUserId}
           getAttendeeCount={attendeeCount}
           onEventSelect={handleEventSelect}
@@ -153,7 +169,7 @@ export function WeekDayCalendar() {
       ) : (
         <AgendaCalendarView
           days={days}
-          events={events}
+          events={visibleEvents}
           currentUserId={currentUserId}
           getAttendeeCount={attendeeCount}
           onEventSelect={handleEventSelect}
@@ -174,7 +190,11 @@ export function WeekDayCalendar() {
           isEditing={Boolean(slotDraft.id)}
           isSaving={isSaving}
           onDraftChange={setSlotDraft}
-          onClose={() => setSlotDraft(null)}
+          error={error}
+          onClose={() => {
+            setSlotDraft(null);
+            setError(null);
+          }}
           onSave={handleSave}
           onDelete={handleDelete}
         />

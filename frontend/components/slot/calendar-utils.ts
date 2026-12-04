@@ -52,6 +52,11 @@ export function isPastSlot(date: string, time: string) {
   return time <= `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 
+export function hasSlotEnded(event: Pick<CalendarEvent, "date" | "end">, now = new Date()) {
+  const end = new Date(`${event.date}T${event.end}:00`);
+  return !Number.isNaN(end.getTime()) && end.getTime() <= now.getTime();
+}
+
 export function defaultStartTime(date: Date) {
   const today = new Date();
   const firstSlot = FIRST_HOUR * 60;
