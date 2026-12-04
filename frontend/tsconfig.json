@@ -1,11 +1,15 @@
 {
   "compilerOptions": {
     "target": "ES2017",
+<<<<<<< HEAD
     "lib": [
       "dom",
       "dom.iterable",
       "esnext"
     ],
+=======
+    "lib": ["dom", "dom.iterable", "esnext"],
+>>>>>>> 7fb40e0350efaec2a2b10379fb29817c15bb25b0
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
@@ -23,13 +27,18 @@
       }
     ],
     "paths": {
+<<<<<<< HEAD
       "@/*": [
         "./src/*"
       ]
+=======
+      "@/*": ["./*"]
+>>>>>>> 7fb40e0350efaec2a2b10379fb29817c15bb25b0
     }
   },
   "include": [
     "next-env.d.ts",
+<<<<<<< HEAD
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     "**/*.ts",
@@ -38,4 +47,13 @@
   "exclude": [
     "node_modules"
   ]
+=======
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts",
+    "**/*.mts"
+  ],
+  "exclude": ["node_modules"]
+>>>>>>> 7fb40e0350efaec2a2b10379fb29817c15bb25b0
 }

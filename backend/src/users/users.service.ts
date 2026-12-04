@@ -1,0 +1,290 @@
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
+import { FriendStatus } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+
+const NEARBY_DISTANCE_KM = 100;
+
+@Injectable()
+export class UsersService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private parseLocation(location: string | null) {
+    if (!location) {
+      return null;
+    }
+
+    const parts = location.split(',');
+
+    if (parts.length !== 2) {
+      return null;
+    }
+
+    const city = parts[0].trim().toLowerCase();
+    const country = parts[1].trim().toLowerCase();
+
+    if (!city || !country) {
+      return null;
+    }
+
+    return { city, country };
+  }
+
+  private calculateDistance(
+    lat1: number,
+    lon1: number,
+    lat2: number,
+    lon2: number,
+  ): number {
+    const earthRadius = 6371;
+
+    const toRadians = (degrees: number) => {
+      return (degrees * Math.PI) / 180;
+    };
+
+    const latitudeDifference = toRadians(lat2 - lat1);
+    const longitudeDifference = toRadians(lon2 - lon1);
+
+    const a =
+      Math.sin(latitudeDifference / 2) ** 2 +
+      Math.cos(toRadians(lat1)) *
+        Math.cos(toRadians(lat2)) *
+        Math.sin(longitudeDifference / 2) ** 2;
+
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+    return earthRadius * c;
+  }
+
+  async discover(userId: string) {
+    const currentUser = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        location: true,
+        latitude: true,
+        longitude: true,
+        interests: {
+          select: {
+            name: true,
+          },
+        },
+      },
+    });
+
+    if (!currentUser) {
+      return [];
+    }
+
+    const currentLocation = this.parseLocation(currentUser.location);
+
+    if (!currentLocation || currentUser.interests.length === 0) {
+      return [];
+    }
+
+    const interestNames = currentUser.interests.map(
+      (interest) => interest.name,
+    );
+
+    const relations = await this.prisma.friend.findMany({
+      where: {
+        OR: [{ userId }, { friendId: userId }],
+      },
+      select: {
+        userId: true,
+        friendId: true,
+        status: true,
+      },
+    });
+
+
+    const blocks = await this.prisma.block.findMany({
+      where: {
+        OR: [
+          { blockerId: userId },
+          { blockedId: userId },
+        ],
+      },
+      select: {
+        blockerId: true,
+        blockedId: true,
+      },
+    });
+
+    const relationByOtherUserId = new Map<
+      string,
+      'PENDING_SENT' | 'PENDING_RECEIVED' | 'ACCEPTED' | 'BLOCKED'
+    >();
+
+    for (const rel of relations) {
+      const otherId = rel.userId === userId ? rel.friendId : rel.userId;
+
+      if (rel.status === FriendStatus.ACCEPTED) {
+        relationByOtherUserId.set(otherId, 'ACCEPTED');
+      } else if (rel.status === FriendStatus.PENDING) {
+        relationByOtherUserId.set(
+          otherId,
+          rel.userId === userId ? 'PENDING_SENT' : 'PENDING_RECEIVED',
+        );
+      }
+    }
+
+    for (const block of blocks) {
+      const otherId =
+        block.blockerId === userId
+          ? block.blockedId
+          : block.blockerId;
+
+      relationByOtherUserId.set(otherId, 'BLOCKED');
+    }
+
+    const candidates = await this.prisma.user.findMany({
+      where: {
+        id: { not: userId },
+        location: { not: null },
+        interests: {
+          some: {
+            name: {
+              in: interestNames,
+            },
+          },
+        },
+      },
+      select: {
+        id: true,
+        username: true,
+        bio: true,
+        avatarUrl: true,
+        location: true,
+        latitude: true,
+        longitude: true,
+        interests: {
+          select: {
+            name: true,
+          },
+        },
+      },
+    });
+
+    const results = [];
+
+    for (const candidate of candidates) {
+      const candidateLocation = this.parseLocation(candidate.location);
+
+      if (relationByOtherUserId.get(candidate.id) === 'BLOCKED') {
+        continue;
+      }
+
+      if (!candidateLocation) {
+        continue;
+      }
+
+      if (candidateLocation.country !== currentLocation.country) {
+        continue;
+      }
+
+      const sharedInterests = candidate.interests
+        .map((interest) => interest.name)
+        .filter((name) => interestNames.includes(name));
+
+      if (sharedInterests.length === 0) {
+        continue;
+      }
+
+      let locationPriority = 2;
+
+      if (candidateLocation.city === currentLocation.city) {
+        locationPriority = 0;
+      } else if (
+        currentUser.latitude !== null &&
+        currentUser.longitude !== null &&
+        candidate.latitude !== null &&
+        candidate.longitude !== null
+      ) {
+        const distance = this.calculateDistance(
+          currentUser.latitude,
+          currentUser.longitude,
+          candidate.latitude,
+          candidate.longitude,
+        );
+
+        if (distance <= NEARBY_DISTANCE_KM) {
+          locationPriority = 1;
+        }
+      }
+
+      results.push({
+        id: candidate.id,
+        username: candidate.username,
+        bio: candidate.bio,
+        avatarUrl: candidate.avatarUrl,
+        location: candidate.location,
+        interests: candidate.interests.map((interest) => interest.name),
+        sharedInterests,
+        sharedInterestsCount: sharedInterests.length,
+        locationPriority,
+        friendStatus: relationByOtherUserId.get(candidate.id) ?? 'NONE',
+      });
+    }
+
+    results.sort((a, b) => {
+      if (a.locationPriority !== b.locationPriority) {
+        return a.locationPriority - b.locationPriority;
+      }
+
+      return b.sharedInterestsCount - a.sharedInterestsCount;
+    });
+
+    return results;
+  }
+
+  async getPublicProfile(userId: string, currentUserId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        username: true,
+        bio: true,
+        avatarUrl: true,
+        location: true,
+        interests: {
+          select: {
+            name: true,
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (userId !== currentUserId) {
+      const blocked = await this.prisma.block.findFirst({
+        where: {
+          OR: [
+            {
+              blockerId: currentUserId,
+              blockedId: userId,
+            },
+            {
+              blockerId: userId,
+              blockedId: currentUserId,
+            },
+          ],
+        },
+      });
+
+      if (blocked) {
+        throw new ForbiddenException('You cannot view this profile');
+      }
+    }
+
+    return {
+      ...user,
+      interests: user.interests.map((interest) => interest.name),
+    };
+  }
+}

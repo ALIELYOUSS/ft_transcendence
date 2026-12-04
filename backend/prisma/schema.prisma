@@ -15,6 +15,13 @@ model Interest {
 model User {
   id                    String                 @id @default(uuid()) @db.Uuid
   username              String                 @unique
+  firstname             String?
+  lastname              String?
+  phone                 String?
+  location              String?
+  website               String?
+  language              String                 @default("English")
+  settings              UserSettings?
   email                 String                 @unique
   bio                   String?
   avatarUrl             String?                @map("avatar_url")
@@ -29,14 +36,27 @@ model User {
   posts                 Post[]
   comments              Comment[]
   likes                 Like[]
+  commentLikes          CommentLike[]
+  uploadedFiles         UploadedFile[]
   messages              Message[]
   hostedSlots           Slot[]                 @relation("SlotHost")
   slotParticipants      SlotParticipant[]
   groupChatParticipants GroupChatParticipant[]
   refreshedToken        String?                @map("refreshed_token")
   googleId              String?                @unique @map("google_id")
+  // Two-factor authentication (authenticator app, see src/auth/two-factor/).
+  // The secret is saved by /auth/2fa/setup but only used once /auth/2fa/enable confirms it.
+  twoFactorEnabled       Boolean               @default(false) @map("two_factor_enabled")
+  twoFactorSecret        String?               @map("two_factor_secret")
+  twoFactorRecoveryCodes String[]              @default([]) @map("two_factor_recovery_codes")
+  twoFactorLastUsedStep  Int?                  @map("two_factor_last_used_step")
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
+  blogPosts             BlogPost[]
+  notificationsReceived Notification[]         @relation("NotificationRecipient")
+  notificationsSent     Notification[]         @relation("NotificationActor")
+  blocksSent     Block[] @relation("UserBlocks")
+  blocksReceived Block[] @relation("UserBlocked")
 }
 
 model Profile {
@@ -60,26 +80,106 @@ model Friend {
   @@unique([userId, friendId])
 }
 
+model Block {
+  id        String   @id @default(uuid()) @db.Uuid
+  blockerId String   @db.Uuid
+  blockedId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  blocker User @relation("UserBlocks", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("UserBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model UserSettings {
+  id                   String            @id @default(uuid()) @db.Uuid
+  userId               String            @unique @db.Uuid
+  slotNotifications    Boolean           @default(true)
+  messageNotifications Boolean           @default(true)
+  profileVisibility    ProfileVisibility @default(EVERYONE)
+  showOnlineStatus     Boolean           @default(true)
+  user                 User              @relation(fields: [userId], references: [id])
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+}
+
 model Post {
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @db.Uuid
-  content   String
+  content   String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
-  user      User      @relation(fields: [userId], references: [id])
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   comments  Comment[]
   likes     Like[]
+  caption   String?
+  imageUrl  String?   @map("image_url")
+  images    UploadedFile[]
 }
 
-model Comment {
+model UploadedFile {
+  id           String       @id @default(uuid()) @db.Uuid
+  ownerId      String       @map("owner_id") @db.Uuid
+  originalName String       @map("original_name")
+  storageKey   String       @unique @map("storage_key")
+  mimeType     String       @map("mime_type")
+  size         Int
+  purpose      UploadPurpose
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  postId String? @map("post_id") @db.Uuid
+
+  chatId String?    @map("chat_id") @db.Uuid
+  chat   GroupChat? @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  post   Post?   @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@index([ownerId])
+  @@index([chatId])
+  @@map("uploaded_files")
+}
+
+model BlogPost {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @db.Uuid
-  postId    String   @db.Uuid
-  content   String
+  category  String
+  title     String
+  body      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id])
-  post      Post     @relation(fields: [postId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+
+model Comment {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @db.Uuid
+  postId    String        @db.Uuid
+  parentId  String?       @db.Uuid
+  content   String
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  user      User          @relation(fields: [userId], references: [id])
+  post      Post          @relation(fields: [postId], references: [id])
+  parent    Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[]     @relation("CommentReplies")
+  likes     CommentLike[]
+}
+
+model CommentLike {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  commentId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, commentId])
 }
 
 model Like {
@@ -94,11 +194,17 @@ model Like {
   @@unique([userId, postId])
 }
 
+
 model Slot {
   id             String            @id @default(uuid()) @db.Uuid
   hostId         String            @map("host_id") @db.Uuid
   title          String
-  location       String
+  locationName   String            @map("location_name")
+  locationX      Float?            @map("location_x")
+  locationY      Float?            @map("location_y")
+  category       String            @default("General")
+  startAt        DateTime          @map("start_at")
+  endAt          DateTime          @map("end_at")
   capacityTarget Int               @map("capacity_target")
   status         SlotStatus        @default(OPEN)
   expiresAt      DateTime          @map("expires_at")
@@ -129,6 +235,7 @@ model GroupChat {
   slot         Slot                   @relation(fields: [slotId], references: [id])
   messages     Message[]
   participants GroupChatParticipant[]
+  uploadedFiles UploadedFile[]
 }
 
 model Message {
@@ -148,8 +255,35 @@ model GroupChatParticipant {
   createdAt DateTime  @default(now())
   chat      GroupChat @relation(fields: [chatId], references: [id])
   user      User      @relation(fields: [userId], references: [id])
+  isDeleted Boolean   @default(false) @map("is_deleted")
+  clearedAt DateTime? @map("cleared_at")
 
   @@unique([chatId, userId])
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  actorId   String?          @map("actor_id") @db.Uuid
+  type      NotificationType
+  action    NotificationAction
+  title     String
+  message   String
+  data      Json?
+  isRead    Boolean          @default(false) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user      User             @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor     User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+enum ProfileVisibility {
+  EVERYONE
+  FOLLOWERS
+  PRIVATE
 }
 
 enum UserRole {
@@ -157,14 +291,39 @@ enum UserRole {
   ADMIN
 }
 
+enum UploadPurpose {
+  AVATAR
+  POST
+  CHAT
+}
+
 enum FriendStatus {
   PENDING
   ACCEPTED
-  BLOCKED
 }
+
 
 enum SlotStatus {
   OPEN
   FULL
   CLOSED
+}
+
+enum NotificationType {
+  FRIEND
+  SLOT
+  CHAT
+  POST
+  COMMENT
+  LIKE
+  PROFILE
+  SYSTEM
+}
+
+enum NotificationAction {
+  CREATED
+  UPDATED
+  DELETED
+  JOINED
+  LEFT
 }

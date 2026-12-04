@@ -28,18 +28,35 @@
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.0.1",
     "@nestjs/core": "^12.0.1",
+    "@nestjs/event-emitter": "^12.0.3",
+    "@nestjs/passport": "^12.0.0",
     "@nestjs/platform-express": "^12.0.1",
+<<<<<<< HEAD
     "@nestjs/platform-socket.io": "^12.1.1",
     "@nestjs/swagger": "^12.0.2",
     "@nestjs/throttler": "^6.7.1",
     "@nestjs/websockets": "^12.1.1",
+=======
+    "@nestjs/platform-socket.io": "^12.6.3",
+    "@nestjs/swagger": "^12.0.2",
+    "@nestjs/throttler": "^6.8.0",
+    "@nestjs/websockets": "^12.6.3",
+>>>>>>> 7fb40e0350efaec2a2b10379fb29817c15bb25b0
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
+    "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "cookie-parser": "^1.4.7",
     "dotenv": "^18.0.4",
     "jsonwebtoken": "^9.0.3",
+<<<<<<< HEAD
+=======
+    "passport": "^0.7.0",
+    "passport-google-oauth20": "^2.0.0",
+>>>>>>> 7fb40e0350efaec2a2b10379fb29817c15bb25b0
     "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "socket.io": "^4.8.4",
@@ -52,10 +69,18 @@
     "@nestjs/mau": "^0.2.6",
     "@nestjs/schematics": "^12.0.0",
     "@nestjs/testing": "^12.0.1",
+    "@types/bcrypt": "^6.0.0",
+    "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
     "@types/jsonwebtoken": "^9.0.10",
+<<<<<<< HEAD
+=======
+    "@types/multer": "^2.3.0",
+>>>>>>> 7fb40e0350efaec2a2b10379fb29817c15bb25b0
     "@types/node": "^24.0.0",
+    "@types/passport-google-oauth20": "^2.0.17",
+    "@types/qrcode": "^1.5.6",
     "@types/supertest": "^7.0.0",
     "jest": "^30.0.0",
     "oxlint": "^1.58.0",

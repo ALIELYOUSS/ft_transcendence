@@ -1,0 +1,157 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { DiscoverPeople } from "./discover_people";
+import { CreatePost } from "./create_post";
+import { PostCard } from "./post_card";
+import { apiFetch, getMe } from "@/lib/auth";
+import { apiUpload } from "@/lib/upload";
+
+interface BackendPostImage {
+  fileUrl: string;
+}
+
+interface BackendPost {
+  id: string;
+  content: string | null;
+  imageUrl: string | null;
+  images?: BackendPostImage[];
+  createdAt: string;
+  user: {
+    id: string;
+    username: string;
+    avatarUrl: string | null;
+  };
+  _count: {
+    likes: number;
+    comments: number;
+  };
+}
+
+export function Feed() {
+  const [posts, setPosts] = useState<BackendPost[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [sharedPostId, setSharedPostId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const postId = params.get("post");
+
+    if (postId) {
+      setSharedPostId(postId);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (loading || !sharedPostId) return;
+
+    const postElement = document.getElementById(`post-${sharedPostId}`);
+
+    postElement?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [loading, posts, sharedPostId]);
+
+  useEffect(() => {
+    getMe().then((user) => setCurrentUserId(user?.id ?? null));
+  }, []);
+
+  useEffect(() => {
+    const fetchPosts = async () => {
+      try {
+        const response = await apiFetch("/posts");
+
+        if (!response.ok) {
+          throw new Error(`Failed to fetch posts (${response.status})`);
+        }
+
+        const data: BackendPost[] = await response.json();
+        setPosts(data);
+      } catch (err) {
+        console.error("Error fetching posts:", err);
+        setError("Could not load posts.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchPosts();
+  }, []);
+
+  const handleCreatePost = async (
+    post: { caption: string; images: File[] },
+    onProgress: (percent: number) => void
+  ) => {
+    const formData = new FormData();
+
+    formData.append("content", post.caption);
+
+    post.images.forEach((image) => {
+      formData.append("files", image);
+    });
+
+    const newPost = await apiUpload<BackendPost>("/posts", formData, onProgress);
+
+    setPosts((previousPosts) => [
+      {
+        ...newPost,
+        _count: {
+          likes: newPost._count?.likes ?? 0,
+          comments: newPost._count?.comments ?? 0,
+        },
+      },
+      ...previousPosts,
+    ]);
+  };
+
+  const handleDeletePost = (postId: string) => {
+    setPosts((previousPosts) =>
+      previousPosts.filter((item) => item.id !== postId)
+    );
+  };
+
+  return (
+    <main className="min-h-screen bg-[#F8F9FA] text-gray-900 pt-6 pb-16 flex justify-center px-4 sm:px-6">
+      <div className="w-full max-w-3xl flex flex-col gap-6">
+        <DiscoverPeople />
+
+        <CreatePost onCreatePost={handleCreatePost} />
+
+        {loading && (
+          <p className="text-center text-gray-500">Loading posts...</p>
+        )}
+
+        {error && <p className="text-center text-red-500">{error}</p>}
+
+        {!loading &&
+          !error &&
+          posts.map((post) => (
+            <div
+              key={post.id}
+              id={`post-${post.id}`}
+              className={
+                sharedPostId === post.id
+                  ? "ring-2 ring-amber-400 rounded-2xl"
+                  : ""
+              }
+            >
+              <PostCard
+                postId={post.id}
+                caption={post.content ?? ""}
+                imageUrl={post.imageUrl}
+                images={post.images?.map((image) => image.fileUrl) ?? []}
+                username={post.user.username}
+                initialLikes={post._count?.likes ?? 0}
+                initialComments={post._count?.comments ?? 0}
+                isOwner={post.user.id === currentUserId}
+                onDelete={handleDeletePost}
+              />
+            </div>
+          ))}
+      </div>
+    </main>
+  );
+}

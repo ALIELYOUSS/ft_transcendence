@@ -1,0 +1,31 @@
+"use client"
+import { SettingsCard } from "@/components/settings/SettingsCard"
+import { Button } from "@/components/ui/Button"
+import { Field, inputClass } from "@/components/ui/Field"
+import { useToast } from "@/components/ui/Toast"
+import { currentUser } from "@/lib/mock-data"
+import { useState } from "react"
+
+export default function AccountSettings() {
+  const notify = useToast()
+  const [email, setEmail] = useState(currentUser.email)
+  const [phone, setPhone] = useState(currentUser.phone)
+  return (
+    <SettingsCard section="account">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Email address">
+          <div className="relative">
+            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className={`${inputClass} h-10 pr-24`} />
+          </div>
+        </Field>
+        <Field label="Phone number">
+          <input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+212 6 00 00 00 00" className={`${inputClass} h-10`} />
+        </Field>
+      </div>
+      <div className=" mt-10 flex gap-2.5">
+          <Button type="button" onClick={() => notify("Changes discarded")}>Cancel</Button>
+          <Button variant="primary" onClick={() => notify("Profile settings saved")}>Save changes</Button>
+      </div>
+    </SettingsCard>
+  )
+}

@@ -57,15 +57,18 @@ services:
     networks:
       - bridge
 
+  # Built from nginx/Dockerfile: the HTTPS certificate is created at build time and
+  # nginx/default.conf.template is filled in when the container starts.
+  # No files are mounted from the disk.
   nginx:
-    image: nginx:1.27-alpine
+    build:
+      context: ./nginx
     restart: unless-stopped
+    environment:
+      HTTPS_PORT: "443" # used by the template for the http -> https redirect
     ports:
       - "80:80"
       - "443:443"
-    volumes:
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./nginx/certs:/etc/nginx/certs:ro
     depends_on:
       - frontend
       - backend

@@ -1,0 +1,186 @@
+# WeMeet — auth API tests
+#
+# How to use (VS Code):
+#   1. Install the "REST Client" extension (humao.rest-client).
+#   2. Start the project: docker compose up -d --build
+#   3. Click "Send Request" above each test, from top to bottom.
+#
+# Every run creates a brand-new user, so you can run the file as many times as you want.
+# Login tokens are httpOnly cookies: REST Client saves them after "Login" and sends them
+# automatically on the next requests, exactly like the browser does.
+#
+# We go through nginx (https) because the cookies are "secure" in Docker and are only sent over https.
+# The certificate is self-signed: if REST Client complains, accept it or add
+# "http.proxyStrictSSL": false to your VS Code settings.
+
+@baseUrl = https://localhost/api
+@password = TestPass123!
+@newPassword = NewPass456!
+
+
+### 1. Register a new user  → 201
+# @name register
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "username": "test_{{$timestamp}}",
+  "email": "test_{{$timestamp}}@example.com",
+  "password": "{{password}}",
+  "interests": ["Hiking", "Music"]
+}
+
+
+### 2. Register the same email again  → 409 "Email is already registered"
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "username": "other_{{$timestamp}}",
+  "email": "{{register.response.body.$.email}}",
+  "password": "{{password}}",
+  "interests": ["Hiking"]
+}
+
+
+### 3. Register with a bad body  → 400 (validation errors)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "username": "",
+  "email": "not-an-email",
+  "password": "",
+  "interests": []
+}
+
+
+### 4. Login with the wrong password  → 401 "Invalid email or password"
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{register.response.body.$.email}}",
+  "password": "WrongPassword!"
+}
+
+
+### 5. Login  → 200 { user } + Set-Cookie accessToken and refreshToken
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{register.response.body.$.email}}",
+  "password": "{{password}}"
+}
+
+
+### 6. Who am I?  → 200 { user } (uses the cookie from step 5)
+GET {{baseUrl}}/auth/me
+
+
+### 7. Read my own account by id  → 200
+GET {{baseUrl}}/auth/{{register.response.body.$.id}}
+
+
+### 8. Read with an id that is not a UUID  → 403
+# Guards run BEFORE the UUID check: "not-a-uuid" is not my id and I'm not admin, so 403.
+# (An admin would get 400 "Validation failed (uuid is expected)".)
+GET {{baseUrl}}/auth/not-a-uuid
+
+
+### 9. Read someone else's account  → 403 (only the owner or an admin)
+GET {{baseUrl}}/auth/00000000-0000-4000-8000-000000000000
+
+
+### 10. List all users  → 403 (admins only)
+GET {{baseUrl}}/auth/list
+
+
+### 11. Update my profile  → 200 updated user
+PATCH {{baseUrl}}/auth/{{register.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "bio": "Created by the REST Client tests",
+  "avatarUrl": "https://example.com/avatar.png",
+  "interests": ["Cooking"]
+}
+
+
+### 12. Update with an invalid avatar URL  → 400
+PATCH {{baseUrl}}/auth/{{register.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "avatarUrl": "not-a-url"
+}
+
+
+### 13. Get new tokens with the refresh cookie  → 200 "Tokens refreshed"
+POST {{baseUrl}}/auth/refresh
+
+
+### 14. Change password with the wrong current password  → 401
+PATCH {{baseUrl}}/auth/{{register.response.body.$.id}}/password
+Content-Type: application/json
+
+{
+  "currentPassword": "WrongPassword!",
+  "newPassword": "{{newPassword}}"
+}
+
+
+### 15. Change password  → 204 (also cancels the refresh token)
+PATCH {{baseUrl}}/auth/{{register.response.body.$.id}}/password
+Content-Type: application/json
+
+{
+  "currentPassword": "{{password}}",
+  "newPassword": "{{newPassword}}"
+}
+
+
+### 16. Refresh after the password change  → 401 (old refresh token was cancelled)
+POST {{baseUrl}}/auth/refresh
+
+
+### 17. Login with the new password  → 200 + new cookies
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{register.response.body.$.email}}",
+  "password": "{{newPassword}}"
+}
+
+
+### 18. Logout  → 200 "Logged out successfully" (cookies are cleared)
+POST {{baseUrl}}/auth/logout
+
+
+### 19. Who am I after logout?  → 401 "Access token is required"
+GET {{baseUrl}}/auth/me
+
+
+### 20. Login again so we can clean up  → 200
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{register.response.body.$.email}}",
+  "password": "{{newPassword}}"
+}
+
+
+### 21. Delete my account (cleanup)  → 204
+DELETE {{baseUrl}}/auth/{{register.response.body.$.id}}
+
+
+### 22. Who am I after deleting the account?  → 401 "You must be logged in"
+GET {{baseUrl}}/auth/me
+
+
+### Google login (open in a browser, not here)
+# https://localhost/api/auth/google
+# Google redirects back to /api/auth/google/callback, which sets the cookies.
