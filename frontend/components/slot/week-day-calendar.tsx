@@ -9,8 +9,6 @@ import type { CalendarEvent, CalendarView } from "./calendar-utils";
 import {
   deleteCalendarSlot,
   getCalendarSlots,
-  joinCalendarSlot,
-  leaveCalendarSlot,
   saveCalendarSlot,
 } from "./calendar-api";
 import { WeekCalendarView } from "./week-calendar-view";
@@ -30,7 +28,6 @@ export function WeekDayCalendar() {
   const [slotDraft, setSlotDraft] = useState<CalendarEvent | null>(null);
   const [bookingEvent, setBookingEvent] = useState<CalendarEvent | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [isBooking, setIsBooking] = useState(false);
 
   async function refreshSlots() {
     const result = await getCalendarSlots();
@@ -47,34 +44,6 @@ export function WeekDayCalendar() {
     }
 
     setBookingEvent(event);
-  }
-
-  async function handleBookingAction(join: boolean) {
-    if (!bookingEvent) return;
-
-    setIsBooking(true);
-    setError(null);
-    try {
-      if (join) {
-        await joinCalendarSlot(bookingEvent.id);
-      } else {
-        await leaveCalendarSlot(bookingEvent.id);
-      }
-
-      const refreshedEvents = await refreshSlots();
-      const updatedBooking = refreshedEvents.find(
-        (event) => event.id === bookingEvent.id,
-      );
-      if (updatedBooking) setBookingEvent(updatedBooking);
-    } catch (bookingError) {
-      setError(
-        bookingError instanceof Error
-          ? bookingError.message
-          : "Could not update slot booking",
-      );
-    } finally {
-      setIsBooking(false);
-    }
   }
 
   useEffect(() => {
@@ -192,14 +161,11 @@ export function WeekDayCalendar() {
       )}
       {bookingEvent && (
         <BookingDialog
-          event={bookingEvent}
-          attendeeCount={attendeeCount(bookingEvent)}
-          isBooked={bookingEvent.isJoined ?? false}
-          isSaving={isBooking}
-          error={error}
+          slotId={bookingEvent.id}
           onClose={() => setBookingEvent(null)}
-          onJoin={() => handleBookingAction(true)}
-          onLeave={() => handleBookingAction(false)}
+          onBookingChange={async () => {
+            await refreshSlots();
+          }}
         />
       )}
       {slotDraft && (
