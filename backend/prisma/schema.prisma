@@ -20,7 +20,6 @@ model User {
   phone                 String?
   location              String?
   website               String?
-  language              String                 @default("English")
   settings              UserSettings?
   email                 String                 @unique
   bio                   String?
