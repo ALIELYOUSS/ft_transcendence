@@ -6,6 +6,8 @@ import { GoogleStrategy } from './google/google.strategy';
 import { AdminGuard, JwtGuard, OwnerOrAdminGuard } from './guards/guards';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { TwoFactorController } from './two-factor/two-factor.controller';
+import { TwoFactorService } from './two-factor/two-factor.service';
 
 @Module({
   imports: [
@@ -15,8 +17,15 @@ import { AuthService } from './auth.service';
       load: [googleConfig],
     }),
   ],
-  controllers: [AuthController],
-  providers: [AuthService, GoogleStrategy, JwtGuard, AdminGuard, OwnerOrAdminGuard],
+  controllers: [AuthController, TwoFactorController],
+  providers: [
+    AuthService,
+    TwoFactorService,
+    GoogleStrategy,
+    JwtGuard,
+    AdminGuard,
+    OwnerOrAdminGuard,
+  ],
   exports: [JwtGuard],//ana lizadtha
 })
 export class AuthModule {}

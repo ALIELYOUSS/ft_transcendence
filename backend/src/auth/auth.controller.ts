@@ -15,7 +15,12 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request, Response } from 'express';
-import { REFRESH_TOKEN_COOKIE, clearAuthCookies, setAuthCookies } from './cookies/auth-cookies';
+import {
+  REFRESH_TOKEN_COOKIE,
+  clearAuthCookies,
+  setAuthCookies,
+  setTwoFactorLoginCookie,
+} from './cookies/auth-cookies';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { CurrentUserId } from './decorators/current-user-id.decorator';
 import { CreateAuthDto } from './dto/create-auth.dto';
@@ -23,6 +28,7 @@ import { LoginDto } from './dto/login.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
 import { GoogleUser } from './google/google.strategy';
 import { AdminGuard, JwtGuard, OwnerOrAdminGuard } from './guards/guards';
+import { createTwoFactorLoginToken } from './jwt/tokens';
 import { AuthService } from './auth.service';
 
 // Note on `@Res({ passthrough: true })`: it gives us the response object so we can
@@ -44,13 +50,17 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   async login(@Body() body: LoginDto, @Res({ passthrough: true }) response: Response) {
-    const { user, accessToken, refreshToken } = await this.authService.login(
-      body.email,
-      body.password
-    );
+    const result = await this.authService.login(body.email, body.password);
 
-    setAuthCookies(response, { accessToken, refreshToken });
-    return { user };
+    // Password correct but 2FA is on: the browser must now send the 6-digit code
+    // to POST /auth/2fa/login. This cookie remembers who is signing in (5 minutes).
+    if (result.twoFactorRequired) {
+      setTwoFactorLoginCookie(response, createTwoFactorLoginToken(result.userId));
+      return { twoFactorRequired: true };
+    }
+
+    setAuthCookies(response, { accessToken: result.accessToken, refreshToken: result.refreshToken });
+    return { user: result.user };
   }
 
   // ---------------------------------------------------------------------------
@@ -69,10 +79,17 @@ export class AuthController {
   @UseGuards(AuthGuard('google'))
   async googleCallback(@Req() request: Request, @Res() response: Response) {
     const googleUser = request.user as GoogleUser;
-    const tokens = await this.authService.loginWithGoogle(googleUser);
+    const result = await this.authService.loginWithGoogle(googleUser);
+
+    // 2FA on: the login page asks for the code (?step=2fa), then calls POST /auth/2fa/login.
+    if (result.twoFactorRequired) {
+      setTwoFactorLoginCookie(response, createTwoFactorLoginToken(result.userId));
+      response.redirect(`${process.env.FRONTEND_URL}/auth/login?step=2fa`);
+      return;
+    }
 
     // Tokens go in httpOnly cookies, never in the URL.
-    setAuthCookies(response, tokens);
+    setAuthCookies(response, { accessToken: result.accessToken, refreshToken: result.refreshToken });
     response.redirect(`${process.env.FRONTEND_URL}/auth/google/callback`);
   }
 

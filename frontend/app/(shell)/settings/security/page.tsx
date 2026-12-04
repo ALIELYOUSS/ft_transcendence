@@ -2,18 +2,14 @@
 
 import { CircleAlert, FolderDown, Lock, ShieldCheck } from "lucide-react"
 import { useState } from "react"
-import { PreferenceRow } from "@/components/settings/PreferenceRow"
 import { SettingsCard } from "@/components/settings/SettingsCard"
+import { TwoFactorSettings } from "@/components/settings/TwoFactorSettings"
 import { Button } from "@/components/ui/Button"
-import { Switch } from "@/components/ui/Switch"
 import { useToast } from "@/components/ui/Toast"
 import { inputClass } from "@/components/ui/Field"
 
-const SAVED_TWO_FACTOR = true // later: comes from the API
-
 export default function SecuritySettings() {
   const notify = useToast()
-  const [twoFactor, setTwoFactor] = useState(SAVED_TWO_FACTOR)
   const [passwordError, setPasswordError] = useState(false)
 
   const badge = (
@@ -69,9 +65,8 @@ export default function SecuritySettings() {
               </div>
             </form>
           </div>
-          <PreferenceRow title="Two-factor authentication" description="An extra layer of protection with your authenticator app.">
-            <Switch label="Two-factor authentication" checked={twoFactor} onChange={setTwoFactor} />
-          </PreferenceRow>
+          {/* Real 2FA, connected to the backend (/api/auth/2fa/...). */}
+          <TwoFactorSettings />
         </div>
       </SettingsCard>
       <div className="flex flex-wrap items-center justify-between gap-4 pt-1">

@@ -15,8 +15,15 @@
 const API_BASE_URL = '/api';
 
 // Requests that must NOT trigger a refresh:
-// a 401 from login means "wrong password", not "token expired".
-const NO_REFRESH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
+// a 401 from login means "wrong password", not "token expired"
+// (and from /auth/2fa/login: "wrong code" or "sign-in expired").
+const NO_REFRESH_PATHS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/2fa/login',
+];
 
 // If several requests get a 401 at the same time, they all wait for the SAME refresh.
 // Two refreshes in parallel would break: the first one replaces the refresh token,
