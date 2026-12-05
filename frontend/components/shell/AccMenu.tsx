@@ -58,8 +58,8 @@ export function AccountMenu() {
             <Link href="/slot" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
               Slots
             </Link>
-            <Link href="/settings/notifications" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
-              Notifications
+            <Link href="/chat" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
+              Messages
             </Link>
             <Link href="/settings/profile" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
               Settings
