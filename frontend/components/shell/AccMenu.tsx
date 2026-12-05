@@ -32,7 +32,7 @@ export function AccountMenu() {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-[1000] mt-3 w-72 overflow-hidden rounded-2xl border border-line bg-white shadow-xl">
+        <div className="absolute right-0 z-1000 mt-3 w-72 overflow-hidden rounded-2xl border border-line bg-white shadow-xl">
           <div className="border-b border-line p-5">
             <div className="flex items-center gap-3">
               <Image src={currentUser.avatarUrl} alt={currentUser.firstname} width={48} height={48} className="size-12 rounded-full object-cover"
@@ -46,13 +46,13 @@ export function AccountMenu() {
                 </p>
               </div>
             </div>
-            <p className="mt-3 text-xs text-ink-muted">
+            <p className="mt-3 text-ink-muted font-semibold">
               @{currentUser.username}
             </p>
           </div>
 
           <nav className="grid gap-1 p-2">
-            <Link href="/s_profile" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
+            <Link href="/profile" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
               Profile
             </Link>
             <Link href="/slot" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
@@ -70,7 +70,6 @@ export function AccountMenu() {
               type="button"
               onClick={async () => {
                 closeMenu()
-                // Clears the login cookies on the backend, then back to the login page.
                 await logout()
                 router.replace("/auth/login")
               }}

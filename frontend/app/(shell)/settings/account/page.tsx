@@ -4,14 +4,14 @@ import { Button } from "@/components/ui/Button"
 import { Field, inputClass } from "@/components/ui/Field"
 import { useToast } from "@/components/ui/Toast"
 import { apiFetch } from "@/lib/api"
-import { FormEvent, useEffect, useState } from "react"
+import { type FormEvent, useEffect, useState } from "react"
 import { CircleAlert } from "lucide-react"
 
 type Account = { email: string, phone: string | null}
 
-async function accountreq(method: "GET" | "PATCH", account?: Account): Promise<Account>
+async function accountReq(method: "GET" | "PATCH", account?: Account): Promise<Account>
 {
-  const response = await apiFetch("settings/account/me", {
+  const response = await apiFetch("/settings/account/me", {
     method,
     ...(account ? { body: JSON.stringify(account) } : {}),
   })
@@ -28,7 +28,9 @@ async function accountreq(method: "GET" | "PATCH", account?: Account): Promise<A
   if (typeof body?.email !== "string" || (body.phone !== null && typeof body.phone !== "string")) {
       throw new Error("Invalid account response")
   }
-   return body
+   return {
+    email: body.email, phone: body.phone,
+   }
 }
 
 export default function AccountSettings() {
@@ -42,27 +44,27 @@ export default function AccountSettings() {
   useEffect(() => {
     async function loadAccount(){
       try {
-        const account = await accountreq("GET")
+        const account = await accountReq("GET")
         setEmail(account.email)
         setPhone(account.phone ?? "")
       }
       catch (error){
         setLoadFailed(true)
-        notify(error  instanceof Error ? error.message : "Could not load account settings.")
+        notify(error instanceof Error ? error.message : "Could not load account settings.")
       }
       finally{setLoading(false)}
     }
     loadAccount()
   }, [notify])
 
-  async function saveAccount(event: FormEvent)
+  async function saveAccount(event: FormEvent<HTMLFormElement>)
   {
-    event.isDefaultPrevented()
+    event.preventDefault()
     if (loading || saving || loadFailed) return
 
     setSaving(true)
     try {
-      const account = await accountreq("PATCH", { email: email.trim(), phone: phone.trim() || null,})
+      const account = await accountReq("PATCH", { email: email.trim(), phone: phone.trim() || null,})
       setEmail(account.email)
       setPhone(account.phone ?? "")
 
@@ -88,9 +90,9 @@ export default function AccountSettings() {
         </Field>
       </div>
 
-      {loadFailed && (<p className="mt-3 text-sm flex items-center gap-1.5 text-danger"><CircleAlert className="size-4 aria-hidden"/>Could not load account settings, Please refresh the page</p>)}
-      <div className=" mt-10 flex gap-2.5">
-          <Button type="submit" variant="primary" onClick={() => notify("Profile settings saved")}>{loading ? "loading..." : saving ? "saving..." : "Save changes"}</Button>
+      {loadFailed && (<p className="mt-3 text-sm flex items-center gap-1.5 text-danger"><CircleAlert className="size-4 shrink-0" aria-hidden/>Could not load account settings</p>)}
+      <div className=" mt-4 flex gap-2.5">
+          <Button type="submit" variant="primary" disabled={disabled}>{loading ? "loading..." : saving ? "saving..." : "Save changes"}</Button>
       </div>
       </form>
     </SettingsCard>
