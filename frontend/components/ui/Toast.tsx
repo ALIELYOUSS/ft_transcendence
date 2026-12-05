@@ -21,7 +21,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={notify}>
       {children}
       {message && (
-        <div role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-ink px-4 py-3 text-[13px] font-medium text-white shadow-xl">
+        <div role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-[#f5aa18] bg-linear-to-r from-[#f9b233] to-[#f59e0b] px-4 py-3 text-[13px] font-semibold text-brand-ink shadow-xl">
           {message}
         </div>
       )}
