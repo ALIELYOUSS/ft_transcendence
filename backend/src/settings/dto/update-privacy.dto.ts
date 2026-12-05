@@ -1,31 +1,17 @@
-import { IsBoolean, IsEnum, IsOptional} from 'class-validator';
+import { IsBoolean, IsEnum, ValidateIf} from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-
-export enum ProfileVisibility {
-    EVERYONE = 'EVERYONE',
-    FOLLOWERS = 'FOLLOWERS',
-    PRIVATE = 'PRIVATE',
-}
+import { ProfileVisibility } from '@prisma/client';
 
 export class UpdatePrivacyDto
 {
     @ApiPropertyOptional({ enum: ProfileVisibility, example: ProfileVisibility.EVERYONE})
-    @IsOptional()
+    @ValidateIf((_, value) => value !== undefined)
     @IsEnum(ProfileVisibility)
     profileVisibility?: ProfileVisibility
 
+
     @ApiPropertyOptional({ example: true })
-    @IsOptional()
+    @ValidateIf((_, value) => value !== undefined)
     @IsBoolean()
     showOnlineStatus?: boolean
-
-    @ApiPropertyOptional({ example: true })
-    @IsOptional()
-    @IsBoolean()
-    slotNotifications?: boolean
-
-    @ApiPropertyOptional({ example: true })
-    @IsOptional()
-    @IsBoolean()
-    messageNotifications?: boolean
 }
