@@ -95,8 +95,6 @@ model Block {
 model UserSettings {
   id                   String            @id @default(uuid()) @db.Uuid
   userId               String            @unique @db.Uuid
-  slotNotifications    Boolean           @default(true)
-  messageNotifications Boolean           @default(true)
   profileVisibility    ProfileVisibility @default(EVERYONE)
   showOnlineStatus     Boolean           @default(true)
   user                 User              @relation(fields: [userId], references: [id])
