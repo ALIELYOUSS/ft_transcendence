@@ -4,9 +4,6 @@ type AuthLayoutProps = {
   children: React.ReactNode;
 };
 
-// Shared shell for the login and signup pages.
-// - Phone / tablet: only the form card, centered.
-// - Desktop (lg = 1024px and up): brand panel on the left, form card on the right.
 export function AuthLayout({ children }: AuthLayoutProps) {
   return (
     <main className="flex min-h-screen w-full bg-[#fdfcf9] font-[family-name:var(--font-inter)] text-[var(--color-role-black)]">

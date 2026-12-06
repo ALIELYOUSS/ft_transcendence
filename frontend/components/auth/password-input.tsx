@@ -7,8 +7,6 @@ type PasswordInputProps = {
   id: string;
   placeholder?: string;
   autoComplete?: 'new-password' | 'current-password';
-  // Only for NEW passwords (signup). The login form leaves these empty,
-  // so users with an older, shorter password can still sign in.
   minLength?: number;
   maxLength?: number;
 };

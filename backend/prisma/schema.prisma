@@ -13,36 +13,53 @@ model Interest {
 }
 
 model User {
-  id                    String                 @id @default(uuid()) @db.Uuid
-  username              String                 @unique
-  email                 String                 @unique
-  bio                   String?
-  avatarUrl             String?                @map("avatar_url")
-  latitude              Float?
-  longitude             Float?
-  role                  UserRole               @default(USER)
-  password              String?
-  interests             Interest[]             @relation("UserInterests")
-  profile               Profile?
-  friends               Friend[]               @relation("UserFriends")
-  friendOf              Friend[]               @relation("FriendUsers")
-  posts                 Post[]
-  comments              Comment[]
-  likes                 Like[]
-  messages              Message[]
-  hostedSlots           Slot[]                 @relation("SlotHost")
-  slotParticipants      SlotParticipant[]
-  groupChatParticipants GroupChatParticipant[]
-  refreshedToken        String?                @map("refreshed_token")
-  googleId              String?                @unique @map("google_id")
-  createdAt             DateTime               @default(now())
-  updatedAt             DateTime               @updatedAt
+  id                     String                 @id @default(uuid()) @db.Uuid
+  username               String                 @unique
+  email                  String                 @unique
+  bio                    String?
+  avatarUrl              String?                @map("avatar_url")
+  latitude               Float?
+  longitude              Float?
+  role                   UserRole               @default(USER)
+  password               String?
+  interests              Interest[]             @relation("UserInterests")
+  profile                Profile?
+  friends                Friend[]               @relation("UserFriends")
+  friendOf               Friend[]               @relation("FriendUsers")
+  posts                  Post[]
+  comments               Comment[]
+  likes                  Like[]
+  messages               Message[]
+  hostedSlots            Slot[]                 @relation("SlotHost")
+  slotParticipants       SlotParticipant[]
+  groupChatParticipants  GroupChatParticipant[]
+  refreshSessions        RefreshSession[]
+  googleId               String?                @unique @map("google_id")
+  twoFactorEnabled       Boolean                @default(false) @map("two_factor_enabled")
+  twoFactorSecret        String?                @map("two_factor_secret")
+  twoFactorRecoveryCodes String[]               @default([]) @map("two_factor_recovery_codes")
+  twoFactorLastUsedStep  Int?                   @map("two_factor_last_used_step")
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+}
+
+model RefreshSession {
+  id        String   @id @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_sessions")
 }
 
 model Profile {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @unique @db.Uuid
-  user      User     @relation(fields: [userId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -54,8 +71,8 @@ model Friend {
   status    FriendStatus
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
-  user      User         @relation("UserFriends", fields: [userId], references: [id])
-  friend    User         @relation("FriendUsers", fields: [friendId], references: [id])
+  user      User         @relation("UserFriends", fields: [userId], references: [id], onDelete: Cascade)
+  friend    User         @relation("FriendUsers", fields: [friendId], references: [id], onDelete: Cascade)
 
   @@unique([userId, friendId])
 }
@@ -66,7 +83,7 @@ model Post {
   content   String
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
-  user      User      @relation(fields: [userId], references: [id])
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   comments  Comment[]
   likes     Like[]
 }
@@ -78,8 +95,8 @@ model Comment {
   content   String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id])
-  post      Post     @relation(fields: [postId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
 }
 
 model Like {
@@ -88,8 +105,8 @@ model Like {
   postId    String   @db.Uuid
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id])
-  post      Post     @relation(fields: [postId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
 
   @@unique([userId, postId])
 }
@@ -104,7 +121,7 @@ model Slot {
   expiresAt      DateTime          @map("expires_at")
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
-  host           User              @relation("SlotHost", fields: [hostId], references: [id])
+  host           User              @relation("SlotHost", fields: [hostId], references: [id], onDelete: Cascade)
   participants   SlotParticipant[]
   groupChat      GroupChat?
 }
@@ -114,8 +131,8 @@ model SlotParticipant {
   slotId   String   @map("slot_id") @db.Uuid
   userId   String   @map("user_id") @db.Uuid
   joinedAt DateTime @default(now()) @map("joined_at")
-  slot     Slot     @relation(fields: [slotId], references: [id])
-  user     User     @relation(fields: [userId], references: [id])
+  slot     Slot     @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([slotId, userId])
 }
@@ -126,7 +143,7 @@ model GroupChat {
   isActive     Boolean                @default(true) @map("is_active")
   createdAt    DateTime               @default(now())
   updatedAt    DateTime               @updatedAt
-  slot         Slot                   @relation(fields: [slotId], references: [id])
+  slot         Slot                   @relation(fields: [slotId], references: [id], onDelete: Cascade)
   messages     Message[]
   participants GroupChatParticipant[]
 }
@@ -137,8 +154,8 @@ model Message {
   senderId  String    @map("sender_id") @db.Uuid
   content   String
   createdAt DateTime  @default(now()) @map("created_at")
-  chat      GroupChat @relation(fields: [chatId], references: [id])
-  sender    User      @relation(fields: [senderId], references: [id])
+  chat      GroupChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  sender    User      @relation(fields: [senderId], references: [id], onDelete: Cascade)
 }
 
 model GroupChatParticipant {
@@ -146,8 +163,8 @@ model GroupChatParticipant {
   chatId    String    @map("chat_id") @db.Uuid
   userId    String    @map("user_id") @db.Uuid
   createdAt DateTime  @default(now())
-  chat      GroupChat @relation(fields: [chatId], references: [id])
-  user      User      @relation(fields: [userId], references: [id])
+  chat      GroupChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([chatId, userId])
 }

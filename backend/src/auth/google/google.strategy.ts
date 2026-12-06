@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
-import { Profile, Strategy } from 'passport-google-oauth20';
+import { Profile, Strategy, type StrategyOptions } from 'passport-google-oauth20';
+import { CookieStateStore } from './oauth-state.store';
 
-// The information we keep from a Google profile.
 export type GoogleUser = {
   googleId: string;
   email?: string;
+  emailVerified: boolean;
   username?: string;
 };
 
@@ -18,15 +19,17 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
       clientSecret: config.getOrThrow<string>('google.clientSecret'),
       callbackURL: config.getOrThrow<string>('google.callbackURL'),
       scope: ['email', 'profile'],
-    });
+      store: new CookieStateStore(),
+    } as StrategyOptions);
   }
 
-  // Passport calls this after Google confirms the login.
-  // Whatever we return here becomes `request.user` in the controller.
   validate(_accessToken: string, _refreshToken: string, profile: Profile): GoogleUser {
+    const email = profile.emails?.[0];
+    const verified = (email as { verified?: boolean | string } | undefined)?.verified;
     return {
       googleId: profile.id,
-      email: profile.emails?.[0]?.value,
+      email: email?.value,
+      emailVerified: verified === true || verified === 'true',
       username: profile.displayName,
     };
   }
