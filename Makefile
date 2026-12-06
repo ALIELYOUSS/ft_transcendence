@@ -2,10 +2,11 @@ COMPOSE   := docker compose
 PROJECT   := $(shell basename "$(CURDIR)" | tr '[:upper:]' '[:lower:]')
 DB_VOLUME := $(PROJECT)_db_data
 ENV_FILES := .env backend/.env
+CERT_DIR  := nginx/certs
 
 .DEFAULT_GOAL := help
 
-.PHONY: help env up down build ps logs rmi net re dbreset
+.PHONY: help env up down build ps logs rmi net re dbreset cert
 
 help:
 	@echo "WeMeet - Docker commands"
@@ -20,6 +21,7 @@ help:
 	@echo "  make re      down, rebuild and start again"
 	@echo "  make dbreset delete the database volume and start on a fresh database"
 	@echo "  make env     create missing .env files from the examples"
+	@echo "  make cert    create a browser-trusted localhost certificate with mkcert"
 
 env: $(ENV_FILES)
 
@@ -67,3 +69,12 @@ dbreset: env
 	@if docker volume inspect $(DB_VOLUME) >/dev/null 2>&1; then docker volume rm $(DB_VOLUME); else echo "No $(DB_VOLUME) volume to remove"; fi
 	$(COMPOSE) up -d --build
 	@echo "Fresh database ready: migrations run when the backend starts"
+
+cert:
+	@command -v mkcert >/dev/null 2>&1 || { echo "mkcert is not installed: sudo apt install mkcert libnss3-tools"; exit 1; }
+	mkcert -install
+	@mkdir -p $(CERT_DIR)
+	mkcert -cert-file $(CERT_DIR)/localhost.pem -key-file $(CERT_DIR)/localhost-key.pem localhost 127.0.0.1 ::1
+	@chmod 644 $(CERT_DIR)/localhost.pem $(CERT_DIR)/localhost-key.pem
+	@if docker compose ps -q nginx 2>/dev/null | grep -q .; then $(COMPOSE) restart nginx; fi
+	@echo "Trusted certificate ready: restart the browser and open https://localhost"
