@@ -10,10 +10,8 @@ import { Input, inputClassName } from '@/components/auth/input';
 import { LegalNotice } from '@/components/auth/legal-notice';
 import { PasswordInput } from '@/components/auth/password-input';
 import { PrimaryButton } from '@/components/auth/primary-button';
-import { verifyTwoFactorLogin } from '@/lib/auth';
+import { GOOGLE_ERRORS, login, verifyTwoFactorLogin } from '@/lib/auth';
 
-// Where to go after login: the page saved in ?next=... by proxy.ts, or the feed.
-// Only paths on our own site are allowed ("/chat"), never "https://other.site" or "//other.site".
 function pageAfterLogin(): string {
   const next = new URLSearchParams(window.location.search).get('next');
   if (next && next.startsWith('/') && !next.startsWith('//')) {
@@ -24,10 +22,8 @@ function pageAfterLogin(): string {
 
 export function LoginCard() {
   const router = useRouter();
-  const [error, setError] = useState('');
-  // Two-factor step: after a correct password when 2FA is on, or when the Google
-  // sign-in comes back with /auth/login?step=2fa.
   const searchParams = useSearchParams();
+  const [error, setError] = useState(GOOGLE_ERRORS[searchParams.get('error') ?? ''] ?? '');
   const [needsCode, setNeedsCode] = useState(searchParams.get('step') === '2fa');
 
   async function handleCode(event: FormEvent<HTMLFormElement>) {
@@ -53,30 +49,13 @@ export function LoginCard() {
     const formData = new FormData(event.currentTarget);
 
     try {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          email: formData.get('email'),
-          password: formData.get('password'),
-        }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.message || 'Invalid email or password');
-      }
-
-      // 2FA is on: no login cookies yet, ask for the code from the app.
-      const data = await response.json().catch(() => ({}));
+      const data = await login(String(formData.get('email') ?? ''), String(formData.get('password') ?? ''));
       setError('');
       if (data.twoFactorRequired) {
         setNeedsCode(true);
         return;
       }
 
-      // The backend has set the httpOnly cookies: go to the app.
       router.replace(pageAfterLogin());
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Something went wrong');
@@ -136,7 +115,6 @@ export function LoginCard() {
   }
 
   return (
-    // w-full + max-w: takes the whole width on phones, stops growing at 480px on bigger screens.
     <div className="flex w-full max-w-[480px] flex-col items-center rounded-2xl border-2 border-(--color-role-input) bg-white px-5 py-8 shadow-xl shadow-black/10 sm:px-10 sm:py-12">
       <Image
         src="/logo.png"

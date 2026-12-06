@@ -1,15 +1,8 @@
 import Image from 'next/image';
 
-// The dark brand panel on the left of the login / signup pages.
-// Hidden on small screens (the card shows the logo instead).
-// `sticky top-0 h-screen` keeps it in place while a long form scrolls.
-//
-// Note: the panel is always dark (#0b0e12), so it uses its own white shades (text-white/60, border-white/10)
-// instead of the global --color-role-subtext / --color-role-border, which are made for light pages.
 export function LeftPanel() {
   return (
     <aside className="sticky top-0 hidden h-screen w-[45%] max-w-[565px] shrink-0 overflow-hidden bg-[#0b0e12] text-white lg:block">
-      {/* Soft colored glows in the background */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{

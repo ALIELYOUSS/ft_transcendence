@@ -7,6 +7,7 @@ import { AuthPrompt } from '@/components/auth/auth-prompt';
 import { GoogleButton } from '@/components/auth/google-button';
 import { LegalNotice } from '@/components/auth/legal-notice';
 import { PrimaryButton } from '@/components/auth/primary-button';
+import { register } from '@/lib/auth';
 import { InterestPicker } from './interest-picker';
 import { SignupFields } from './signup-fields';
 
@@ -18,32 +19,16 @@ export function SignupCard() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    // Save the form now: React sets event.currentTarget to null once the handler awaits.
     const form = event.currentTarget;
     const formData = new FormData(form);
 
-    const body = {
-      username: formData.get('username'),
-      email: formData.get('email'),
-      password: formData.get('password'),
-      interests: selectedInterests,
-    };
-
     try {
-      const response = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
+      await register({
+        username: String(formData.get('username') ?? ''),
+        email: String(formData.get('email') ?? ''),
+        password: String(formData.get('password') ?? ''),
+        interests: selectedInterests,
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Registration failed');
-      }
-
       setSuccess('Account created successfully');
       setError('');
       form.reset();
@@ -55,7 +40,6 @@ export function SignupCard() {
   }
 
   return (
-    // w-full + max-w: takes the whole width on phones, stops growing at 590px on bigger screens.
     <div className="flex w-full max-w-[590px] flex-col items-center rounded-2xl border-2 border-[var(--color-role-input)] bg-white px-5 py-8 shadow-xl shadow-black/10 sm:px-10 sm:py-10">
       <Image
         src="/logo.png"
