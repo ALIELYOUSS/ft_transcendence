@@ -242,6 +242,7 @@ export function SearchResults() {
                   caption={post.content ?? ""}
                   imageUrl={post.imageUrl}
                   images={post.images?.map((image) => image.fileUrl) ?? []}
+                  tags={[]}
                   username={post.user.username}
                   createdAt={post.createdAt}
                   initialLikes={post._count?.likes ?? 0}
