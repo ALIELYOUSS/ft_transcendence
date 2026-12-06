@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Post, Body, Delete, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Post, Body, Delete, UseGuards, ParseUUIDPipe } from '@nestjs/common';
 import { SendMessageDto } from './dto/send-messgae.dto.js';
 import { ChatService } from './chat.service.js';
 import { JwtGuard } from '../auth/guards/guards.js';
@@ -11,7 +11,7 @@ export class ChatController {
 
     @Get(':chatId/messages')
     getMessage(
-        @Param('chatId') chatId: string,
+        @Param('chatId', ParseUUIDPipe) chatId: string,
         @CurrentUserId() userId: string,
     ) {
         return this.chatService.getMessages(chatId, userId);
@@ -19,7 +19,7 @@ export class ChatController {
 
     @Post(':chatId/messages')
     sendMessage(
-        @Param('chatId') chatId: string,
+        @Param('chatId', ParseUUIDPipe) chatId: string,
         @Body() message: SendMessageDto,
         @CurrentUserId() userId: string,
     ) {
@@ -28,7 +28,7 @@ export class ChatController {
 
     @Get(':chatId')
     getChatDetails(
-        @Param('chatId') chatId: string,
+        @Param('chatId', ParseUUIDPipe) chatId: string,
         @CurrentUserId() userId: string,
     ) {
         return this.chatService.getChatDetails(chatId, userId);
@@ -41,7 +41,7 @@ export class ChatController {
 
     @Delete(':chatId')
     deleteChat(
-        @Param('chatId') chatId: string,
+        @Param('chatId', ParseUUIDPipe) chatId: string,
         @CurrentUserId() userId: string,
     ) {
         return this.chatService.deleteChat(chatId, userId);
