@@ -40,8 +40,7 @@ export const Comment: React.FC<CommentProps> = ({
         </div>
 
         <div className="flex-1 min-w-0">
-          <p className="text-xs text-gray-800 leading-relaxed">
-            <span className="font-bold text-gray-900 mr-2">
+          <p className="text-xs text-gray-800 leading-relaxed break-words [overflow-wrap:anywhere]">            <span className="font-bold text-gray-900 mr-2">
               {username}
             </span>
             {text}
@@ -85,7 +84,7 @@ export const Comment: React.FC<CommentProps> = ({
               </div>
 
               <div className="flex-1 min-w-0">
-                <p className="text-xs text-gray-800 leading-relaxed">
+                <p className="text-xs text-gray-800 leading-relaxed break-words [overflow-wrap:anywhere]">
                   <span className="font-bold text-gray-900 mr-2">
                     {reply.username}
                   </span>
