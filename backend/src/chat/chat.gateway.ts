@@ -1,5 +1,5 @@
 import { SubscribeMessage, WebSocketGateway, OnGatewayConnection, OnGatewayDisconnect, WsException, WebSocketServer } from '@nestjs/websockets';
-import { UsePipes, ValidationPipe, Logger } from '@nestjs/common';
+import { HttpException, UsePipes, ValidationPipe, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { Server, Socket } from 'socket.io';
 import { ACCESS_TOKEN_COOKIE } from '../auth/cookies/auth-cookies.js';
@@ -106,39 +106,82 @@ export class ChatGateway
     this.logger.log(`User ${userId} joined chat ${chatId}`);
   }
 
-  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      transform: true,
+      exceptionFactory: (errors) =>
+        new WsException(
+          errors
+            .map((error) =>
+              Object.values(error.constraints ?? {}).join(', '),
+            )
+            .join('; '),
+        ),
+    }),
+  )
   @SubscribeMessage('sendMessage')
   async handleSendMessage(client: Socket, data: SendChatMessageDto) {
     const userId = client.data.userId;
-
+  
     if (!userId) {
       throw new WsException('Unauthorized');
     }
-
-    const { chatId, content } = data;
-
+  
+    const { chatId, content, attachmentIds } = data;
+  
     if (!client.rooms.has(chatId)) {
       throw new WsException('You must join this chat first');
     }
-
-    const message = await this.chatService.sendMessage(
-      { content },
-      userId,
-      chatId,
+  
+    this.logger.log(
+      `sendMessage received: user=${userId}, chat=${chatId}, length=${content?.length ?? 0}`,
     );
-
-    const chat = await this.chatService.findChat(chatId);
-
-    if (!chat) {
-      throw new WsException('Chat not found');
-    }
-
-    for (const participant of chat.participants) {
-      this.server
-        .to(`user:${participant.userId}`)
-        .emit('newMessage', message);
+  
+    try {
+      const message = await this.chatService.sendMessage(
+        { content, attachmentIds },
+        userId,
+        chatId,
+      );
+    
+      this.logger.log(`Message ${message.id} saved successfully`);
+    
+      const chat = await this.chatService.findChat(chatId);
+    
+      if (!chat) {
+        throw new WsException('Chat not found');
+      }
+    
+      for (const participant of chat.participants) {
+        this.server
+          .to(`user:${participant.userId}`)
+          .emit('newMessage', message);
+      }
+    
+      this.logger.log(`Message ${message.id} broadcast successfully`);
+    
+    } catch (error) {
+      this.logger.error(
+        `sendMessage failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    
+      if (error instanceof WsException) {
+        throw error;
+      }
+    
+      if (error instanceof HttpException) {
+        throw new WsException(error.message);
+      }
+    
+      throw new WsException('Unable to send message. Please try again.');
     }
   }
+
 
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   @SubscribeMessage('leaveChat')
@@ -224,7 +267,6 @@ export class ChatGateway
     this.logger.log(`User ${userId} disconnected with socket ${client.id}`);
   }
 }
-
 
 
 
