@@ -1,4 +1,4 @@
-import {Controller, Get, Post, Delete, Param, UseGuards,Req,} from '@nestjs/common';
+import {Controller, Get, Post, Delete, Param, ParseUUIDPipe,UseGuards,Req,} from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { LikesService } from './likes.service';
@@ -18,7 +18,7 @@ export class CommentLikesController {
 
   @Get()
   findAll(
-    @Param('commentId') commentId: string,
+    @Param('commentId',ParseUUIDPipe) commentId: string,
     @Req() request: AuthenticatedRequest,
   ) {
     return this.likesService.findCommentLikes(
@@ -29,7 +29,7 @@ export class CommentLikesController {
 
   @Post()
   toggle(
-    @Param('commentId') commentId: string,
+    @Param('commentId',ParseUUIDPipe) commentId: string,
     @Req() request: AuthenticatedRequest,
   ) {
     return this.likesService.createCommentLike(
@@ -40,7 +40,7 @@ export class CommentLikesController {
 
   @Delete()
   remove(
-    @Param('commentId') commentId: string,
+    @Param('commentId',ParseUUIDPipe) commentId: string,
     @Req() request: AuthenticatedRequest,
   ) {
     return this.likesService.removeCommentLike(

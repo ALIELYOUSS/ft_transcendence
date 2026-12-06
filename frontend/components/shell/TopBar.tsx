@@ -2,6 +2,7 @@
 "use client"
 
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { Bell, Plus, Search, Users, CalendarDays, UserRound, Info, X } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
@@ -34,6 +35,7 @@ function NotificationIcon({ type }: { type: string }) {
 
 export function TopBar() {
   const notify = useToast()
+  const router = useRouter()
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
 
   const {
@@ -74,14 +76,19 @@ export function TopBar() {
         onSubmit={(e) => {
           e.preventDefault()
           const q = String(new FormData(e.currentTarget).get("query") ?? "").trim()
-          notify(q ? `Searching for “${q}”` : "Type something to search")
+          //notify(q ? `Searching for “${q}”` : "Type something to search")
+           if (!q) {
+            notify("Type something to search")
+            return
+          }
+          router.push("/search?q=" + encodeURIComponent(q))
         }}
       >
         <Search className="size-4.5 shrink-0 text-[#837560]" aria-hidden />
         <input
           name="query"
           aria-label="Search"
-          placeholder="Search people, circles, topics..."
+          placeholder="Search posts and people..."
           className="min-w-0 flex-1 bg-transparent text-sm text-[#504533] outline-none placeholder:text-[#837560]"
         />
       </form>

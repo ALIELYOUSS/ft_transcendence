@@ -63,13 +63,16 @@ export function Feed() {
   useEffect(() => {
     const fetchPosts = async () => {
       try {
-        const response = await apiFetch("/posts");
+        const response = await apiFetch("/posts?limit=50");
 
         if (!response.ok) {
-          throw new Error(`Failed to fetch posts (${response.status})`);
+          throw new Error( `Failed to fetch posts (${response.status})`);
         }
 
-        const data: BackendPost[] = await response.json();
+        const result = await response.json();
+        const data: BackendPost[] = Array.isArray(result)
+          ? result
+          : (result.data ?? []);
         setPosts(data);
       } catch (err) {
         console.error("Error fetching posts:", err);
@@ -86,14 +89,17 @@ export function Feed() {
     post: { caption: string; images: File[] },
     onProgress: (percent: number) => void
   ) => {
+    if (post.images.length > 1) {
+      throw new Error("A post can contain only one image.");
+    }
     const formData = new FormData();
 
     formData.append("content", post.caption);
 
-    post.images.forEach((image) => {
-      formData.append("files", image);
-    });
-
+    if (post.images.length === 1) {
+      formData.append("files", post.images[0]);
+    }
+    
     const newPost = await apiUpload<BackendPost>("/posts", formData, onProgress);
 
     setPosts((previousPosts) => [
@@ -147,6 +153,7 @@ export function Feed() {
                 images={post.images?.map((image) => image.fileUrl) ?? []}
                 tags={post.tags ?? []}
                 username={post.user.username}
+                createdAt={post.createdAt}
                 initialLikes={post._count?.likes ?? 0}
                 initialComments={post._count?.comments ?? 0}
                 isOwner={post.user.id === currentUserId}
