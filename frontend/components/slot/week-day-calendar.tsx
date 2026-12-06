@@ -1,7 +1,6 @@
-"use client";
-
-import { addDays, addWeeks, format, startOfWeek } from "date-fns";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { addDays, addWeeks, format, startOfWeek } from "date-fns";
 import { AgendaCalendarView } from "./agenda-calendar-view";
 import { CalendarHeader } from "./calendar-header";
 import { dateKey, defaultStartTime, getAttendeeCount as countAttendees, hasSlotEnded, pad } from "./calendar-utils";
@@ -19,6 +18,8 @@ import type { FormEventHandler } from "react";
 const EMPTY_USER_ID = "";
 
 export function WeekDayCalendar() {
+  const searchParams = useSearchParams();
+  const requestedSlotId = searchParams.get("slotId");
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [currentUserId, setCurrentUserId] = useState(EMPTY_USER_ID);
@@ -49,23 +50,47 @@ export function WeekDayCalendar() {
 
   useEffect(() => {
     let active = true;
+  
     getCalendarSlots()
       .then((result) => {
         if (!active) return;
+      
         setCurrentUserId(result.currentUserId);
         setEvents(result.events);
+      
+        if (requestedSlotId) {
+          const requestedEvent = result.events.find(
+            (event) => event.id === requestedSlotId
+          );
+        
+          if (requestedEvent) {
+            if (requestedEvent.user.id === result.currentUserId) {
+              setSlotDraft({ ...requestedEvent });
+            } else {
+              setBookingEvent(requestedEvent);
+            }
+          } else {
+            setError("The requested slot could not be found in your calendar.");
+          }
+        }
       })
       .catch((loadError: unknown) => {
-        if (active) setError(loadError instanceof Error ? loadError.message : "Could not load slots");
+        if (active) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Could not load slots"
+          );
+        }
       })
       .finally(() => {
         if (active) setIsLoading(false);
       });
-
+    
     return () => {
       active = false;
     };
-  }, []);
+  }, [requestedSlotId]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 5_000);
