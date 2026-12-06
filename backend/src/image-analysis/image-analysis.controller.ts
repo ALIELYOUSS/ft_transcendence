@@ -1,9 +1,12 @@
-import { Controller, Post, UploadedFile, UseInterceptors, BadRequestException, } from '@nestjs/common';
+import { Controller, Post, UploadedFile, UseInterceptors, BadRequestException, UseGuards, } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ImageAnalysisService } from './image-analysis.service.js';
 import type { UploadedImageFile } from './image-analysis.service.js';
+import { JwtGuard } from '../auth/guards/guards.js';
+import { ThrottlerGuard } from '@nestjs/throttler/dist/throttler.guard.js';
 
 @Controller('image-analysis')
+@UseGuards(ThrottlerGuard, JwtGuard)
 export class ImageAnalysisController {
   constructor(
     private readonly imageAnalysisService: ImageAnalysisService,
