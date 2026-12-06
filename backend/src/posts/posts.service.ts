@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { UploadsService } from '../uploads/uploads.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
+import { ImageAnalysisService } from '../image-analysis/image-analysis.service';
 
 
 @Injectable()
@@ -11,6 +12,7 @@ export class PostsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly uploadsService: UploadsService,
+    private readonly imageAnalysisService: ImageAnalysisService,
   ) {}
 
   // create a post with multi img
@@ -27,10 +29,19 @@ export class PostsService {
       );
     }
 
+    const generatedTags = await Promise.all(
+        files.map((file) =>
+          this.imageAnalysisService.generateTags(file),
+        ),
+      );
+
+    const tags = [...new Set(generatedTags.flat())];
+
     // create the post first to get its ID
     const post = await this.prisma.post.create({
       data: {
         content,
+        tags,
         userId,
       },
     });
@@ -234,6 +245,4 @@ export class PostsService {
       message: 'Post deleted successfully',
     };
   }
-
-
 }
