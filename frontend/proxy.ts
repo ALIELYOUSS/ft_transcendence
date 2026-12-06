@@ -18,10 +18,6 @@ function isPublicPath(pathname: string): boolean {
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (process.env.NODE_ENV === 'development') {
-    return NextResponse.next();
-  }
-
   if (isPublicPath(pathname)) {
     return NextResponse.next();
   }

@@ -35,13 +35,15 @@ const roundButton =
 export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete }: Props) {
   const notify = useToast()
   const rootRef = useRef<HTMLDivElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
+  const stackedMenuRef = useRef<HTMLDivElement>(null)
+  const panelMenuRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const [shown, setShown] = useState(false) // for the small fade-in
   const [menuOpen, setMenuOpen] = useState(false)
   const [draft, setDraft] = useState("")
   const [loadedImage, setLoadedImage] = useState<{ src: string | null; ratio: number }>({ src: null, ratio: 1 })
+  const [viewport, setViewport] = useState({ width: 0, height: 0 })
   // What the user did in this session (front only for now): likes and new comments, per post.
   const [extras, setExtras] = useState<Record<string, { liked: boolean; added: PostComment[] }>>({})
 
@@ -53,6 +55,14 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
   const comments = [...detail.comments, ...extra.added]
 
   const imageRatio = loadedImage.src === post.src ? loadedImage.ratio : 1
+  const splitLayout = viewport.width >= 1024
+  const panelWidth = Math.min(480, Math.max(288, viewport.width * 0.3))
+  const availableImageWidth = Math.max(0, viewport.width - 160 - panelWidth)
+  const splitHeight = Math.min(
+    viewport.height * 0.9,
+    900,
+    availableImageWidth / imageRatio,
+  )
 
   function go(next: number) {
     setDraft("")
@@ -63,11 +73,17 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
     const previousOverflow = document.body.style.overflow
+    const updateViewport = () =>
+      setViewport({ width: window.innerWidth, height: window.innerHeight })
+
     document.body.style.overflow = "hidden"
     rootRef.current?.focus()
+    updateViewport()
+    window.addEventListener("resize", updateViewport)
     const frame = requestAnimationFrame(() => setShown(true))
     return () => {
       cancelAnimationFrame(frame)
+      window.removeEventListener("resize", updateViewport)
       document.body.style.overflow = previousOverflow
       opener?.focus()
     }
@@ -108,7 +124,13 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
   useEffect(() => {
     if (!menuOpen) return
     function onPointerDown(e: PointerEvent) {
-      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false)
+      const target = e.target as Node
+      if (
+        !stackedMenuRef.current?.contains(target) &&
+        !panelMenuRef.current?.contains(target)
+      ) {
+        setMenuOpen(false)
+      }
     }
     document.addEventListener("pointerdown", onPointerDown)
     return () => document.removeEventListener("pointerdown", onPointerDown)
@@ -138,6 +160,39 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
     } catch (error) {
       if ((error as Error).name !== "AbortError") notify("Could not share the post")
     }
+  }
+
+  function renderHeader(placement: "stacked" | "panel") {
+    const menuRef = placement === "stacked" ? stackedMenuRef : panelMenuRef
+    const visibility = placement === "stacked" ? "flex lg:hidden" : "hidden lg:flex"
+
+    return (
+      <header className={`sticky top-0 z-10 shrink-0 items-center gap-3 border-b border-line bg-[#fffdf9] px-4 py-3 ${visibility}`}>
+        <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
+        <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author.username}</p>
+        <div ref={menuRef} className="relative">
+          <button type="button" aria-label="More options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint focus-visible:outline-2 focus-visible:outline-brand">
+            <Ellipsis className="size-5" aria-hidden />
+          </button>
+          {menuOpen && (
+            <div role="menu" className="absolute top-full right-0 z-10 mt-1 w-44 rounded-xl border border-line bg-white py-1 shadow-lg">
+              <button type="button" role="menuitem" autoFocus onClick={copyLink} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0] focus-visible:bg-tint focus-visible:outline-none">
+                <Copy className="size-4" aria-hidden /> Copy link
+              </button>
+              <button type="button" role="menuitem" onClick={() => setMenuOpen(false)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0] focus-visible:bg-tint focus-visible:outline-none">
+                <Pencil className="size-4" aria-hidden /> Edit post
+              </button>
+              <button type="button" role="menuitem" onClick={sharePost} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0] focus-visible:bg-tint focus-visible:outline-none">
+                <Share2 className="size-4" aria-hidden /> Share post
+              </button>
+              <button type="button" role="menuitem" onClick={() => onDelete(post.id)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-danger hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none">
+                <Trash2 className="size-4" aria-hidden /> Delete post
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+    )
   }
 
   function toggleLike() {
@@ -180,37 +235,16 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
       )}
 
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-14 py-4 sm:px-20">
-        <article className="pointer-events-auto flex max-h-full w-full max-w-105 flex-col overflow-y-auto rounded-xl bg-white shadow-2xl md:h-[min(94vh,900px,calc(100vw_-_520px))] md:min-h-105 md:w-auto md:max-w-none md:flex-row md:overflow-hidden">
-          <header className="sticky top-0 z-10 flex shrink-0 items-center gap-3 border-b border-line bg-[#fffdf9] px-4 py-3 md:hidden">
-            <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
-            <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author.username}</p>
-            <div ref={menuRef} className="relative">
-              <button type="button" aria-label="More options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint focus-visible:outline-2 focus-visible:outline-brand">
-                <Ellipsis className="size-5" aria-hidden />
-              </button>
-              {menuOpen && (
-                <div role="menu" className="absolute top-full right-0 z-10 mt-1 w-44 rounded-xl border border-line bg-white py-1 shadow-lg">
-                  <button type="button" role="menuitem" autoFocus onClick={copyLink} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0] focus-visible:bg-tint focus-visible:outline-none">
-                    <Copy className="size-4" aria-hidden /> Copy link
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => setMenuOpen(false)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0] focus-visible:bg-tint focus-visible:outline-none">
-                    <Pencil className="size-4" aria-hidden /> Edit post
-                  </button>
-                  <button type="button" role="menuitem" onClick={sharePost} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0] focus-visible:bg-tint focus-visible:outline-none">
-                    <Share2 className="size-4" aria-hidden /> Share post
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => onDelete(post.id)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-danger hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none">
-                    <Trash2 className="size-4" aria-hidden /> Delete post
-                  </button>
-                </div>
-              )}
-            </div>
-          </header>
+        <article
+          style={splitLayout ? { height: `${splitHeight}px` } : undefined}
+          className="pointer-events-auto flex max-h-full w-full max-w-105 flex-col overflow-y-auto rounded-xl bg-white shadow-2xl lg:w-auto lg:max-w-none lg:flex-row lg:overflow-hidden"
+        >
+          {renderHeader("stacked")}
 
           {/* image side */}
           <div
             style={{ aspectRatio: imageRatio }}
-            className={`relative w-full shrink-0 bg-linear-to-br ${post.tone} md:h-full md:w-auto`}
+            className={`relative w-full shrink-0 bg-linear-to-br ${post.tone} lg:h-full lg:w-auto`}
             role={post.src ? undefined : "img"}
             aria-label={post.src ? undefined : post.alt}
           >
@@ -219,7 +253,7 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
                 src={post.src}
                 alt={post.alt}
                 fill
-                sizes="(min-width: 768px) 720px, 100vw"
+                sizes="(min-width: 1024px) 65vw, 100vw"
                 priority
                 unoptimized={post.src.startsWith("/api/")}
                 onLoad={(event) => {
@@ -234,34 +268,13 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
           </div>
 
         
-          <div className="flex min-h-0 shrink-0 flex-col bg-[#fffdf9] md:w-120">
-            <header className="sticky top-0 z-10 hidden shrink-0 items-center gap-3 border-b border-line bg-[#fffdf9] px-4 py-3 md:flex">
-              <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
-              <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author.username}</p>
-              <div ref={menuRef} className="relative">
-                <button type="button" aria-label="More options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint focus-visible:outline-2 focus-visible:outline-brand">
-                  <Ellipsis className="size-5" aria-hidden />
-                </button>
-                {menuOpen && (
-                  <div role="menu" className="absolute top-full right-0 z-10 mt-1 w-44 rounded-xl border border-line bg-white py-1 shadow-lg">
-                    <button type="button" role="menuitem" autoFocus onClick={copyLink} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0] focus-visible:bg-tint focus-visible:outline-none">
-                      <Copy className="size-4" aria-hidden /> Copy link
-                    </button>
-                    <button type="button" role="menuitem" onClick={() => setMenuOpen(false)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0] focus-visible:bg-tint focus-visible:outline-none">
-                      <Pencil className="size-4" aria-hidden /> Edit post
-                    </button>
-                    <button type="button" role="menuitem" onClick={sharePost} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0] focus-visible:bg-tint focus-visible:outline-none">
-                      <Share2 className="size-4" aria-hidden /> Share post
-                    </button>
-                    <button type="button" role="menuitem" onClick={() => onDelete(post.id)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-danger hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none">
-                      <Trash2 className="size-4" aria-hidden /> Delete post
-                    </button>
-                  </div>
-                )}
-              </div>
-            </header>
+          <div
+            style={splitLayout ? { width: `${panelWidth}px` } : undefined}
+            className="flex min-h-0 w-full shrink-0 flex-col bg-[#fffdf9] lg:w-[clamp(18rem,30vw,30rem)]"
+          >
+            {renderHeader("panel")}
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 md:min-h-30">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 lg:min-h-30">
               {detail.caption && (
                 <div className="flex gap-3">
                   <div className="min-w-0 text-[13px] leading-5">
