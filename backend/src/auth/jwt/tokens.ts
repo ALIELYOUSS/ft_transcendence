@@ -1,12 +1,9 @@
+import { randomBytes } from 'crypto';
 import jwt from 'jsonwebtoken';
 
-// Everything about creating and checking JWTs lives in this file.
-//
-// We use two tokens:
-//   - access token  : short life (15 min), sent with every request to prove who you are
-//   - refresh token : long life (7 days), only used to get a new access token
+type SecretName = 'ACCESS_TOKEN_SECRET' | 'REFRESH_TOKEN_SECRET';
 
-function getSecret(name: 'ACCESS_TOKEN_SECRET' | 'REFRESH_TOKEN_SECRET'): string {
+function getSecret(name: SecretName): string {
   const secret = process.env[name];
   if (!secret) {
     throw new Error(`${name} is missing from the .env file`);
@@ -14,20 +11,32 @@ function getSecret(name: 'ACCESS_TOKEN_SECRET' | 'REFRESH_TOKEN_SECRET'): string
   return secret;
 }
 
+function getTwoFactorLoginSecret(): string {
+  return `${getSecret('ACCESS_TOKEN_SECRET')}:two-factor-login`;
+}
+
 export function createAccessToken(userId: string): string {
   return jwt.sign({ sub: userId }, getSecret('ACCESS_TOKEN_SECRET'), { expiresIn: '15m' });
 }
 
-export function createRefreshToken(userId: string): string {
-  return jwt.sign({ sub: userId }, getSecret('REFRESH_TOKEN_SECRET'), { expiresIn: '7d' });
+export function createRefreshToken(userId: string, sessionId: string): string {
+  return jwt.sign({ sub: userId, nonce: randomBytes(16).toString('hex') }, getSecret('REFRESH_TOKEN_SECRET'), {
+    expiresIn: '7d',
+    jwtid: sessionId,
+  });
 }
 
-// Returns the user id stored in the token, or null if the token is fake or expired.
-function readUserId(token: string, secretName: 'ACCESS_TOKEN_SECRET' | 'REFRESH_TOKEN_SECRET') {
+export function createTwoFactorLoginToken(userId: string): string {
+  return jwt.sign({ sub: userId }, getTwoFactorLoginSecret(), { expiresIn: '5m' });
+}
+
+export type AccessTokenPayload = { userId: string; expiresAt: number };
+
+export function readAccessToken(token: string): AccessTokenPayload | null {
   try {
-    const payload = jwt.verify(token, getSecret(secretName));
-    if (typeof payload === 'object' && typeof payload.sub === 'string') {
-      return payload.sub;
+    const payload = jwt.verify(token, getSecret('ACCESS_TOKEN_SECRET'));
+    if (typeof payload === 'object' && typeof payload.sub === 'string' && typeof payload.exp === 'number') {
+      return { userId: payload.sub, expiresAt: payload.exp * 1000 };
     }
     return null;
   } catch {
@@ -36,9 +45,26 @@ function readUserId(token: string, secretName: 'ACCESS_TOKEN_SECRET' | 'REFRESH_
 }
 
 export function readUserIdFromAccessToken(token: string): string | null {
-  return readUserId(token, 'ACCESS_TOKEN_SECRET');
+  return readAccessToken(token)?.userId ?? null;
 }
 
-export function readUserIdFromRefreshToken(token: string): string | null {
-  return readUserId(token, 'REFRESH_TOKEN_SECRET');
+export function readRefreshToken(token: string): { userId: string; sessionId: string } | null {
+  try {
+    const payload = jwt.verify(token, getSecret('REFRESH_TOKEN_SECRET'));
+    if (typeof payload === 'object' && typeof payload.sub === 'string' && typeof payload.jti === 'string') {
+      return { userId: payload.sub, sessionId: payload.jti };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function readUserIdFromTwoFactorLoginToken(token: string): string | null {
+  try {
+    const payload = jwt.verify(token, getTwoFactorLoginSecret());
+    return typeof payload === 'object' && typeof payload.sub === 'string' ? payload.sub : null;
+  } catch {
+    return null;
+  }
 }

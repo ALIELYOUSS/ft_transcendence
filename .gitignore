@@ -1,18 +1,36 @@
-# Local database data
-data
+/data/
+
 TODO.md
-
-# Dependencies and generated output
-/node_modules/
-*/node_modules/
-frontend/.next/
-
-# Local logs and environment files
-*.log
+README_AUTH_DEPLOY_2FA.md
+*audit*.md
+*AUDIT*.md
+*audit*.html
 .env
 .env.*
 !.env.example
+!**/.env.example
 
-# Build output
-*/dist/
+node_modules/
+
+dist/
+.next/
+coverage/
 *.tsbuildinfo
+
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+.docker/
+
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+*.pem
+*.key
+*.crt
+nginx/certs/
+

@@ -1,10 +1,13 @@
+import { Suspense } from 'react';
 import { AuthLayout } from '@/components/auth/auth-layout';
 import { LoginCard } from '@/components/login/login-card';
 
 export default function LoginPage() {
   return (
     <AuthLayout>
-      <LoginCard />
+      <Suspense>
+        <LoginCard />
+      </Suspense>
     </AuthLayout>
   );
 }

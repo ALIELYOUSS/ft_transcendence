@@ -4,7 +4,6 @@ type AuthPromptProps = {
   href: string;
 };
 
-// "Don't have an account? Sign up" / "Already have an account? Sign in"
 export function AuthPrompt({ question, linkText, href }: AuthPromptProps) {
   return (
     <p className="text-center text-xs text-black/55">
