@@ -41,8 +41,12 @@ function validateFiles(
 
   const file = formData.get("files");
 
+  if (file === null) {
+    return null;
+  }
+
   if (!(file instanceof File)) {
-    return "No file selected.";
+    return "Invalid file.";
   }
 
   if (file.size === 0) {

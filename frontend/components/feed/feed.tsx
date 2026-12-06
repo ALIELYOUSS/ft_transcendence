@@ -36,6 +36,10 @@ export function Feed() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [sharedPostId, setSharedPostId] = useState<string | null>(null);
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const postId = params.get("post");
@@ -60,30 +64,57 @@ export function Feed() {
     getMe().then((user) => setCurrentUserId(user?.id ?? null));
   }, []);
 
-  useEffect(() => {
-    const fetchPosts = async () => {
-      try {
-        const response = await apiFetch("/posts?limit=50");
-
-        if (!response.ok) {
-          throw new Error( `Failed to fetch posts (${response.status})`);
-        }
-
-        const result = await response.json();
-        const data: BackendPost[] = Array.isArray(result)
-          ? result
-          : (result.data ?? []);
-        setPosts(data);
-      } catch (err) {
-        console.error("Error fetching posts:", err);
-        setError("Could not load posts.");
-      } finally {
-        setLoading(false);
+  const fetchPosts = async (page: number, loadMore = false) => {
+    try {
+      if (loadMore) {
+        setLoadingMore(true);
+      } else {
+        setLoading(true);
       }
-    };
 
-    fetchPosts();
+      const response = await apiFetch(
+        `/posts?page=${page}&limit=10`
+      );
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch posts (${response.status})`);
+      }
+
+      const result = await response.json();
+
+      const newPosts: BackendPost[] = result.data ?? [];
+
+      if (loadMore) {
+        setPosts((previousPosts) => [
+          ...previousPosts,
+          ...newPosts,
+        ]);
+      } else {
+        setPosts(newPosts);
+      }
+
+      setCurrentPage(result.meta.page);
+      setTotalPages(result.meta.totalPages);
+      setError("");
+    } catch (err) {
+      console.error("Error fetching posts:", err);
+      setError("Could not load posts.");
+    } finally {
+      setLoading(false);
+      setLoadingMore(false);
+    }
+  };  
+  
+
+  useEffect(() => {
+    fetchPosts(1);
   }, []);
+
+  const handleLoadMore = () => {
+    if (currentPage < totalPages && !loadingMore) {
+      fetchPosts(currentPage + 1, true);
+    }
+};
 
   const handleCreatePost = async (
     post: { caption: string; images: File[] },
@@ -161,6 +192,21 @@ export function Feed() {
               />
             </div>
           ))}
+          {!loading && posts.length > 0 && currentPage < totalPages && (
+            <button
+              onClick={handleLoadMore}
+              disabled={loadingMore}
+              className="w-full py-3 rounded-xl bg-[#f8b50e] border border-[#f8b50e] text-[#0b0e12] font-semibold hover:bg-[#e5a500] disabled:opacity-50 flex items-center justify-center gap-2 transition-colors"            >
+              {loadingMore ? (
+                <>
+                  <span className="w-5 h-5 border-2 border-black/20 border-t-[#0b0e12] rounded-full animate-spin" />
+                  Loading...
+                </>
+              ) : (
+                "Load More"
+              )}
+            </button>
+          )}
       </div>
     </main>
   );
