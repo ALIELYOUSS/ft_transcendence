@@ -15,12 +15,14 @@ import { PostsModule } from './posts/posts.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { UsersModule } from './users/users.module';
 import { FriendsModule } from './friends/friends.module';
+import { ImageAnalysisModule } from './image-analysis/image-analysis.module.js';
+
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     EventEmitterModule.forRoot(),
-    ThrottlerModule.forRoot([{ ttl: 60000, limit: 10 }]),
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 10 }]), //maximum 10 requests in a 60-second time window. (for the bot rat limiting)
     AuthModule,
     PrismaModule,
     SlotsModule,
@@ -34,6 +36,7 @@ import { FriendsModule } from './friends/friends.module';
     UploadsModule,
     UsersModule,
     FriendsModule,
+    ImageAnalysisModule,
   ],
 })
 export class AppModule {}
