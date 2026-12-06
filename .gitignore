@@ -32,7 +32,8 @@ Thumbs.db
 *.pem
 *.key
 *.crt
-nginx/certs/
+nginx/certs/*
+!nginx/certs/.gitkeep
 
 
 README.md
