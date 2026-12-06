@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, } from '@nestjs/common'
+import { BadRequestException, Injectable } from '@nestjs/common'
 import { PrismaService } from '../../prisma/prisma.service'
 import { UpdateProfileDto } from '../dto/update-profile.dto'
 
@@ -10,52 +10,41 @@ const profileSelect = {
   location: true,
   website: true,
   bio: true,
-  // avatarUrl: true,
+  avatarUrl: true,
   interests: { select: { name: true } },
-}
+} as const
 
 @Injectable()
 export class ProfileService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getMyProfile(userId: string) {
-    const user = await this.prisma.user.findUnique({
+    return this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: profileSelect,
     })
-
-    if (!user) {
-      throw new NotFoundException('profile not found')
-    }
-    return user
   }
 
   async updateMe(userId: string, data: UpdateProfileDto) {
-    if (data.username) {
-      const exuser = await this.prisma.user.findUnique({
-        where: { username: data.username },
-        select: { id: true },
-      })
+    const { interests, website, ...fields } = data
 
-      if (exuser && exuser.id !== userId) {
-        throw new ConflictException('username already taken')
-      }
-    }
+    const cleanInterests = interests?.map((name) => name.trim())
 
-    if (data.interests !== undefined && data.interests.length === 0) {
-      throw new BadRequestException('you must select at least one interest')
-    }
-
-    const { interests, ...fields } = data
+    if ( cleanInterests !== undefined && ( cleanInterests.some((name) => name.length === 0 || name.length > 50) ||
+        new Set(cleanInterests).size !== cleanInterests.length)) {
+      throw new BadRequestException('Interests must be unique, non-empty, and at most 50 characters')}
 
     return this.prisma.user.update({
       where: { id: userId },
       data: {
         ...fields,
-        ...(interests !== undefined && {
+        ...(website !== undefined && {
+          website: website.trim() || null,
+        }),
+        ...(cleanInterests !== undefined && {
           interests: {
-            set: [], // remove the old links
-            connectOrCreate: interests.map((name) => ({
+            set: [],
+            connectOrCreate: cleanInterests.map((name) => ({
               where: { name },
               create: { name },
             })),
