@@ -109,6 +109,10 @@ export const PostCard: React.FC<PostCardProps> = ({
   const [editing, setEditing] = useState(false);
   const [editError, setEditError] = useState("");
 
+  const [currentCommentsPage, setCurrentCommentsPage] = useState(1);
+  const [totalCommentsPages, setTotalCommentsPages] = useState(1);
+  const [loadingMoreComments, setLoadingMoreComments] = useState(false);
+
   // Temporary AI descriptions for images.
   const [imageDescriptions, setImageDescriptions] = useState<
     Record<string, string>
@@ -253,76 +257,96 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
-  // Get comments from the backend.
-  const fetchComments = async () => {
+  // get comments from the backend.
+  const fetchComments = async (page = 1, loadMore = false) => {
+  if (loadMore) {
+    setLoadingMoreComments(true);
+  } else {
     setCommentsLoading(true);
-    setCommentsError("");
+  }
 
-    try {
-      const response = await apiFetch(`/posts/${postId}/comments`);
+  setCommentsError("");
 
-      if (!response.ok) {
-        throw new Error("Failed to load comments");
-      }
+  try {
+    const response = await apiFetch(
+      `/posts/${postId}/comments?page=${page}&limit=10`
+    );
 
-      const json = await response.json();
-      const data: BackendComment[] = Array.isArray(json) ? json : json.data;
-
-      const commentsWithLikes = await Promise.all(
-        data.map(async (comment) => {
-          const likes = await fetchCommentLikes(comment.id);
-
-          const repliesWithLikes = await Promise.all(
-            (comment.replies ?? []).map(async (reply) => {
-              const replyLikes = await fetchCommentLikes(reply.id);
-
-              return {
-                id: reply.id,
-                username: reply.user.username,
-                text: reply.content,
-                replies: [],
-                likesCount: replyLikes.count,
-                isLiked: replyLikes.isLiked,
-              };
-            })
-          );
-
-          return {
-            id: comment.id,
-            username: comment.user.username,
-            text: comment.content,
-            replies: repliesWithLikes,
-            likesCount: likes.count,
-            isLiked: likes.isLiked,
-          };
-        })
-      );
-
-      setComments(commentsWithLikes);
-
-      setCommentCount(
-        data.reduce(
-          (count, comment) =>
-            count + 1 + (comment.replies?.length ?? 0),
-          0
-        )
-      );
-    } catch (error) {
-      console.error("Error fetching comments:", error);
-      setCommentsError("Could not load comments.");
-    } finally {
-      setCommentsLoading(false);
+    if (!response.ok) {
+      throw new Error("Failed to load comments");
     }
-  };
 
+    const json = await response.json();
+    const data: BackendComment[] = json.data ?? [];
+
+    const commentsWithLikes = await Promise.all(
+      data.map(async (comment) => {
+        const likes = await fetchCommentLikes(comment.id);
+
+        const repliesWithLikes = await Promise.all(
+          (comment.replies ?? []).map(async (reply) => {
+            const replyLikes = await fetchCommentLikes(reply.id);
+
+            return {
+              id: reply.id,
+              username: reply.user.username,
+              text: reply.content,
+              replies: [],
+              likesCount: replyLikes.count,
+              isLiked: replyLikes.isLiked,
+            };
+          })
+        );
+
+        return {
+          id: comment.id,
+          username: comment.user.username,
+          text: comment.content,
+          replies: repliesWithLikes,
+          likesCount: likes.count,
+          isLiked: likes.isLiked,
+        };
+      })
+    );
+
+    if (loadMore) {
+      setComments((previous) => [
+        ...previous,
+        ...commentsWithLikes,
+      ]);
+    } else {
+      setComments(commentsWithLikes);
+    }
+
+    setCurrentCommentsPage(json.meta.page);
+    setTotalCommentsPages(json.meta.totalPages);
+
+  } catch (error) {
+    console.error("Error fetching comments:", error);
+    setCommentsError("Could not load comments.");
+  } finally {
+    setCommentsLoading(false);
+    setLoadingMoreComments(false);
+  }
+};
   const handleToggleComments = () => {
     const willOpen = !showComments;
     setShowComments(willOpen);
 
     if (willOpen) {
+      setCurrentCommentsPage(1);
       fetchComments();
     }
   };
+
+  const handleLoadMoreComments = () => {
+  if (
+    currentCommentsPage < totalCommentsPages &&
+    !loadingMoreComments
+  ) {
+    fetchComments(currentCommentsPage + 1, true);
+  }
+};
 
   // Create or remove a like in the database.
   const handleLike = async () => {
@@ -976,6 +1000,25 @@ export const PostCard: React.FC<PostCardProps> = ({
                 )}
               </div>
             ))}
+
+            {!commentsLoading &&
+            comments.length > 0 &&
+            currentCommentsPage < totalCommentsPages && (
+              <button
+                onClick={handleLoadMoreComments}
+                disabled={loadingMoreComments}
+                className="w-full py-2.5 rounded-xl bg-[#f8b50e] border border-[#f8b50e] text-[#0b0e12] font-semibold hover:bg-[#e5a500] disabled:opacity-50 flex items-center justify-center gap-2 transition-colors"
+              >
+                {loadingMoreComments ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    Loading...
+                  </>
+                ) : (
+                  "Load More"
+                )}
+              </button>
+            )}
 
             <div className="flex items-center gap-2 pt-2">
               <input
