@@ -1,3 +1,4 @@
+
 "use client";
 
 import { createContext, useContext, useState } from "react";
@@ -6,6 +7,8 @@ import type { Message } from "./chatTypes";
 
 export type ChatSummary = {
   id: string;
+  slotId: string;
+  createdAt: string;
   title: string;
   isActive: boolean;
   currentUserId: string;
@@ -18,7 +21,7 @@ export type ChatSummary = {
   lastMessage: {
     id: string;
     senderId: string;
-    content: string;
+    content: string | null;
     createdAt: string;
   } | null;
 };
@@ -29,6 +32,7 @@ type ChatContextType = {
   chats: ChatSummary[];
   messagesByChat: Record<string, Message[]>;
   setMessagesByChat: Dispatch<SetStateAction<Record<string, Message[]>>>;
+  updateChatLastMessage: (chatId: string, message: Message) => void;
   deletedChats: string[];
   setDeletedChats: Dispatch<SetStateAction<string[]>>;
   clearConversation: (chatId: string) => void;
@@ -36,7 +40,10 @@ type ChatContextType = {
 
 type ChatProviderProps = {
   children: React.ReactNode;
-  value: Omit<ChatContextType, "deletedChats" | "setDeletedChats">;
+  value: Omit<
+    ChatContextType,
+    "deletedChats" | "setDeletedChats"
+  >;
 };
 
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
@@ -66,6 +73,4 @@ export function useChat() {
 
   return context;
 }
-
-
 

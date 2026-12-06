@@ -58,14 +58,14 @@ const ChatSidebar = ({
       return true;
     })
     .sort((a, b) => {
-      const aDate = a.lastMessage
-        ? new Date(a.lastMessage.createdAt).getTime()
-        : 0;
-
-      const bDate = b.lastMessage
-        ? new Date(b.lastMessage.createdAt).getTime()
-        : 0;
-
+      const aDate = new Date(
+        a.lastMessage?.createdAt ?? a.createdAt
+      ).getTime();
+    
+      const bDate = new Date(
+        b.lastMessage?.createdAt ?? b.createdAt
+      ).getTime();
+    
       return bDate - aDate;
     });
 
@@ -211,6 +211,3 @@ const ChatSidebar = ({
 };
 
 export default ChatSidebar;
-
-
-
