@@ -43,6 +43,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    volumes:
+      - uploads_data:/app/uploads
     networks:
       - internal
 
@@ -74,6 +76,9 @@ services:
     networks:
       - internal
 
+volumes:
+  uploads_data:
+  
 networks:
   internal:
     driver: bridge

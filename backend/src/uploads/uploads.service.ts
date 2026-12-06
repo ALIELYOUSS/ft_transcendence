@@ -9,7 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 export class UploadsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  // checking file content, type and extension
+
   private async detectFile(file: Express.Multer.File) {
     if (!file || !file.buffer) {
       throw new BadRequestException('No file provided');
@@ -94,7 +94,7 @@ export class UploadsService {
     throw new BadRequestException('Unsupported file format');
   }
 
-  // save it on disk and create its database 
+  
   private async saveFile(
     file: Express.Multer.File,
     ownerId: string,
@@ -164,7 +164,7 @@ export class UploadsService {
     }
   }
 
-  // upload one img or avatar
+ 
   async saveImage(
     file: Express.Multer.File,
     type: string,
@@ -174,7 +174,7 @@ export class UploadsService {
       throw new BadRequestException('Invalid upload type');
     }
 
-    // keep the old img post upload
+  
     if (type === 'posts') {
       return this.saveFile(
         file,
@@ -185,7 +185,7 @@ export class UploadsService {
       );
     }
 
-    // get the uer's prev avatar 
+     
     const oldAvatars = await this.prisma.uploadedFile.findMany({
       where: {
         ownerId,
@@ -193,7 +193,6 @@ export class UploadsService {
       },
     });
 
-    // save the new avatar first
     const newAvatar = await this.saveFile(
       file,
       ownerId,
@@ -203,7 +202,7 @@ export class UploadsService {
     );
 
     try {
-      // update  usr avatar URL
+      
       await this.prisma.user.update({
         where: { id: ownerId },
         data: {
@@ -329,7 +328,7 @@ export class UploadsService {
     };
   }
 
-  // upload multiple images
+  // upload  img
   async savePostImages(
     files: Express.Multer.File[],
     ownerId: string,
@@ -339,9 +338,9 @@ export class UploadsService {
       return [];
     }
 
-    if (files.length > 10) {
+    if (files.length > 1) {
       throw new BadRequestException(
-        'You can upload a maximum of 10 images',
+        'A post can contain only one image',
       );
     }
 

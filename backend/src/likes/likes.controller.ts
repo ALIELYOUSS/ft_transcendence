@@ -1,4 +1,4 @@
-import { Controller,Get, Post, Delete, Param, UseGuards, Req, } from '@nestjs/common';
+import { Controller,Get, Post, Delete, Param,ParseUUIDPipe, UseGuards, Req, } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { LikesService } from './likes.service';
@@ -10,44 +10,34 @@ interface AuthenticatedRequest extends Request {
   };
 }
 
+
 @Controller('posts/:postId/likes')
 @UseGuards(JwtGuard)
 @ApiBearerAuth()
 export class LikesController {
-  constructor(
-    private readonly likesService: LikesService,
-  ) {}
+  constructor(private readonly likesService: LikesService) {}
 
   @Get()
   findAll(
-    @Param('postId') postId: string,
+    @Param('postId', ParseUUIDPipe) postId: string,
     @Req() request: AuthenticatedRequest,
   ) {
-    return this.likesService.findAll(
-      postId,
-      request.user.sub,
-    );
+    return this.likesService.findAll(postId, request.user.sub);
   }
 
   @Post()
   create(
-    @Param('postId') postId: string,
+    @Param('postId', ParseUUIDPipe) postId: string,
     @Req() request: AuthenticatedRequest,
   ) {
-    return this.likesService.create(
-      postId,
-      request.user.sub,
-    );
+    return this.likesService.create(postId, request.user.sub);
   }
 
   @Delete()
   remove(
-    @Param('postId') postId: string,
+    @Param('postId', ParseUUIDPipe) postId: string,
     @Req() request: AuthenticatedRequest,
   ) {
-    return this.likesService.remove(
-      postId,
-      request.user.sub,
-    );
+    return this.likesService.remove(postId, request.user.sub);
   }
 }

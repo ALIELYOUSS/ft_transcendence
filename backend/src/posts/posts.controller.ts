@@ -1,5 +1,4 @@
-import {Controller,Post,Get,Patch,Delete,Param,ParseUUIDPipe,Body,UseGuards,Req,UseInterceptors,
-  UploadedFiles,} from '@nestjs/common';
+import {Controller,Post,Get,Patch,Delete,Param,ParseUUIDPipe,Body,UseGuards,Req,UseInterceptors,UploadedFiles,Query,ValidationPipe,} from '@nestjs/common';
 
 
 import {
@@ -15,6 +14,7 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
+import { SearchPostsDto } from './dto/search-posts.dto';
 import { JwtGuard } from '../auth/guards/guards';
 
 interface AuthenticatedRequest extends Request {
@@ -29,31 +29,29 @@ interface AuthenticatedRequest extends Request {
 export class PostsController {
   constructor(private readonly postsService: PostsService) {}
 
-  @Post()
-  @ApiOperation({ summary: 'Create a post with multiple images' })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        content: {
-          type: 'string',
-        },
-        files: {
-          type: 'array',
-          items: {
-            type: 'string',
-            format: 'binary',
-          },
-        },
+
+@Post()
+@ApiOperation({ summary: 'Create a post with one image' })
+@ApiConsumes('multipart/form-data')
+@ApiBody({
+  schema: {
+    type: 'object',
+    properties: {
+      content: {
+        type: 'string',
       },
+      files: {
+        type: 'string',
+        format: 'binary',
+      },
+    },
     },
   })
   @UseInterceptors(
-    FilesInterceptor('files', 10, {
+    FilesInterceptor('files', 1, {
       limits: {
         fileSize: 5 * 1024 * 1024,
-        files: 5,
+        files: 1,
       },
     }),
   )
@@ -70,9 +68,15 @@ export class PostsController {
   }
 
   // get posts 
-  @Get()
-  findAll() {
-    return this.postsService.findAll();
+ @Get()
+  @ApiOperation({ summary: 'Search posts with filters, sorting and pagination' })
+  findAll(
+    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    query: SearchPostsDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.postsService.findAll(query,request.user.sub);
+  
   }
 
   // update a post
