@@ -1,12 +1,17 @@
-import { IsString, IsNotEmpty, IsUUID, MaxLength } from 'class-validator';
+import { IsString, IsUUID, MaxLength, IsOptional, IsArray, ArrayMaxSize, } from 'class-validator';
 
-export class SendChatMessageDto
-{
+export class SendChatMessageDto {
   @IsUUID()
   chatId: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  @MaxLength(500)
-  content: string;
+  @MaxLength(2000)
+  content?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  attachmentIds?: string[];
 }

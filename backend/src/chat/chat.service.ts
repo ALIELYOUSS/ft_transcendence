@@ -1,3 +1,4 @@
+
 import { Injectable, NotFoundException, ForbiddenException, ConflictException, Logger, BadRequestException } from '@nestjs/common';
 import { NotificationAction, NotificationType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -223,7 +224,13 @@ export class ChatService {
     },
   });
   }
-  async sendMessage(sendMessageDto: SendMessageDto, userId: string, chatId: string) {
+
+
+  async sendMessage(
+    sendMessageDto: SendMessageDto,
+    userId: string,
+    chatId: string,
+  ) {
     const result = await this.prisma.$transaction(async (tx) => {
       const chat = await tx.groupChat.findUnique({
         where: { id: chatId },
@@ -235,19 +242,24 @@ export class ChatService {
             },
           },
           participants: {
+            where: {
+              isDeleted: false,
+            },
             select: {
               userId: true,
             },
           },
         },
       });
-
-      if (!chat)
+    
+      if (!chat) {
         throw new NotFoundException('Chat not found');
-
-      if (!chat.isActive)
+      }
+    
+      if (!chat.isActive) {
         throw new ConflictException('This chat is closed');
-
+      }
+    
       const participant = await tx.groupChatParticipant.findUnique({
         where: {
           chatId_userId: {
@@ -256,29 +268,82 @@ export class ChatService {
           },
         },
       });
-
-      if (!participant)
-        throw new ForbiddenException('You are not a participant in this chat');
-
+    
+      if (!participant || participant.isDeleted) {
+        throw new ForbiddenException(
+          'You are not a participant in this chat',
+        );
+      }
+    
+      const attachmentIds = sendMessageDto.attachmentIds ?? [];
+    
+      if (
+        !sendMessageDto.content?.trim() &&
+        attachmentIds.length === 0
+      ) {
+        throw new BadRequestException(
+          'A message must contain text or an attachment',
+        );
+      }
+    
+      if (attachmentIds.length > 0) {
+        const attachments = await tx.uploadedFile.findMany({
+          where: {
+            id: {
+              in: attachmentIds,
+            },
+            ownerId: userId,
+            chatId,
+            purpose: 'CHAT',
+            messageId: null,
+          },
+          select: {
+            id: true,
+          },
+        });
+      
+        if (
+          attachments.length !== attachmentIds.length ||
+          new Set(attachmentIds).size !== attachmentIds.length
+        ) {
+          throw new BadRequestException(
+            'One or more attachments are invalid or already used',
+          );
+        }
+      }
+    
       const message = await tx.message.create({
         data: {
           chatId,
           senderId: userId,
-          content: sendMessageDto.content,
+          content: sendMessageDto.content?.trim() || null,
+          attachments: {
+            connect: attachmentIds.map((id) => ({ id })),
+          },
+        },
+        include: {
+          attachments: {
+            select: {
+              id: true,
+              originalName: true,
+              mimeType: true,
+              size: true,
+            },
+          },
         },
       });
-
+    
       const recipientIds = chat.participants
         .map((participant) => participant.userId)
         .filter((participantId) => participantId !== userId);
-
+    
       return {
         message,
         recipientIds,
         chatTitle: chat.slot.title,
       };
     });
-
+  
     const notificationResults = await Promise.allSettled(
       result.recipientIds.map((recipientId) =>
         this.notificationService.createNotification({
@@ -294,7 +359,7 @@ export class ChatService {
         }),
       ),
     );
-    
+  
     notificationResults.forEach((notificationResult) => {
       if (notificationResult.status === 'rejected') {
         this.logger.error(
@@ -305,17 +370,18 @@ export class ChatService {
         );
       }
     });
-
+  
     return result.message;
   }
 
+
   async getMessages(chatId: string, userId: string) {
     const participant = await this.findChatParticipant(chatId, userId);
-
-    if (!participant) {
+  
+    if (!participant || participant.isDeleted) {
       throw new ForbiddenException('You are not a participant in this chat');
     }
-
+  
     return this.prisma.message.findMany({
       where: {
         chatId,
@@ -325,6 +391,16 @@ export class ChatService {
       },
       orderBy: {
         createdAt: 'asc',
+      },
+      include: {
+        attachments: {
+          select: {
+            id: true,
+            originalName: true,
+            mimeType: true,
+            size: true,
+          },
+        },
       },
     });
   }
@@ -383,7 +459,9 @@ export class ChatService {
       },
       select: {
         id: true,
+        slotId: true,
         isActive: true,
+        createdAt: true,
         slot: {
           select: {
             title: true,
@@ -427,6 +505,8 @@ export class ChatService {
       
         return {
           id: chat.id,
+          slotId: chat.slotId,
+          createdAt: chat.createdAt,
           currentUserId: userId,
           title: chat.slot.title,
           isActive: chat.isActive,
@@ -441,12 +521,10 @@ export class ChatService {
         };
       })
       .sort((a, b) => {
-        const aDate = a.lastMessage?.createdAt.getTime() ?? 0;
-        const bDate = b.lastMessage?.createdAt.getTime() ?? 0;
+        const aDate = a.lastMessage?.createdAt.getTime() ?? a.createdAt.getTime();
+        const bDate = b.lastMessage?.createdAt.getTime() ?? b.createdAt.getTime();
+      
         return bDate - aDate;
       });
   }
 }
-
-
-
