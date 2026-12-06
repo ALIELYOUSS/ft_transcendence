@@ -279,7 +279,7 @@ export class UploadsService {
       where: { chatId_userId: { chatId: file.chatId, userId } },
     });
 
-    if (!participant) {
+    if (!participant || participant.isDeleted) {
       throw new ForbiddenException('You are not a member of this chat');
     }
 
