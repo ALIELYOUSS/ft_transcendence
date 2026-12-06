@@ -63,7 +63,7 @@ The root `.env` sets the database credentials and the public ports (`PUBLIC_URL`
 make up           # docker compose up -d (creates missing .env files first)
 ```
 
-Open **https://localhost** and accept the self-signed certificate once.
+Open **https://localhost**. Nginx serves `nginx/certs/localhost.pem` and `localhost-key.pem` if they exist (for example made with `mkcert localhost`), so the browser trusts the site; otherwise it uses a self-signed certificate that you accept once.
 
 | Command | Effect |
 |---|---|
@@ -348,6 +348,6 @@ The full justification, with diagrams of the lifecycle, the booking transaction 
 
 ## Known limitations
 
-- The TLS certificate is self-signed, so the browser shows a warning the first time.
+- Without a certificate in `nginx/certs`, the TLS certificate is self-signed, so the browser shows a warning the first time. The connection is still encrypted.
 - The AI features need a valid `GEMINI_API_KEY`; without it the backend does not start.
 - Slot visibility currently includes every user's Slots; limiting it to friends is prepared in the code but disabled.
