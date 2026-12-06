@@ -17,7 +17,6 @@ export function SignupFields() {
         placeholder="email@example.com"
         autoComplete="email"
       />
-      {/* Same rules as the backend (CreateAuthDto): 8 to 72 characters */}
       <PasswordInput
         id="password"
         placeholder="Minimum 8 characters"

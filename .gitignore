@@ -1,46 +1,40 @@
-# Local database data
 /data/
+
 TODO.md
 README_AUTH_DEPLOY_2FA.md
-README.md
-# Environment files (secrets): only the examples are committed
+*audit*.md
+*AUDIT*.md
+*audit*.html
 .env
 .env.*
 !.env.example
 !**/.env.example
 
-# Dependencies
 node_modules/
 
-# Build and generated output
 dist/
 .next/
 coverage/
 *.tsbuildinfo
 
-# Logs
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Docker and local runtime
 .docker/
 
-/backend/src/settings/profile
-
-
-# Editors and operating systems
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 
-# Certificates and keys (nginx creates its own at build time, see nginx/Dockerfile)
 *.pem
 *.key
 *.crt
 nginx/certs/
 
-# User uploaded files
+
+README.md
+/backend/src/settings/profile
 /backend/uploads/

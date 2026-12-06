@@ -1,30 +1,30 @@
 import { Module } from '@nestjs/common';
-import { AuthModule } from './auth/auth.module';
-import { BotModule } from './bot/bot.module.js';
-import { PrismaModule } from './prisma/prisma.module';
-import { SlotsModule } from './slots/slots.module';
-import { SettingsModule } from './settings/settings.module';
-import { ThrottlerModule } from '@nestjs/throttler';
 import { ConfigModule } from '@nestjs/config';
-import { ChatModule } from './chat/chat.module';
-import { NotificationModule } from './notifications/notification.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AuthModule } from './auth/auth.module';
+import googleConfig from './auth/google/google-oauth.config';
+import { BotModule } from './bot/bot.module.js';
+import { ChatModule } from './chat/chat.module';
 import { CommentsModule } from './comments/comments.module';
-import { LikesModule } from './likes/likes.module';
-import { PostsModule } from './posts/posts.module';
-import { UploadsModule } from './uploads/uploads.module';
-import { UsersModule } from './users/users.module';
 import { FriendsModule } from './friends/friends.module';
 import { ImageAnalysisModule } from './image-analysis/image-analysis.module.js';
-
+import { LikesModule } from './likes/likes.module';
+import { NotificationModule } from './notifications/notification.module';
+import { PostsModule } from './posts/posts.module';
+import { PrismaModule } from './prisma/prisma.module';
+import { SettingsModule } from './settings/settings.module';
+import { SlotsModule } from './slots/slots.module';
+import { UploadsModule } from './uploads/uploads.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, load: [googleConfig] }),
     EventEmitterModule.forRoot(),
-    ThrottlerModule.forRoot([{ ttl: 60000, limit: 10 }]), //maximum 10 requests in a 60-second time window. (for the bot rat limiting)
-    AuthModule,
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 10 }]),
     PrismaModule,
+    AuthModule,
     SlotsModule,
     SettingsModule,
     BotModule,
