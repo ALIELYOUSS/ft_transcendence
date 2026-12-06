@@ -20,6 +20,9 @@ server {
     listen 443 ssl;
     server_name localhost;
 
+    client_max_body_size 5M;
+
+
     # Self-signed certificate generated when the image is built (see nginx/Dockerfile).
     ssl_certificate     /etc/nginx/certs/nginx-selfsigned.crt;
     ssl_certificate_key /etc/nginx/certs/nginx-selfsigned.key;
@@ -44,7 +47,7 @@ server {
     location /uploads/ {
         proxy_pass http://backend:3001;
     }
-    
+
     location /api/ {
         proxy_pass http://backend:3001/;
     }
