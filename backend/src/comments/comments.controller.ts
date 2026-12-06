@@ -1,10 +1,12 @@
 
-import {Controller, Get, Post, Body, Param, BadRequestException, UseGuards, Req,
+import {Controller, Get, Post, Body, Param,ParseUUIDPipe, Query, UseGuards, Req,
 } from '@nestjs/common';
 import { ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { Request } from 'express';
 import { CommentsService } from './comments.service';
+import { ListCommentsDto } from './dto/list-comments.dto';
 import { JwtGuard } from '../auth/guards/guards';
+import { CreateCommentDto } from './dto/create-comment.dto';
 
 interface AuthenticatedRequest extends Request {
   user: {
@@ -13,52 +15,41 @@ interface AuthenticatedRequest extends Request {
 }
 
 @Controller('posts/:postId/comments')
+@UseGuards(JwtGuard)
+@ApiBearerAuth()
 export class CommentsController {
-  constructor(
-    private readonly commentsService: CommentsService,
-  ) {}
+  constructor(private readonly commentsService: CommentsService) {}
 
   @Get()
-  findAll(@Param('postId') postId: string) {
-    return this.commentsService.findAll(postId);
+  findAll(
+    @Param('postId', ParseUUIDPipe) postId: string,
+    @Query() query: ListCommentsDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.commentsService.findAll(postId, request.user.sub, query);
   }
 
   @Post()
-  @UseGuards(JwtGuard)
-  @ApiBearerAuth()
   @ApiBody({
     schema: {
       type: 'object',
       properties: {
-        content: {
-          type: 'string',
-        },
-        parentId: {
-          type: 'string',
-          format: 'uuid',
-          nullable: true,
-        },
+        content: { type: 'string', maxLength: 1000 },
+        parentId: { type: 'string', format: 'uuid', nullable: true },
       },
       required: ['content'],
     },
   })
   create(
-    @Param('postId') postId: string,
-    @Body('content') content: string,
-    @Body('parentId') parentId: string | undefined,
+    @Param('postId', ParseUUIDPipe) postId: string,
+    @Body() dto: CreateCommentDto,
     @Req() request: AuthenticatedRequest,
   ) {
-    if (!content || !content.trim()) {
-      throw new BadRequestException(
-        'Comment content is required',
-      );
-    }
-
     return this.commentsService.create(
       postId,
-      content,
+      dto.content,
       request.user.sub,
-      parentId,
+      dto.parentId,
     );
   }
 }

@@ -1,38 +1,65 @@
-import {Injectable,NotFoundException, BadRequestException,} from '@nestjs/common';
+import {Injectable,NotFoundException,BadRequestException,} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import {NotificationAction,NotificationType,} from '@prisma/client';
+import { NotificationAction, NotificationType } from '@prisma/client';
 import { NotificationService } from '../notifications/notification.service';
+import { BlocksService } from '../blocks/blocks.service';
+import { ListCommentsDto } from './dto/list-comments.dto';
 
 @Injectable()
 export class CommentsService {
-  constructor(private prisma: PrismaService, private readonly notificationService: NotificationService,) {}
+  constructor(
+    private prisma: PrismaService,
+    private readonly notificationService: NotificationService,
+    private readonly blocksService: BlocksService,
+  ) {}
 
-  async findAll(postId: string) {
+  async findAll(postId: string, userId: string, query: ListCommentsDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+
+
     const post = await this.prisma.post.findUnique({
       where: { id: postId },
     });
 
-    if (!post) {
+    const hiddenIds = await this.blocksService.getHiddenUserIds(userId);
+
+    if (!post || hiddenIds.includes(post.userId)) {
       throw new NotFoundException('Post not found');
     }
 
-    return this.prisma.comment.findMany({
-      where: { postId, parentId: null },
-      include: {
-        user: {
-          select: { id: true, username: true, avatarUrl: true },
-        },
-        replies: {
-          include: {
-            user: {
-              select: { id: true, username: true, avatarUrl: true },
-            },
+    const userSelect = {
+      select: { id: true, username: true, avatarUrl: true },
+    };
+
+    const where = {
+      postId,
+      parentId: null,
+      userId: { notIn: hiddenIds },
+    };
+
+    const [total, data] = await this.prisma.$transaction([
+      this.prisma.comment.count({ where }),
+      this.prisma.comment.findMany({
+        where,
+        include: {
+          user: userSelect,
+          replies: {
+            where: { userId: { notIn: hiddenIds } },
+            include: { user: userSelect },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           },
-          orderBy: { createdAt: 'asc' },
         },
-      },
-      orderBy: { createdAt: 'asc' },
-    });
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ]);
+
+    return {
+      data,
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
   }
 
   async create(
@@ -49,6 +76,15 @@ export class CommentsService {
       throw new NotFoundException('Post not found');
     }
 
+    // blocked users cannot comment on the post
+    await this.blocksService.assertNotBlocked(
+      userId,
+      [post.userId],
+      'Post not found',
+    );
+
+    let parentUserId: string | undefined;
+
     if (parentId) {
       const parent = await this.prisma.comment.findUnique({
         where: { id: parentId },
@@ -59,6 +95,15 @@ export class CommentsService {
           'Parent comment does not belong to this post',
         );
       }
+
+      // blocked users cannot reply to the comment
+      await this.blocksService.assertNotBlocked(
+        userId,
+        [parent.userId],
+        'Comment not found',
+      );
+
+      parentUserId = parent.userId;
     }
 
     const createdComment = await this.prisma.comment.create({
@@ -79,16 +124,8 @@ export class CommentsService {
       },
     });
 
-    const recipientId = parentId
-      ? (
-          await this.prisma.comment.findUnique({
-            where: { id: parentId },
-            select: { userId: true },
-          })
-        )?.userId
-      : post.userId;
+    const recipientId = parentId ? parentUserId : post.userId;
 
-   
     if (recipientId && recipientId !== userId) {
       await this.notificationService.createNotification({
         userId: recipientId,
@@ -108,8 +145,5 @@ export class CommentsService {
     }
 
     return createdComment;
-
-    
   }
 }
-

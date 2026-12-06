@@ -1,10 +1,12 @@
 import { Injectable, BadRequestException,NotFoundException,ForbiddenException,} from '@nestjs/common';
-
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadsService } from '../uploads/uploads.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { ImageAnalysisService } from '../image-analysis/image-analysis.service';
+
+import { SearchPostsDto } from './dto/search-posts.dto';
 
 
 @Injectable()
@@ -22,6 +24,12 @@ export class PostsService {
     files: Express.Multer.File[] = [],
   ) {
     const { content } = createPostDto;
+
+    if (files.length > 1) {
+      throw new BadRequestException(
+        'A post can contain only one image',
+      );
+    }
 
     if (!content?.trim() && files.length === 0) {
       throw new BadRequestException(
@@ -95,9 +103,54 @@ export class PostsService {
   }
 
   // get posts for usr
-  async findAll() {
-    const posts = await this.prisma.post.findMany({
-      orderBy: { createdAt: 'desc' },
+    async findAll(query: SearchPostsDto, userId: string) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const order = query.order ?? 'desc';
+    const blocks = await this.prisma.block.findMany({
+      where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
+      select: { blockerId: true, blockedId: true },
+    });
+    const blockedIds = blocks.map((block) =>
+      block.blockerId === userId ? block.blockedId : block.blockerId,
+    );
+
+
+
+    const where: Prisma.PostWhereInput = {
+       AND: [
+        { userId: { notIn: blockedIds } },
+        ...(query.authorId ? [{ userId: query.authorId }] : []),
+      ],
+      ...(query.q && {
+        OR: [
+          { content: { contains: query.q, mode: 'insensitive' } },
+          { caption: { contains: query.q, mode: 'insensitive' } },
+        ],
+      }),
+      ...((query.from || query.to) && {
+        createdAt: {
+          ...(query.from && { gte: new Date(query.from) }),
+          ...(query.to && { lte: new Date(query.to) }),
+        },
+      }),
+      ...(query.hasImage === 'true' && { images: { some: {} } }),
+    };
+
+    const primaryOrder: Prisma.PostOrderByWithRelationInput =
+      query.sort === 'likes'
+        ? { likes: { _count: order } }
+        : query.sort === 'comments'
+          ? { comments: { _count: order } }
+          : { createdAt: order };
+
+    const [total, posts] = await this.prisma.$transaction([
+      this.prisma.post.count({ where }),
+      this.prisma.post.findMany({
+        where,
+        orderBy: [primaryOrder, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
       include: {
         user: {
           select: {
@@ -122,14 +175,18 @@ export class PostsService {
           },
         },
       },
-    });
+    }),
+  ]);
 
-    return posts.map(({ images, ...post }) => ({...post,
+    const data = posts.map(({ images, ...post }) => ({...post,
       images: images.map(({ storageKey, ...image }) => ({
         ...image,
         fileUrl: `/uploads/${storageKey}`,
       })),
     }));
+    return {
+      data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
   }
 
   // update a post

@@ -1,12 +1,16 @@
-
-import {Injectable, NotFoundException,} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import {NotificationAction,NotificationType,} from '@prisma/client';
+import { NotificationAction, NotificationType } from '@prisma/client';
 import { NotificationService } from '../notifications/notification.service';
+import { BlocksService } from '../blocks/blocks.service';
 
 @Injectable()
 export class LikesService {
-  constructor(private prisma: PrismaService,private readonly notificationService: NotificationService,) {}
+  constructor(
+    private prisma: PrismaService,
+    private readonly notificationService: NotificationService,
+    private readonly blocksService: BlocksService,
+  ) {}
 
   async findAll(postId: string, userId: string) {
     const post = await this.prisma.post.findUnique({
@@ -22,12 +26,7 @@ export class LikesService {
     });
 
     const userLike = await this.prisma.like.findUnique({
-      where: {
-        userId_postId: {
-          userId,
-          postId,
-        },
-      },
+      where: { userId_postId: { userId, postId } },
     });
 
     return {
@@ -36,64 +35,54 @@ export class LikesService {
     };
   }
 
- async create(postId: string, userId: string) {
-  const post = await this.prisma.post.findUnique({
-    where: { id: postId },
-  });
+  async create(postId: string, userId: string) {
+    const post = await this.prisma.post.findUnique({
+      where: { id: postId },
+    });
 
-  if (!post) {
-    throw new NotFoundException('Post not found');
-  }
+    if (!post) {
+      throw new NotFoundException('Post not found');
+    }
 
-  const existingLike = await this.prisma.like.findUnique({
-    where: {
-      userId_postId: {
-        userId,
-        postId,
-      },
-    },
-  });
-
-  const like = await this.prisma.like.upsert({
-    where: {
-      userId_postId: {
-        userId,
-        postId,
-      },
-    },
-    update: {},
-    create: {
+    // blocked users cannot like the post
+    await this.blocksService.assertNotBlocked(
       userId,
-      postId,
-    },
-    include: {
-      user: {
-        select: {
-          id: true,
-          username: true,
-          avatarUrl: true,
+      [post.userId],
+      'Post not found',
+    );
+
+    const existingLike = await this.prisma.like.findUnique({
+      where: { userId_postId: { userId, postId } },
+    });
+
+    const like = await this.prisma.like.upsert({
+      where: { userId_postId: { userId, postId } },
+      update: {},
+      create: { userId, postId },
+      include: {
+        user: {
+          select: { id: true, username: true, avatarUrl: true },
         },
       },
-    },
-  });
-
-  if (!existingLike && post.userId !== userId) {
-    await this.notificationService.createNotification({
-      userId: post.userId,
-      actorId: userId,
-      type: NotificationType.LIKE,
-      action: NotificationAction.CREATED,
-      title: 'New like',
-      message: 'Someone liked your post.',
-      data: {
-        postId,
-        likeId: like.id,
-      },
     });
-  }
 
-  return like;
-}
+    if (!existingLike && post.userId !== userId) {
+      await this.notificationService.createNotification({
+        userId: post.userId,
+        actorId: userId,
+        type: NotificationType.LIKE,
+        action: NotificationAction.CREATED,
+        title: 'New like',
+        message: 'Someone liked your post.',
+        data: {
+          postId,
+          likeId: like.id,
+        },
+      });
+    }
+
+    return like;
+  }
 
   async remove(postId: string, userId: string) {
     const post = await this.prisma.post.findUnique({
@@ -105,10 +94,7 @@ export class LikesService {
     }
 
     await this.prisma.like.deleteMany({
-      where: {
-        userId,
-        postId,
-      },
+      where: { userId, postId },
     });
 
     const count = await this.prisma.like.count({
@@ -136,12 +122,7 @@ export class LikesService {
     });
 
     const userLike = await this.prisma.commentLike.findUnique({
-      where: {
-        userId_commentId: {
-          userId,
-          commentId,
-        },
-      },
+      where: { userId_commentId: { userId, commentId } },
     });
 
     return {
@@ -153,6 +134,7 @@ export class LikesService {
   async createCommentLike(commentId: string, userId: string) {
     const comment = await this.prisma.comment.findUnique({
       where: { id: commentId },
+      include: { post: { select: { userId: true } } },
     });
 
     if (!comment) {
@@ -160,29 +142,24 @@ export class LikesService {
     }
 
     const existingLike = await this.prisma.commentLike.findUnique({
-  where: {
-    userId_commentId: {
-      userId,
-      commentId,
-    },
-  },
-});
+      where: { userId_commentId: { userId, commentId } },
+    });
 
     if (existingLike) {
+      // unliking is always allowed, even if a block was created later
       await this.prisma.commentLike.delete({
-        where: {
-          userId_commentId: {
-            userId,
-            commentId,
-          },
-        },
+        where: { userId_commentId: { userId, commentId } },
       });
     } else {
+      // blocked users cannot like the comment (or a comment on a post they cannot see)
+      await this.blocksService.assertNotBlocked(
+        userId,
+        [comment.userId, comment.post.userId],
+        'Comment not found',
+      );
+
       await this.prisma.commentLike.create({
-        data: {
-          userId,
-          commentId,
-        },
+        data: { userId, commentId },
       });
 
       if (comment.userId !== userId) {
@@ -224,10 +201,7 @@ export class LikesService {
     }
 
     await this.prisma.commentLike.deleteMany({
-      where: {
-        userId,
-        commentId,
-      },
+      where: { userId, commentId },
     });
 
     const count = await this.prisma.commentLike.count({
@@ -241,4 +215,3 @@ export class LikesService {
     };
   }
 }
-

@@ -34,15 +34,18 @@ export const DiscoverPeople: React.FC = () => {
       try {
         setLoading(true);
         setError("");
-        const response = await apiFetch("/users/discover");
+        const response = await apiFetch("/users/discover?limit=5");
 
         if (!response.ok) {
           throw new Error(`Failed to load people (${response.status})`);
         }
 
-        const data: DiscoverApiUser[] = await response.json();
+        const result = await response.json();
+        const data: DiscoverApiUser[] = Array.isArray(result)
+          ? result
+          : (result.data ?? []);
         if (active) {
-          setUsers(Array.isArray(data) ? data.slice(0, 5) : []);
+            setUsers(data.slice(0, 5));
         }
       } catch (err) {
         if (active) {

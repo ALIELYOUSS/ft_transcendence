@@ -23,7 +23,7 @@ export function DiscoverSearch({
           type="text"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search by name, @username, or interests (e.g. #hiking, #film)..."
+          placeholder="Search by name or bio..."
           className="w-full bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400"
         />
         {search && (
@@ -36,21 +36,11 @@ export function DiscoverSearch({
             <X className="h-4 w-4" />
           </button>
         )}
-        <button
-          type="button"
-          onClick={onToggleExtraFilters}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-semibold text-gray-700 transition hover:bg-amber-50 hover:text-amber-800"
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-          Filters
-        </button>
       </div>
 
-      {showExtraFilters && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-2.5 text-center text-xs text-gray-600">
-          Results are automatically ranked by same city first, nearby within 100 km second, and shared interests count.
-        </div>
-      )}
+      <p className="text-center text-xs text-gray-500">
+        Results are ranked by same city first, nearby within 100 km second, then shared interests.
+      </p>
     </div>
   );
 }

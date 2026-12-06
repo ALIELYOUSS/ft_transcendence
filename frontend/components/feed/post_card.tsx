@@ -53,6 +53,7 @@ interface PostCardProps {
   images?: string[];
   tags: string[];
   username: string;
+  createdAt: string;
   initialLikes: number;
   initialComments: number;
   isOwner: boolean;
@@ -66,6 +67,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   images = [],
   tags = [],
   username,
+  createdAt,
   initialLikes,
   initialComments,
   isOwner,
@@ -263,7 +265,8 @@ export const PostCard: React.FC<PostCardProps> = ({
         throw new Error("Failed to load comments");
       }
 
-      const data: BackendComment[] = await response.json();
+      const json = await response.json();
+      const data: BackendComment[] = Array.isArray(json) ? json : json.data;
 
       const commentsWithLikes = await Promise.all(
         data.map(async (comment) => {
@@ -602,6 +605,17 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
+
+
+  const postDate = new Date(createdAt);
+
+  const formattedDate = Number.isNaN(postDate.getTime())
+    ? ""
+    : new Intl.DateTimeFormat(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(postDate);
+
   return (
     <div className="w-full bg-white text-gray-900 rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
       {/* header */}
@@ -613,6 +627,11 @@ export const PostCard: React.FC<PostCardProps> = ({
 
           <div>
             <p className="font-bold text-sm">{username}</p>
+            {formattedDate && (
+              <p className="text-xs text-gray-500 mt-0.5">
+                {formattedDate}
+              </p>
+            )}
           </div>
         </div>
 
@@ -671,6 +690,7 @@ export const PostCard: React.FC<PostCardProps> = ({
 
       {/* post images and AI recognition */}
       {displayedImages.length > 0 && (
+
         <div
           className={`grid gap-2 ${
             displayedImages.length === 1 ? "grid-cols-1" : "grid-cols-2"
@@ -768,8 +788,10 @@ export const PostCard: React.FC<PostCardProps> = ({
               </div>
             );
           })}
+
         </div>
       )}
+      
 
       {/* caption when there is no image */}
       {displayedImages.length === 0 && currentCaption && (

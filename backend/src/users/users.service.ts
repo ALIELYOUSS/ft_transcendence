@@ -1,10 +1,8 @@
-import {
-  Injectable,
-  NotFoundException,
-  ForbiddenException,
-} from '@nestjs/common';
+import {Injectable, NotFoundException, ForbiddenException,} from '@nestjs/common';
 import { FriendStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { Prisma } from '@prisma/client';
+import { SearchUsersDto } from './dto/search-users.dto';
 
 const NEARBY_DISTANCE_KM = 100;
 
@@ -59,7 +57,13 @@ export class UsersService {
     return earthRadius * c;
   }
 
-  async discover(userId: string) {
+  async discover(userId: string, query: SearchUsersDto = {}) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const empty = {
+      data: [],
+      meta: { total: 0, page, limit, totalPages: 0 },
+    };
     const currentUser = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -75,13 +79,13 @@ export class UsersService {
     });
 
     if (!currentUser) {
-      return [];
+      return empty;
     }
 
     const currentLocation = this.parseLocation(currentUser.location);
 
     if (!currentLocation || currentUser.interests.length === 0) {
-      return [];
+      return empty;
     }
 
     const interestNames = currentUser.interests.map(
@@ -140,18 +144,29 @@ export class UsersService {
       relationByOtherUserId.set(otherId, 'BLOCKED');
     }
 
+    
+    const filterInterests = query.interests?.length
+      ? query.interests.filter((name) => interestNames.includes(name))
+      : interestNames;
+
+    if (filterInterests.length === 0) {
+      return empty;
+    }
+
+    const where: Prisma.UserWhereInput = {
+      id: { not: userId },
+      location: { not: null },
+      interests: { some: { name: { in: filterInterests } } },
+      ...(query.q && {
+        OR: [
+          { username: { contains: query.q, mode: 'insensitive' } },
+          { bio: { contains: query.q, mode: 'insensitive' } },
+        ],
+      }),
+    };
+
     const candidates = await this.prisma.user.findMany({
-      where: {
-        id: { not: userId },
-        location: { not: null },
-        interests: {
-          some: {
-            name: {
-              in: interestNames,
-            },
-          },
-        },
-      },
+      where,
       select: {
         id: true,
         username: true,
@@ -229,15 +244,29 @@ export class UsersService {
       });
     }
 
-    results.sort((a, b) => {
-      if (a.locationPriority !== b.locationPriority) {
-        return a.locationPriority - b.locationPriority;
-      }
+    const direction = query.order === 'desc' ? -1 : 1;
 
-      return b.sharedInterestsCount - a.sharedInterestsCount;
-    });
+    if (query.sort === 'username') {
+      results.sort(
+        (a, b) => direction * a.username.localeCompare(b.username),
+      );
+    } else {
+      results.sort((a, b) => {
+        if (a.locationPriority !== b.locationPriority) {
+          return a.locationPriority - b.locationPriority;
+        }
 
-    return results;
+        return b.sharedInterestsCount - a.sharedInterestsCount;
+      });
+    }
+
+    const total = results.length;
+    const data = results.slice((page - 1) * limit, page * limit);
+
+    return {
+      data,
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
   }
 
   async getPublicProfile(userId: string, currentUserId: string) {
