@@ -1,7 +1,5 @@
-
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
-
 
 @Injectable()
 export class UserContextService {
@@ -15,8 +13,6 @@ export class UserContextService {
       select: {
         username: true,
         bio: true,
-        latitude: true,
-        longitude: true,
         interests: {
           select: {
             name: true,
@@ -45,10 +41,7 @@ export class UserContextService {
 
   async getSocialContext(userId: string) {
     const empty = {
-      friends: [],
       openSlots: [],
-      mySlots: [],
-      topFriendInterests: [],
       userInterests: [],
     };
 
@@ -100,22 +93,22 @@ export class UserContextService {
     const slotRows = await this.prisma.slot.findMany({
       where: {
         hostId: {
-          in: friendIds,
+          in: friendIds, // match one of the friends
         },
         status: 'OPEN',
         expiresAt: {
-          gt: now,
+          gt: now,  //greater than
         },
         participants: {
           none: {
-            userId,
+            userId, // my user shoudnt be a prticipant
           },
         },
       },
       select: {
         id: true,
         title: true,
-        location: true,
+        locationName: true,
         capacityTarget: true,
         expiresAt: true,
         host: {
@@ -130,7 +123,7 @@ export class UserContextService {
         },
       },
       orderBy: {
-        expiresAt: 'asc',
+        expiresAt: 'asc', //ascending order (slots expiring soonest appear first)
       },
       take: 50,
     });
@@ -145,18 +138,15 @@ export class UserContextService {
         return {
           id: slot.id,
           title: slot.title,
-          location: slot.location,
+          location: slot.locationName,
           hostName: slot.host.username,
           spotsLeft,
           expiresAt: slot.expiresAt,
-
-          distanceKm: null,
         };
       })
       .filter((slot) => slot.spotsLeft > 0);
 
     return {
-      ...empty,
       userInterests,
       openSlots,
     };
