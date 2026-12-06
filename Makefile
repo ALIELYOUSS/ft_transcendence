@@ -1,10 +1,11 @@
-COMPOSE  := docker compose
-PROJECT  := $(shell basename "$(CURDIR)" | tr '[:upper:]' '[:lower:]')
+COMPOSE   := docker compose
+PROJECT   := $(shell basename "$(CURDIR)" | tr '[:upper:]' '[:lower:]')
+DB_VOLUME := $(PROJECT)_db_data
 ENV_FILES := .env backend/.env
 
 .DEFAULT_GOAL := help
 
-.PHONY: help env up down build ps logs rmi net re
+.PHONY: help env up down build ps logs rmi net re dbreset
 
 help:
 	@echo "WeMeet - Docker commands"
@@ -17,6 +18,7 @@ help:
 	@echo "  make rmi     stop the project and remove all its images"
 	@echo "  make net     remove the project's Docker networks"
 	@echo "  make re      down, rebuild and start again"
+	@echo "  make dbreset delete the database volume and start on a fresh database"
 	@echo "  make env     create missing .env files from the examples"
 
 env: $(ENV_FILES)
@@ -57,3 +59,11 @@ net:
 	if [ -n "$$networks" ]; then docker network rm $$networks; else echo "No $(PROJECT) networks to remove"; fi
 
 re: down build
+
+dbreset: env
+	@printf "This deletes every row in the $(DB_VOLUME) volume. Continue? [y/N] "; \
+	read answer; [ "$$answer" = "y" ] || [ "$$answer" = "Y" ] || { echo "Cancelled"; exit 1; }
+	$(COMPOSE) down
+	@if docker volume inspect $(DB_VOLUME) >/dev/null 2>&1; then docker volume rm $(DB_VOLUME); else echo "No $(DB_VOLUME) volume to remove"; fi
+	$(COMPOSE) up -d --build
+	@echo "Fresh database ready: migrations run when the backend starts"
