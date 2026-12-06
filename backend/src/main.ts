@@ -1,38 +1,40 @@
-import { join } from 'path';
-import { static as serveStatic } from 'express';
-import { NestFactory } from '@nestjs/core';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
-import cookieParser from 'cookie-parser';
 import 'dotenv/config';
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
+import { static as serveStatic, type Response } from 'express';
+import { join } from 'path';
+import { AppModule } from './app.module';
 
-async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
- const staticOptions = {
-    setHeaders: (res: any) => {
-      res.setHeader('X-Content-Type-Options', 'nosniff');
-    },
-  };
-  app.use('/uploads/posts', serveStatic(join(process.cwd(), 'uploads', 'posts'), staticOptions));
-  app.use('/uploads/avatars', serveStatic(join(process.cwd(), 'uploads', 'avatars'), staticOptions));
+const staticOptions = {
+  setHeaders: (res: Response) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+};
 
-  const swaggerConfig = new DocumentBuilder()
+function setupSwagger(app: NestExpressApplication) {
+  const config = new DocumentBuilder()
     .setTitle('wemeet API')
     .setDescription('API documentation for the wemeet platform')
     .setVersion('0.1')
     .build();
+  SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, config));
+}
 
-  const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('docs', app, swaggerDocument);
+async function bootstrap() {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    })
-  );
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+
+  app.use('/uploads/posts', serveStatic(join(process.cwd(), 'uploads', 'posts'), staticOptions));
+  app.use('/uploads/avatars', serveStatic(join(process.cwd(), 'uploads', 'avatars'), staticOptions));
+
+  if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true') {
+    setupSwagger(app);
+  }
+
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
 
   app.enableCors({
     origin: process.env.FRONTEND_URL ?? 'http://localhost:3000',
@@ -44,4 +46,5 @@ async function bootstrap() {
   app.use(cookieParser());
   await app.listen(process.env.PORT ?? 3001);
 }
+
 void bootstrap();

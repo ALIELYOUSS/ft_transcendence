@@ -4,8 +4,6 @@ services:
     restart: always
     volumes:
       - db_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
@@ -16,33 +14,37 @@ services:
       timeout: 5s
       retries: 10
     networks:
-      - bridge
+      - internal
 
   adminer:
     image: adminer:4
     restart: always
     ports:
-      - "8080:8080"
+      - "127.0.0.1:${ADMINER_PORT:-8080}:8080"
+    depends_on:
+      - db
     networks:
-      - bridge
+      - internal
 
   backend:
     build:
       context: ./backend
     restart: unless-stopped
-    environment:
-      PORT: 3001
-      DATABASE_URL: postgresql://${POSTGRES_USER:?POSTGRES_USER is required}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/${POSTGRES_DB:?POSTGRES_DB is required}
-      FRONTEND_URL: https://localhost
     env_file:
       - ./backend/.env
-    ports:
-      - "3001:3001"
+    environment:
+      PORT: 3001
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      FRONTEND_URL: ${PUBLIC_URL:-https://localhost}
+      GOOGLE_CALLBACK_URL: ${PUBLIC_URL:-https://localhost}/api/auth/google/callback
+    volumes:
+      - uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
     networks:
-      - bridge
+      - internal
 
   frontend:
     build:
@@ -50,12 +52,10 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
-    ports:
-      - "3000:3000"
     depends_on:
       - backend
     networks:
-      - bridge
+      - internal
 
   nginx:
     build:
@@ -70,11 +70,12 @@ services:
       - frontend
       - backend
     networks:
-      - bridge
+      - internal
 
 networks:
-  bridge:
+  internal:
     driver: bridge
 
 volumes:
   db_data:
+  uploads:
