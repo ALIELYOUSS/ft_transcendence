@@ -1,0 +1,59 @@
+COMPOSE  := docker compose
+PROJECT  := $(shell basename "$(CURDIR)" | tr '[:upper:]' '[:lower:]')
+ENV_FILES := .env backend/.env
+
+.DEFAULT_GOAL := help
+
+.PHONY: help env up down build ps logs rmi net re
+
+help:
+	@echo "WeMeet - Docker commands"
+	@echo ""
+	@echo "  make up      start every service in the background"
+	@echo "  make down    stop and remove the containers"
+	@echo "  make build   rebuild the images and restart the services"
+	@echo "  make ps      list the running containers"
+	@echo "  make logs    follow the logs of every service"
+	@echo "  make rmi     stop the project and remove all its images"
+	@echo "  make net     remove the project's Docker networks"
+	@echo "  make re      down, rebuild and start again"
+	@echo "  make env     create missing .env files from the examples"
+
+env: $(ENV_FILES)
+
+.env:
+	@cp .env.example .env
+	@sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$$(openssl rand -hex 16)/" .env
+	@echo "Created .env with a random database password"
+
+backend/.env:
+	@cp backend/.env.example backend/.env
+	@sed -i "s/^ACCESS_TOKEN_SECRET=.*/ACCESS_TOKEN_SECRET=$$(openssl rand -hex 32)/" backend/.env
+	@sed -i "s/^REFRESH_TOKEN_SECRET=.*/REFRESH_TOKEN_SECRET=$$(openssl rand -hex 32)/" backend/.env
+	@echo "Created backend/.env with random token secrets (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)"
+
+up: env
+	$(COMPOSE) up -d
+	@echo "WeMeet is running at https://localhost"
+
+down:
+	$(COMPOSE) down
+
+build: env
+	$(COMPOSE) build
+	$(COMPOSE) up -d --force-recreate
+
+ps:
+	docker ps
+
+logs:
+	$(COMPOSE) logs -f
+
+rmi:
+	$(COMPOSE) down --rmi all --remove-orphans
+
+net:
+	@networks="$$(docker network ls -q --filter label=com.docker.compose.project=$(PROJECT))"; \
+	if [ -n "$$networks" ]; then docker network rm $$networks; else echo "No $(PROJECT) networks to remove"; fi
+
+re: down build
