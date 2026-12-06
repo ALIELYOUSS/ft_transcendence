@@ -15,6 +15,7 @@ interface BackendPost {
   id: string;
   content: string | null;
   imageUrl: string | null;
+  tags: string[];
   images?: BackendPostImage[];
   createdAt: string;
   user: {
@@ -98,6 +99,7 @@ export function Feed() {
     setPosts((previousPosts) => [
       {
         ...newPost,
+        tags: newPost.tags ?? [],
         _count: {
           likes: newPost._count?.likes ?? 0,
           comments: newPost._count?.comments ?? 0,
@@ -143,6 +145,7 @@ export function Feed() {
                 caption={post.content ?? ""}
                 imageUrl={post.imageUrl}
                 images={post.images?.map((image) => image.fileUrl) ?? []}
+                tags={post.tags ?? []}
                 username={post.user.username}
                 initialLikes={post._count?.likes ?? 0}
                 initialComments={post._count?.comments ?? 0}
