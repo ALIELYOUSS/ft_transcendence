@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import { WeekDayCalendar } from "@/components/slot/week-day-calendar";
 
 export default function Home() {
@@ -7,7 +8,9 @@ export default function Home() {
     <div className="min-w-0 flex-1">
       <div className="rounded-[24px] bg-[#f8f8f6] p-4 shadow-inner">
         <div className="rounded-[20px] border border-[#ece5dc] bg-white p-3">
-          <WeekDayCalendar />
+          <Suspense fallback={<p className="p-4 text-sm text-gray-500">Loading calendar...</p>}>
+            <WeekDayCalendar />
+          </Suspense>
         </div>
       </div>
     </div>
