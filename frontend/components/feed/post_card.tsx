@@ -1,9 +1,24 @@
+
 "use client";
 
 import React, { useEffect, useState } from "react";
-import {Heart,MessageCircle,Send,MoreHorizontal,User,Pencil,Trash2,X,Copy,} from "lucide-react";
+import {
+  Heart,
+  MessageCircle,
+  Send,
+  MoreHorizontal,
+  User,
+  Pencil,
+  Trash2,
+  X,
+  Copy,
+  Tags,
+  ChevronDown,
+  Sparkles,
+  Loader2,
+} from "lucide-react";
 import { Comment } from "./comment";
-import { apiFetch } from "@/lib/auth";
+import { apiFetch, recognizeImage } from "@/lib/auth";
 
 interface CommentData {
   id: string;
@@ -36,6 +51,7 @@ interface PostCardProps {
   caption: string;
   imageUrl: string | null;
   images?: string[];
+  tags: string[];
   username: string;
   initialLikes: number;
   initialComments: number;
@@ -48,6 +64,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   caption,
   imageUrl,
   images = [],
+  tags = [],
   username,
   initialLikes,
   initialComments,
@@ -60,6 +77,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   });
   const [likesLoading, setLikesLoading] = useState(false);
   const [showComments, setShowComments] = useState(false);
+  const [showTags, setShowTags] = useState(false);
   const [comments, setComments] = useState<CommentData[]>([]);
   const [commentCount, setCommentCount] = useState(initialComments);
   const [commentsLoading, setCommentsLoading] = useState(false);
@@ -77,10 +95,9 @@ export const PostCard: React.FC<PostCardProps> = ({
   const [shareUrl, setShareUrl] = useState("");
 
   const [showMenu, setShowMenu] = useState(false);
-  
+
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  
 
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -90,10 +107,25 @@ export const PostCard: React.FC<PostCardProps> = ({
   const [editing, setEditing] = useState(false);
   const [editError, setEditError] = useState("");
 
-  // the backend already returns a relative URL like /uploads/xxx.jpg
+  // Temporary AI descriptions for images.
+  const [imageDescriptions, setImageDescriptions] = useState<
+    Record<string, string>
+  >({});
+
+  // Controls whether each description is visible.
+  const [visibleDescriptions, setVisibleDescriptions] = useState<
+    Record<string, boolean>
+  >({});
+
+  const [analyzingImage, setAnalyzingImage] = useState<string | null>(null);
+  const [recognitionError, setRecognitionError] = useState<
+    Record<string, string>
+  >({});
+
   const displayedImages =
     images.length > 0 ? images : imageUrl ? [imageUrl] : [];
-  // get  likes count and the current user's like status.
+
+  // Get likes count and current user's like status.
   useEffect(() => {
     const fetchLikes = async () => {
       try {
@@ -110,7 +142,98 @@ export const PostCard: React.FC<PostCardProps> = ({
     fetchLikes();
   }, [postId]);
 
-  // get likes count  for a comment or reply.
+  // Recognize an image, or show its existing description.
+  const handleRecognizeImage = async (imageUrl: string) => {
+    if (analyzingImage) return;
+
+    // A description already exists: show it without calling the AI again.
+    if (imageDescriptions[imageUrl]) {
+      setVisibleDescriptions((previous) => ({
+        ...previous,
+        [imageUrl]: true,
+      }));
+      return;
+    }
+
+    setAnalyzingImage(imageUrl);
+
+    setRecognitionError((previous) => {
+      const updated = { ...previous };
+      delete updated[imageUrl];
+      return updated;
+    });
+
+    try {
+      const imageResponse = await apiFetch(imageUrl);
+
+      if (!imageResponse.ok) {
+        throw new Error("Could not load this image.");
+      }
+
+      const blob = await imageResponse.blob();
+
+      const file = new File(
+        [blob],
+        imageUrl.split("/").pop() || "post-image.jpg",
+        { type: blob.type || "image/jpeg" }
+      );
+
+      const description = await recognizeImage(file);
+
+      setImageDescriptions((previous) => ({
+        ...previous,
+        [imageUrl]: description,
+      }));
+
+      setVisibleDescriptions((previous) => ({
+        ...previous,
+        [imageUrl]: true,
+      }));
+    } catch (error) {
+      console.error("Image recognition error:", error);
+
+      setRecognitionError((previous) => ({
+        ...previous,
+        [imageUrl]:
+          error instanceof Error
+            ? error.message
+            : "Could not recognize this image. Please try again.",
+      }));
+    } finally {
+      setAnalyzingImage(null);
+    }
+  };
+
+  // Hide a description without deleting it.
+  const handleHideDescription = (imageUrl: string) => {
+    setVisibleDescriptions((previous) => ({
+      ...previous,
+      [imageUrl]: false,
+    }));
+  };
+
+  // Completely remove the temporary description.
+  const handleRemoveDescription = (imageUrl: string) => {
+    setImageDescriptions((previous) => {
+      const updated = { ...previous };
+      delete updated[imageUrl];
+      return updated;
+    });
+
+    setVisibleDescriptions((previous) => {
+      const updated = { ...previous };
+      delete updated[imageUrl];
+      return updated;
+    });
+
+    setRecognitionError((previous) => {
+      const updated = { ...previous };
+      delete updated[imageUrl];
+      return updated;
+    });
+  };
+
+  // Get likes count for a comment or reply.
   const fetchCommentLikes = async (
     commentId: string
   ): Promise<LikesResponse> => {
@@ -128,7 +251,7 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
-  // get comments from the backend.
+  // Get comments from the backend.
   const fetchComments = async () => {
     setCommentsLoading(true);
     setCommentsError("");
@@ -198,7 +321,7 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
-  // create or remove a like in the database.
+  // Create or remove a like in the database.
   const handleLike = async () => {
     if (likesLoading) return;
 
@@ -234,11 +357,10 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
-  // Like or unlike a comment or a reply.
+  // Like or unlike a comment or reply.
   const handleCommentLike = async (commentId: string) => {
     if (likingCommentId !== null) return;
 
-    // find the comment or reply in the current comments state.
     const parentComment = comments.find(
       (comment) =>
         comment.id === commentId ||
@@ -247,7 +369,6 @@ export const PostCard: React.FC<PostCardProps> = ({
 
     if (!parentComment) return;
 
-    // determine whether the target is a root comment or a reply.
     const target =
       parentComment.id === commentId
         ? parentComment
@@ -271,7 +392,6 @@ export const PostCard: React.FC<PostCardProps> = ({
 
       const data: LikesResponse = await response.json();
 
-      // update the correct comment or reply without replacing the whole list.
       setComments((previous) =>
         previous.map((comment) => {
           if (comment.id === commentId) {
@@ -304,7 +424,7 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
-  // create a comment in the database.
+  // Create a comment in the database.
   const handleAddComment = async () => {
     const content = newComment.trim();
 
@@ -348,7 +468,7 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
-  // create a reply in the database.
+  // Create a reply in the database.
   const handleAddReply = async () => {
     const content = replyContent.trim();
 
@@ -404,7 +524,6 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
-
   const handleShare = () => {
     const url = `${window.location.origin}/feed?post=${encodeURIComponent(postId)}`;
 
@@ -457,7 +576,7 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
-  // delete the post from the backend.
+  // Delete the post from the backend.
   const handleDelete = async () => {
     if (deleting) return;
 
@@ -483,8 +602,6 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
-
-
   return (
     <div className="w-full bg-white text-gray-900 rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
       {/* header */}
@@ -498,6 +615,7 @@ export const PostCard: React.FC<PostCardProps> = ({
             <p className="font-bold text-sm">{username}</p>
           </div>
         </div>
+
         {/* more options */}
         <div className="relative">
           <button
@@ -510,7 +628,6 @@ export const PostCard: React.FC<PostCardProps> = ({
 
           {showMenu && (
             <div className="absolute right-0 top-10 z-20 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2">
-
               <button
                 onClick={() => {
                   handleShare();
@@ -552,7 +669,7 @@ export const PostCard: React.FC<PostCardProps> = ({
         </div>
       </div>
 
-      {/* post image */}
+      {/* post images and AI recognition */}
       {displayedImages.length > 0 && (
         <div
           className={`grid gap-2 ${
@@ -565,16 +682,89 @@ export const PostCard: React.FC<PostCardProps> = ({
               displayedImages.length % 2 !== 0 &&
               index === displayedImages.length - 1;
 
+            const description = imageDescriptions[image];
+            const isDescriptionVisible = visibleDescriptions[image] === true;
+            const isAnalyzing = analyzingImage === image;
+            const error = recognitionError[image];
+
             return (
               <div
                 key={`${image}-${index}`}
-                className={isLastOddImage ? "col-span-2" : ""}
+                className={`min-w-0 ${isLastOddImage ? "col-span-2" : ""}`}
               >
                 <img
                   src={image}
                   alt={`Post image ${index + 1}`}
                   className="w-full h-80 object-cover"
                 />
+
+                <div className="p-3">
+                  <button
+                    type="button"
+                    onClick={() => handleRecognizeImage(image)}
+                    disabled={analyzingImage !== null}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-semibold transition disabled:opacity-50"
+                  >
+                    {isAnalyzing ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Analyzing image...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-4 h-4" />
+                        {description
+                          ? isDescriptionVisible
+                            ? "Recognized"
+                            : "Show description"
+                          : "AI recognition"}
+                      </>
+                    )}
+                  </button>
+
+                  {error && (
+                    <p className="mt-2 text-xs text-red-500">
+                      {error}
+                    </p>
+                  )}
+
+                  {description && isDescriptionVisible && (
+                    <div className="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-100">
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-amber-700" />
+                          <p className="text-xs font-bold text-amber-800">
+                            AI Description
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => handleHideDescription(image)}
+                            className="text-xs font-medium text-gray-500 hover:text-gray-800"
+                          >
+                            Hide
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveDescription(image)}
+                            aria-label="Remove AI description"
+                            title="Remove description"
+                            className="text-gray-400 hover:text-red-500 transition"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <p className="text-sm text-gray-700 leading-relaxed">
+                        {description}
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })}
@@ -618,9 +808,54 @@ export const PostCard: React.FC<PostCardProps> = ({
             <MessageCircle className="w-6 h-6" />
           </button>
 
+          {/* AI-generated tags button */}
+          {tags.length > 0 && (
+            <button
+              onClick={() => setShowTags((previous) => !previous)}
+              aria-label="Show post tags"
+              aria-expanded={showTags}
+              className={`flex items-center gap-1.5 transition-colors ${
+                showTags
+                  ? "text-amber-600"
+                  : "text-gray-700 hover:text-amber-600"
+              }`}
+            >
+              <Tags className="w-5 h-5" />
+              <span className="text-xs font-semibold">Tags</span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform ${
+                  showTags ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+          )}
         </div>
-
       </div>
+
+      {/* expandable tags */}
+      {showTags && tags.length > 0 && (
+        <div className="px-4 pt-3">
+          <div className="rounded-xl bg-amber-50 border border-amber-100 p-3">
+            <div className="flex items-center gap-2 mb-2">
+              <Tags className="w-4 h-4 text-amber-700" />
+              <p className="text-xs font-bold text-amber-800">
+                AI-generated tags
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {tags.map((tag, index) => (
+                <span
+                  key={`${tag}-${index}`}
+                  className="px-3 py-1 rounded-full bg-white border border-amber-200 text-xs font-medium text-amber-800"
+                >
+                  #{tag.replace(/^#/, "")}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* likes count */}
       <div className="px-4 pt-2">
@@ -688,9 +923,7 @@ export const PostCard: React.FC<PostCardProps> = ({
                     <input
                       type="text"
                       value={replyContent}
-                      onChange={(event) =>
-                        setReplyContent(event.target.value)
-                      }
+                      onChange={(event) => setReplyContent(event.target.value)}
                       onKeyDown={(event) => {
                         if (event.key === "Enter") {
                           handleAddReply();
@@ -739,8 +972,7 @@ export const PostCard: React.FC<PostCardProps> = ({
               <button
                 onClick={handleAddComment}
                 disabled={!newComment.trim() || commentSubmitting}
-                //className="text-sm font-bold text-amber-600 disabled:opacity-40"
-                 className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold text-black bg-amber-500 hover:bg-amber-600 active:bg-amber-700 disabled:opacity-50 transition shadow-xs"
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold text-black bg-amber-500 hover:bg-amber-600 active:bg-amber-700 disabled:opacity-50 transition shadow-xs"
               >
                 {commentSubmitting ? "Posting..." : "Post"}
               </button>
@@ -779,7 +1011,7 @@ export const PostCard: React.FC<PostCardProps> = ({
         </div>
       )}
 
-      {/* edit  */}
+      {/* edit */}
       {showEditModal && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-md rounded-2xl p-5">
@@ -846,7 +1078,6 @@ export const PostCard: React.FC<PostCardProps> = ({
           </div>
         </div>
       )}
-
     </div>
   );
 };

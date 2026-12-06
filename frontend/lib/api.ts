@@ -80,3 +80,24 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
   // New cookies are set: try the original request again, once.
   return sendRequest();
 }
+
+
+export async function recognizeImage(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await apiFetch("/image-analysis/description", {
+    method: "POST",
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => null);
+    throw new Error(
+      error?.message || "Could not recognize this image."
+    );
+  }
+
+  const data: { description: string } = await response.json();
+  return data.description;
+}
