@@ -4,7 +4,7 @@ import { JwtGuard } from '../../auth/guards/guards'
 import { UpdateProfileDto } from './../dto/update-profile.dto'
 import { ProfileService } from './profile.service'
 
-@Controller('/settings/Profile')
+@Controller('/settings/profile')
 @UseGuards(JwtGuard)
 export class ProfileController{
     constructor (private readonly profileService: ProfileService) {}
