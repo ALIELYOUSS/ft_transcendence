@@ -18,7 +18,7 @@ const items = [
   { href: "/map", label: "Explore", icon: Compass },
   { href: "/slot", label: "Calendar", icon: CalendarClock },
   { href: "/chat", label: "Messages", icon: MessagesSquare },
-  { href: "/s_profile", label: "Profile", icon: CircleUser },
+  { href: "/profile", label: "Profile", icon: CircleUser },
   { href: "/settings", label: "Settings", icon: Settings },
 ]
 
