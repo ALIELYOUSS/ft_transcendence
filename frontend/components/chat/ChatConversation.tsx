@@ -1,29 +1,46 @@
+
 "use client";
 
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
-import type { FormEvent } from "react";
+import type { ChangeEvent, FormEvent } from "react";
 import { useChat } from "./ChatContext";
 import type { Message } from "./chatTypes";
 import { getSocket } from "../../lib/socket";
-import { Send, Puzzle, ArrowLeft, MoreVertical, Users, MessageSquareOff, LogOut, X } from "lucide-react";
+import {
+  Send,
+  FileUp,
+  ArrowLeft,
+  MoreVertical,
+  Users,
+  MessageSquareOff,
+  LogOut,
+  X,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { apiFetch } from "@/lib/api";
 
 type ChatConversationProps = {
   chatId: string;
 };
 
 export default function ChatConversation({ chatId }: ChatConversationProps) {
+  const router = useRouter();
+
   const {
     chats,
     messagesByChat,
     setMessagesByChat,
     goBackToChats,
     setDeletedChats,
+    updateChatLastMessage,
+    clearConversation,
   } = useChat();
 
   const currentChat = chats.find((chat) => chat.id === chatId);
   const messages = messagesByChat[chatId] ?? [];
 
   const [newMessage, setNewMessage] = useState("");
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [visibleTimeMessageId, setVisibleTimeMessageId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showParticipants, setShowParticipants] = useState(false);
@@ -32,8 +49,17 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
   const [isLoadingMessages, setIsLoadingMessages] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { clearConversation } = useChat();
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
+
+  const [uploadProgress, setUploadProgress] = useState<{
+    completed: number;
+    total: number;
+    currentFileName: string;
+  } | null>(null);
+
   const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingAttachmentIdsRef = useRef<string[]>([]);
 
   useEffect(() => {
     setShowSettings(false);
@@ -41,8 +67,68 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
     setShowLeaveMessage(false);
     setShowDeleteChatConfirmation(false);
     setNewMessage("");
+    setSelectedFiles([]);
+    setIsSending(false);
+    setUploadProgress(null);
     setError(null);
+    pendingAttachmentIdsRef.current = [];
   }, [chatId]);
+
+  const handleFileSelection = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/gif",
+      "application/pdf",
+      "text/plain",
+    ];
+
+    setError(null);
+
+    const validFiles: File[] = [];
+
+    for (const file of files) {
+      if (file.size === 0) {
+        setError(`${file.name} is empty.`);
+        continue;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        setError(`${file.name} exceeds the 5 MB limit.`);
+        continue;
+      }
+
+      if (!allowedTypes.includes(file.type)) {
+        setError(`${file.name} has an unsupported file type.`);
+        continue;
+      }
+
+      validFiles.push(file);
+    }
+
+    const remaining = 10 - selectedFiles.length;
+
+    if (validFiles.length > remaining) {
+      setError("You can attach a maximum of 10 files per message.");
+    }
+
+    setSelectedFiles((previous) => [
+      ...previous,
+      ...validFiles.slice(0, remaining),
+    ]);
+
+    // Allows the user to select the same file again later.
+    e.target.value = "";
+  };
+
+  const removeSelectedFile = (index: number) => {
+    setSelectedFiles((previous) =>
+      previous.filter((_, i) => i !== index)
+    );
+  };
 
   useEffect(() => {
     if (!currentChat) {
@@ -88,7 +174,9 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load messages.");
+          setError(
+            err instanceof Error ? err.message : "Failed to load messages."
+          );
         }
       } finally {
         if (!cancelled) {
@@ -105,6 +193,8 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
   }, [chatId, currentChat, setMessagesByChat]);
 
   useEffect(() => {
+    console.log("[CHAT EFFECT RUNNING]", chatId);
+
     if (!currentChat || !currentChat.isActive) return;
 
     const socket = getSocket();
@@ -115,6 +205,8 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
     };
 
     const handleNewMessage = (message: Message) => {
+      console.log("[CHAT NEW MESSAGE RECEIVED]", message);
+
       if (message.chatId !== chatId) return;
 
       setMessagesByChat((previousMessages) => {
@@ -129,20 +221,46 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
           [chatId]: [...existing, message],
         };
       });
+
+      updateChatLastMessage(chatId, message);
+
+      if (message.senderId === currentChat.currentUserId) {
+        setNewMessage("");
+        setSelectedFiles([]);
+        setUploadProgress(null);
+        pendingAttachmentIdsRef.current = [];
+
+        setIsSending(false);
+        setError(null);
+      }
     };
 
     const handleException = (payload: { message?: string } | string) => {
-      const message =
+      console.error("[CHAT SOCKET EXCEPTION]", payload);
+
+      const errorMessage =
         typeof payload === "string"
           ? payload
           : payload?.message ?? "A chat error occurred.";
 
-      setError(message);
+      const uploadedIds = pendingAttachmentIdsRef.current;
+      pendingAttachmentIdsRef.current = [];
+
+      // Remove uploaded files that were not attached to a message.
+      void Promise.allSettled(
+        uploadedIds.map((id) =>
+          apiFetch(`/uploads/${id}`, { method: "DELETE" })
+        )
+      );
+
+      setUploadProgress(null);
+      setError(errorMessage);
       setIsSending(false);
     };
 
     const handleConnectError = () => {
       setError("Unable to connect to chat. Please check your connection.");
+      setIsSending(false);
     };
 
     socket.on("connect", handleConnect);
@@ -166,28 +284,47 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       socket.off("exception", handleException);
       socket.off("connect_error", handleConnectError);
     };
-  }, [chatId, currentChat?.isActive, setMessagesByChat]);
+  }, [
+    chatId,
+    currentChat?.isActive,
+    currentChat?.currentUserId,
+    setMessagesByChat,
+  ]);
 
   useLayoutEffect(() => {
     const container = messagesContainerRef.current;
+
     if (container) {
       container.scrollTop = container.scrollHeight;
     }
   }, [messages, chatId]);
 
-  if (!currentChat)
-    return null;
+  if (!currentChat) return null;
 
   const isClosed = !currentChat.isActive;
 
-  const handleSendMessage = (e: FormEvent<HTMLFormElement>) => {
+  const handleGoToSlot = () => {
+    if (!currentChat.slotId) {
+      setError("The associated slot could not be found.");
+      return;
+    }
+
+    setShowLeaveMessage(false);
+
+    router.push(
+      `/slot?slotId=${encodeURIComponent(currentChat.slotId)}`
+    );
+  };
+
+  const handleSendMessage = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (isClosed || isSending) return;
 
     const trimmedMessage = newMessage.trim();
 
-    if (!trimmedMessage) return;
+    // Allow sending a message with attachments and no text.
+    if (!trimmedMessage && selectedFiles.length === 0) return;
 
     const socket = getSocket();
 
@@ -196,19 +333,75 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       return;
     }
 
+    const uploadedIds: string[] = [];
+
     try {
       setIsSending(true);
       setError(null);
 
+      // Upload selected files one by one.
+      for (let i = 0; i < selectedFiles.length; i++) {
+        const file = selectedFiles[i];
+
+        setUploadProgress({
+          completed: i,
+          total: selectedFiles.length,
+          currentFileName: file.name,
+        });
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const response = await apiFetch(
+          `/uploads/chat/${chatId}/attachment`,
+          {
+            method: "POST",
+            body: formData,
+          }
+        );
+
+        if (!response.ok) {
+          const data = await response.json().catch(() => null);
+
+          throw new Error(
+            data?.message || `Failed to upload ${file.name}.`
+          );
+        }
+
+        const data: { fileId: string } = await response.json();
+
+        uploadedIds.push(data.fileId);
+        pendingAttachmentIdsRef.current = [...uploadedIds];
+
+        setUploadProgress({
+          completed: i + 1,
+          total: selectedFiles.length,
+          currentFileName: file.name,
+        });
+      }
+
+      // Send the message and its uploaded attachment IDs.
       socket.emit("sendMessage", {
         chatId,
-        content: trimmedMessage,
+        content: trimmedMessage || undefined,
+        attachmentIds: uploadedIds,
       });
+    } catch (err) {
+      // Delete files uploaded before the failure.
+      pendingAttachmentIdsRef.current = [];
 
-      setNewMessage("");
-      setIsSending(false);
-    } catch {
-      setError("Failed to send message. Please try again.");
+      await Promise.allSettled(
+        uploadedIds.map((id) =>
+          apiFetch(`/uploads/${id}`, { method: "DELETE" })
+        )
+      );
+
+      setUploadProgress(null);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to send message. Please try again."
+      );
       setIsSending(false);
     }
   };
@@ -219,36 +412,37 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
         method: "DELETE",
         credentials: "include",
       });
-    
+
       if (!response.ok) {
         const error = await response.json().catch(() => null);
         throw new Error(error?.message || "Failed to delete chat");
       }
-    
+
       if (currentChat.isActive) {
         setMessagesByChat((previousMessages) => ({
           ...previousMessages,
           [chatId]: [],
         }));
-      
+
         clearConversation(chatId);
       } else {
         setDeletedChats((previous) =>
           previous.includes(chatId) ? previous : [...previous, chatId]
         );
-      
+
         setMessagesByChat((previousMessages) => {
           const updatedMessages = { ...previousMessages };
           delete updatedMessages[chatId];
           return updatedMessages;
         });
       }
-    
+
       setShowDeleteChatConfirmation(false);
       setShowLeaveMessage(false);
       goBackToChats();
     } catch (error) {
       console.error("Failed to delete chat:", error);
+
       alert(
         error instanceof Error
           ? error.message
@@ -345,7 +539,8 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
         ) : (
           <div className="flex flex-col gap-4">
             {messages.map((message) => {
-              const isOwnMessage = message.senderId === currentChat.currentUserId;
+              const isOwnMessage =
+                message.senderId === currentChat.currentUserId;
 
               const sender = currentChat.participants.find(
                 (participant) => participant.id === message.senderId
@@ -389,7 +584,45 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                           : "rounded-bl-sm bg-gray-100 text-[#0b0e12]"
                       }`}
                     >
-                      <p className="break-words text-sm">{message.content}</p>
+                      {message.content && (
+                        <p className="break-words whitespace-pre-wrap text-sm">
+                          {message.content}
+                        </p>
+                      )}
+
+                      {message.attachments?.map((attachment) => (
+                        <div key={attachment.id} className="mt-2">
+                          {attachment.mimeType.startsWith("image/") ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPreviewImage(
+                                  `/api/uploads/${attachment.id}/download?inline=1`
+                                );
+                              }}
+                              className="block cursor-zoom-in text-left"
+                              aria-label={`Preview ${attachment.originalName}`}
+                            >
+                              <img
+                                src={`/api/uploads/${attachment.id}/download?inline=1`}
+                                alt={attachment.originalName}
+                                className="max-h-64 max-w-full rounded-lg object-contain"
+                              />
+                            </button>
+                          ) : (
+                            <a
+                              href={`/api/uploads/${attachment.id}/download`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="block break-all text-sm underline"
+                            >
+                              📎 {attachment.originalName}
+                            </a>
+                          )}
+                        </div>
+                      ))}
                     </div>
 
                     {visibleTimeMessageId === message.id && (
@@ -436,21 +669,94 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
         </div>
       ) : (
         <div className="shrink-0 border-t border-gray-100 px-4 py-4 md:px-8">
+          <div className="mx-auto mb-1 flex max-w-3xl justify-end">
+            <span className="text-xs text-gray-400">
+              {newMessage.length}/2000
+            </span>
+          </div>
+
+          {selectedFiles.length > 0 && (
+            <div className="mx-auto mb-3 flex max-w-3xl flex-wrap gap-2">
+              {selectedFiles.map((file, index) => (
+                <div
+                  key={`${file.name}-${index}`}
+                  className="flex max-w-full items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs"
+                >
+                  <span className="max-w-48 truncate">{file.name}</span>
+
+                  <span className="shrink-0 text-gray-400">
+                    {(file.size / (1024 * 1024)).toFixed(2)} MB
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => removeSelectedFile(index)}
+                    disabled={isSending}
+                    className="shrink-0 text-gray-500 hover:text-red-500"
+                    aria-label={`Remove ${file.name}`}
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {uploadProgress && (
+            <div className="mx-auto mb-3 max-w-3xl rounded-lg bg-gray-100 px-3 py-2">
+              <div className="mb-2 flex items-center justify-between gap-2 text-xs text-gray-600">
+                <span className="min-w-0 truncate">
+                  {uploadProgress.completed === uploadProgress.total
+                    ? "Sending message..."
+                    : `Uploading ${uploadProgress.completed + 1} of ${uploadProgress.total}`}
+                  {" · "}
+                  {uploadProgress.currentFileName}
+                </span>
+
+                <span className="shrink-0">
+                  {uploadProgress.completed}/{uploadProgress.total}
+                </span>
+              </div>
+
+              <div className="h-1.5 overflow-hidden rounded-full bg-gray-200">
+                <div
+                  className="h-full rounded-full bg-[#f8b50e] transition-all duration-300"
+                  style={{
+                    width: `${
+                      (uploadProgress.completed / uploadProgress.total) * 100
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
           <form
             onSubmit={handleSendMessage}
             className="mx-auto flex max-w-3xl items-end gap-1 rounded-2xl border border-gray-200 bg-gray-50 p-2 transition focus-within:border-[#f8b50e] focus-within:bg-white"
           >
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain"
+              onChange={handleFileSelection}
+              className="hidden"
+            />
+
             <button
               type="button"
-              className="flex h-11 w-8 shrink-0 items-center justify-center rounded-xl"
-              aria-label="Attach image"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isSending}
+              className="flex h-11 w-8 shrink-0 items-center justify-center rounded-xl text-gray-600 hover:bg-gray-200 disabled:opacity-40"
+              aria-label="Attach files"
             >
-              <Puzzle size={19} />
+              <FileUp size={19} />
             </button>
 
             <textarea
               value={newMessage}
-              onChange={(e) => setNewMessage(e.target.value)}
+              onChange={(e) => setNewMessage(e.target.value.slice(0, 2000))}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
@@ -459,13 +765,16 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
               }}
               placeholder="Write a message..."
               rows={1}
+              maxLength={2000}
               disabled={isSending}
               className="max-h-32 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-3 text-sm text-gray-800 outline-none placeholder:text-gray-400 disabled:opacity-60"
             />
 
             <button
               type="submit"
-              disabled={!newMessage.trim() || isSending}
+              disabled={
+                (!newMessage.trim() && selectedFiles.length === 0) || isSending
+              }
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f8b50e] text-[#0b0e12] transition hover:bg-[#e5a500] disabled:cursor-not-allowed disabled:opacity-40"
               aria-label="Send message"
             >
@@ -574,7 +883,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                 </button>
               ) : (
                 <button
-                  onClick={() => setShowLeaveMessage(false)}
+                  onClick={handleGoToSlot}
                   className="rounded-xl bg-[#f8b50e] px-4 py-2.5 text-sm font-semibold text-[#0b0e12] transition hover:bg-[#e5a500]"
                 >
                   Go to slot
@@ -620,6 +929,32 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {previewImage && (
+        <div
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/85 p-4"
+          onClick={() => setPreviewImage(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Image preview"
+        >
+          <button
+            type="button"
+            onClick={() => setPreviewImage(null)}
+            className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-3xl leading-none text-white transition hover:bg-black/60"
+            aria-label="Close image preview"
+          >
+            <X size={24} />
+          </button>
+
+          <img
+            src={previewImage}
+            alt="Chat attachment preview"
+            className="max-h-[90vh] max-w-[90vw] rounded-lg object-contain"
+            onClick={(e) => e.stopPropagation()}
+          />
         </div>
       )}
     </div>

@@ -188,6 +188,27 @@ export default function ChatLayout({
     );
   };
 
+  const handleUpdateChatLastMessage = (
+    chatId: string,
+    message: Message
+  ) => {
+    setChats((previousChats) =>
+      previousChats.map((chat) =>
+        chat.id === chatId
+          ? {
+              ...chat,
+              lastMessage: {
+                id: message.id,
+                senderId: message.senderId,
+                content: message.content,
+                createdAt: message.createdAt,
+              },
+            }
+          : chat
+      )
+    );
+  };
+
   const handleSelectChat = (chatId: string) => {
     setSelectedChat(chatId);
   };
@@ -201,6 +222,7 @@ export default function ChatLayout({
         messagesByChat,
         setMessagesByChat,
         clearConversation: handleClearConversation,
+        updateChatLastMessage: handleUpdateChatLastMessage,
       }}
     >
       <div className="mx-auto flex h-[78vh] w-full min-w-0 overflow-hidden">
@@ -223,6 +245,3 @@ export default function ChatLayout({
     </ChatProvider>
   );
 }
-
-
-
