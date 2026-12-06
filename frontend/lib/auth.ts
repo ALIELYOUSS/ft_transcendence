@@ -61,6 +61,11 @@ export async function refresh() {
 }
 
 export async function logout() {
+  // Clear the Sidekick conversation when the user logs out.
+  if (typeof window !== "undefined") {
+    sessionStorage.removeItem("sidekick-messages");
+  }
+
   await api('/logout', { method: 'POST' }).catch(() => undefined);
 }
 
@@ -129,3 +134,27 @@ export const GOOGLE_ERRORS: Record<string, string> = {
   google_failed: 'Google sign-in failed. Please try again.',
   google_email_unverified: 'Your Google email address is not verified.',
 };
+
+
+
+export async function recognizeImage(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await apiFetch("/image-analysis/description", {
+    method: "POST",
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => null);
+
+    throw new Error(
+      error?.message || "Could not recognize this image."
+    );
+  }
+
+  const data: { description: string } = await response.json();
+
+  return data.description;
+}
