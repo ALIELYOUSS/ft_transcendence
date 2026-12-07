@@ -1,11 +1,11 @@
 "use client"
 
-import { ChevronLeft, ChevronRight, Copy, Ellipsis, Heart, MessageCircle, Pencil, Share2, Trash2, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Ellipsis, Heart, MessageCircle, Pencil, Trash2, X } from "lucide-react"
 import Image from "next/image"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom"
 import { useToast } from "@/components/ui/Toast"
-import type { BlogPost } from "@/lib/mock-data"
+import type { BlogPost } from "@/lib/blogs"
 
 export type BlogViewerAuthor = { username: string; avatarUrl?: string | null }
 
@@ -76,26 +76,10 @@ export function ProfileBlogViewer({ posts, index, author, onClose, onNavigate }:
     setDraft("")
   }
 
-  async function copyLink() {
-    setMenuOpen(false)
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}?blog=${post.id}`)
-      notify("Link copied")
-    } catch {
-      notify("Could not copy the link")
-    }
-  }
-
-  async function sharePost() {
-    setMenuOpen(false)
-    const url = `${window.location.origin}${window.location.pathname}?blog=${post.id}`
-    try {
-      if (navigator.share) await navigator.share({ title: post.title, url })
-      else await navigator.clipboard.writeText(url)
-    } catch (error) {
-      if ((error as Error).name !== "AbortError") notify("Could not share the blog post")
-    }
-  }
+  const menuActions = [
+    { label: "Edit post", Icon: Pencil, action: () => { setMenuOpen(false); notify("Edit blog opened") } },
+    { label: "Delete post", Icon: Trash2, danger: true, action: () => { setMenuOpen(false); onClose(); notify("Delete blog opened") } },
+  ]
 
   return createPortal(
     <div
@@ -112,19 +96,17 @@ export function ProfileBlogViewer({ posts, index, author, onClose, onNavigate }:
       <button type="button" aria-label="Close" onClick={onClose} className="absolute top-4 right-4 z-20 flex size-10 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60">
         <X className="size-5" aria-hidden />
       </button>
-      {index > 0 && (
-        <button type="button" aria-label="Previous blog post" onClick={() => onNavigate(index - 1)} className="absolute top-1/2 left-3 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink shadow-md hover:bg-canvas sm:left-6">
-          <ChevronLeft className="size-5" aria-hidden />
+      {[
+        { visible: index > 0, label: "Previous blog post", next: index - 1, Icon: ChevronLeft, position: "left-3 sm:left-6" },
+        { visible: index < posts.length - 1, label: "Next blog post", next: index + 1, Icon: ChevronRight, position: "right-3 sm:right-6" },
+      ].map(({ visible, label, next, Icon, position }) => visible && (
+        <button key={label} type="button" aria-label={label} onClick={() => onNavigate(next)} className={`absolute top-1/2 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink shadow-md hover:bg-canvas ${position}`}>
+          <Icon className="size-5" aria-hidden />
         </button>
-      )}
-      {index < posts.length - 1 && (
-        <button type="button" aria-label="Next blog post" onClick={() => onNavigate(index + 1)} className="absolute top-1/2 right-3 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink shadow-md hover:bg-canvas sm:right-6">
-          <ChevronRight className="size-5" aria-hidden />
-        </button>
-      )}
+      ))}
 
-      <article className="flex max-h-full w-full max-w-280 flex-col overflow-y-auto rounded-xl bg-[#fffdf9] shadow-2xl md:h-[min(88vh,760px)] md:min-h-105 md:flex-row md:overflow-hidden">
-        <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-line bg-[#fffdf9] px-4 py-3 md:hidden">
+      <article className="flex max-h-full w-full max-w-280 flex-col overflow-y-auto rounded-xl bg-[#fffdf9] shadow-2xl md:grid md:h-[min(88vh,760px)] md:min-h-105 md:grid-cols-[55%_45%] md:grid-rows-[auto_minmax(0,1fr)] md:overflow-hidden">
+        <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-line bg-[#fffdf9] px-4 py-3 md:static md:col-start-2 md:row-start-1 md:border-l">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
             <p className="min-w-0 truncate text-sm font-semibold">{author.username}</p>
@@ -135,59 +117,25 @@ export function ProfileBlogViewer({ posts, index, author, onClose, onNavigate }:
             </button>
             {menuOpen && (
               <div className="absolute top-full right-0 z-10 mt-1 w-44 rounded-xl border border-line bg-white py-1 shadow-lg">
-                <button type="button" role="menuitem" autoFocus onClick={copyLink} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0]">
-                  <Copy className="size-4" aria-hidden /> Copy link
-                </button>
-                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); notify("Edit blog opened") }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0]">
-                  <Pencil className="size-4" aria-hidden /> Edit post
-                </button>
-                <button type="button" role="menuitem" onClick={sharePost} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0]">
-                  <Share2 className="size-4" aria-hidden /> Share post
-                </button>
-                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onClose(); notify("Delete blog opened") }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-danger hover:bg-red-50">
-                  <Trash2 className="size-4" aria-hidden /> Delete post
-                </button>
+                {menuActions.map(({ label, Icon, action, danger }, i) => (
+                  <button key={label} type="button" role="menuitem" autoFocus={i === 0} onClick={action} className={`flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] ${danger ? "text-danger hover:bg-red-50" : "hover:bg-[#fff3b0]"}`}>
+                    <Icon className="size-4" aria-hidden /> {label}
+                  </button>
+                ))}
               </div>
             )}
           </div>
         </header>
 
-        <section className="flex min-h-80 flex-col bg-white p-6 sm:p-8 md:w-[55%]">
+        <section className="flex min-h-80 flex-col bg-white p-6 sm:p-8 md:col-start-1 md:row-start-1 md:row-span-2 md:min-h-0 md:overflow-y-auto">
           <div className="mb-6">
             <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-gold">{post.category}</p>
           </div>
           <h2 className="max-w-xl text-3xl leading-tight font-semibold text-ink sm:text-[38px]">{post.title}</h2>
-          <p className="mt-5 max-w-xl text-base leading-7 text-ink-muted">{post.body}</p>
+          <p className="mt-5 max-w-xl text-base leading-7 text-ink-muted whitespace-pre-wrap wrap-break-word">{post.body}</p>
         </section>
 
-        <section className="flex min-h-105 flex-col border-t border-line bg-[#fffdf9] md:w-[45%] md:border-t-0 md:border-l">
-          <header className="hidden items-center justify-between gap-3 border-b border-line px-4 py-3 md:flex">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
-              <p className="min-w-0 truncate text-sm font-semibold">{author.username}</p>
-            </div>
-            <div ref={menuRef} className="relative">
-              <button type="button" aria-label="More options" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint">
-                <Ellipsis className="size-5" aria-hidden />
-              </button>
-              {menuOpen && (
-                <div className="absolute top-full right-0 z-10 mt-1 w-44 rounded-xl border border-line bg-white py-1 shadow-lg">
-                  <button type="button" role="menuitem" autoFocus onClick={copyLink} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0]">
-                    <Copy className="size-4" aria-hidden /> Copy link
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); notify("Edit blog opened") }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0]">
-                    <Pencil className="size-4" aria-hidden /> Edit post
-                  </button>
-                  <button type="button" role="menuitem" onClick={sharePost} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0]">
-                    <Share2 className="size-4" aria-hidden /> Share post
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onClose(); notify("Delete blog opened") }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-danger hover:bg-red-50">
-                    <Trash2 className="size-4" aria-hidden /> Delete post
-                  </button>
-                </div>
-              )}
-            </div>
-          </header>
+        <section className="flex min-h-105 flex-col border-t border-line bg-[#fffdf9] md:col-start-2 md:row-start-2 md:min-h-0 md:border-t-0 md:border-l">
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
             {comments.length === 0 ? (
               <p className="mt-8 text-center text-xs text-ink-muted">No comments yet. Start the conversation.</p>

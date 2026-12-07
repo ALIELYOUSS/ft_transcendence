@@ -1,16 +1,72 @@
 "use client"
 
-import { useState } from "react"
-import { blogPosts, currentUser } from "@/lib/mock-data"
+import { useState , useEffect} from "react"
+import { CircleAlert } from "lucide-react"
+import { getMyBlogs, getUserBlogs, type BlogPost} from "@/lib/blogs"
 import { ProfileBlogViewer } from "./ProfileBlogViewer"
 
-export function ProfileBlogs() {
+type Props = {
+  userId: string
+  isOwner: boolean
+  author: {
+    username: string
+    avatarUrl?: string | null
+  }
+}
+
+export function ProfileBlogs(props: Props) {
+  return <BlogList key={props.userId} {...props} />
+}
+
+function BlogList({userId, isOwner, author}: Props) {
+  const [blogs, setBlogs] = useState<BlogPost[]>([])
   const [openIndex, setOpenIndex] = useState<number | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+
+  useEffect(() => {
+    let active = true
+    
+    async function loadBlogs() {
+      setLoading(true)
+      setError("")
+
+    try{
+      const data = isOwner ? await getMyBlogs() : await getUserBlogs(userId)
+      if (active)
+          setBlogs(data)
+    }
+    catch (error){
+      if (active)
+          setError(error instanceof Error ? error.message : "Could not load blogs")
+      } finally {
+        if (active)
+            setLoading(false)
+      }
+  }
+  void loadBlogs()
+
+  return () => { active = false}
+  }, [userId, isOwner])
+
+
+  if (loading)
+      return (<p className="text-sm text-ink-muted"> Loading Blogs.... </p>)
+  if (error)
+  {
+    return (<p role="alert" className="flex items-center gap-1.5 text-sm text-danger">
+      <CircleAlert className="size-4 shrink-0" aria-hidden/> {error}
+    </p>)
+  }
 
   return (
     <>
+      {blogs.length === 0 ? (
+        <p className="py-10 text-center text-sm text-ink-muted">
+        No Blog posts yet.</p>
+      ) : (
       <ul className="grid gap-3.5 md:grid-cols-2" aria-label="Blog posts">
-        {blogPosts.map((post, index) => (
+        {blogs.map((post, index) => (
           <li key={post.id}>
             <button
               type="button"
@@ -20,21 +76,25 @@ export function ProfileBlogs() {
             >
               <div className="mb-5 flex items-start justify-between gap-4">
                 <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-gold">{post.category}</p>
-                <time className="shrink-0 text-xs text-subtle">{post.date}</time>
+                <time dateTime={post.createdAt} className="shrink-0 text-xs text-subtle">
+                  {new Date(post.createdAt).toLocaleDateString("en-US", {month: "short", day: "numeric"})}
+                </time>
               </div>
 
-              <h2 className="text-xl leading-snug font-semibold text-ink sm:text-[22px]">{post.title}</h2>
-              <p className="mt-4 text-sm leading-6 text-ink-muted">{post.body}</p>
+              <h2 className="text-xl leading-snug font-semibold text-ink wrap-break-word sm:text-[22px]">{post.title}</h2>
+              <p className="mt-4 text-sm leading-6 text-ink-muted whitespace-pre-wrap wrap-break-word">{post.body}</p>
             </button>
           </li>
         ))}
       </ul>
+      )}
 
-      {openIndex !== null && (
+      {openIndex !== null && blogs[openIndex] && (
         <ProfileBlogViewer
-          posts={blogPosts}
+          key={blogs[openIndex].id}
+          posts={blogs}
           index={openIndex}
-          author={{ username: currentUser.username, avatarUrl: currentUser.avatarUrl }}
+          author={author}
           onClose={() => setOpenIndex(null)}
           onNavigate={setOpenIndex}
         />
