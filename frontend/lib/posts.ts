@@ -185,3 +185,7 @@ export async function updatePost(postId: string, content: string) {
 export async function deletePost(postId: string) {
   await postReq(`/posts/${postId}`, {method: "DELETE"})
 }
+
+export function getPostImage(post: ApiPost): string | null {
+  return post.images[0]?.fileUrl ?? post.imageUrl
+}
