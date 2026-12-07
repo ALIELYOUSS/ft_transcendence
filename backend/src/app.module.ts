@@ -17,6 +17,7 @@ import { SettingsModule } from './settings/settings.module';
 import { SlotsModule } from './slots/slots.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { UsersModule } from './users/users.module';
+import { BlogsModule } from './blogs/blogs.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { UsersModule } from './users/users.module';
     UsersModule,
     FriendsModule,
     ImageAnalysisModule,
+    BlogsModule,
   ],
 })
 export class AppModule {}
