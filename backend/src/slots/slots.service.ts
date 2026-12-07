@@ -1,18 +1,25 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { FriendStatus, Prisma } from '@prisma/client';
+import {
+  FriendStatus,
+  NotificationAction,
+  NotificationType,
+  Prisma,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSlotDto, Place } from './dto/create-slot.dto';
 import { UpdateSlotDto } from './dto/update-slot.dto';
 import { ChatService } from '../chat/chat.service';
 import { ChatGateway } from '../chat/chat.gateway';
+import { NotificationService } from '../notifications/notification.service';
 
 const slotInclude = {
   host: {
@@ -57,6 +64,7 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly chatService: ChatService,
     private readonly chatGateway: ChatGateway,
+    private readonly notificationService: NotificationService,
   ) {}
 
   onModuleInit() {
@@ -127,13 +135,16 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
     return this.findSlot(id);
   }
 
-  async update(id: string, dto: UpdateSlotDto) {
+  async update(id: string, userId: string, dto: UpdateSlotDto) {
     await this.cleanupExpiredSlots();
     const slot = await this.prisma.slot.findUnique({
       where: { id },
       include: slotInclude,
     });
     if (!slot) throw new NotFoundException('Slot not found');
+    if (slot.hostId !== userId) {
+      throw new ForbiddenException('You cannot edit this slot');
+    }
     if (slot.endAt <= new Date()) {
       throw new NotFoundException('Slot is no longer available');
     }
@@ -173,13 +184,16 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
     return this.toSlotRecord(updatedSlot);
   }
 
-  async remove(id: string) {
+  async remove(id: string, userId: string) {
     const deletedChat = await this.prisma.$transaction(async (transaction) => {
       const slot = await transaction.slot.findUnique({
         where: { id },
-        select: { id: true },
+        select: { id: true, hostId: true },
       });
       if (!slot) throw new NotFoundException('Slot not found');
+      if (slot.hostId !== userId) {
+        throw new ForbiddenException('You cannot delete this slot');
+      }
 
       const chat = await transaction.groupChat.findUnique({
         where: { slotId: id },
@@ -223,10 +237,10 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
   async join(id: string, userId: string) {
     this.validateUser(userId);
 
-    let joinedSlot: SlotRecord | undefined;
+    let joinResult: { slot: SlotRecord; joined: boolean } | undefined;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        joinedSlot = await this.prisma.$transaction(
+        joinResult = await this.prisma.$transaction(
           async (transaction) => {
             const slot = await transaction.slot.findUnique({
               where: { id },
@@ -248,7 +262,9 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
               await transaction.slotParticipant.findUnique({
                 where: { slotId_userId: { slotId: id, userId } },
               });
-            if (existingParticipant) return this.toSlotRecord(slot, true);
+            if (existingParticipant) {
+              return { slot: this.toSlotRecord(slot, true), joined: false };
+            }
 
             const attendeeCount = this.getAttendeeCount(slot);
             const isHost = userId === slot.hostId;
@@ -270,7 +286,7 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
               },
               include: slotInclude,
             });
-            return this.toSlotRecord(updatedSlot, true);
+            return { slot: this.toSlotRecord(updatedSlot, true), joined: true };
           },
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
         );
@@ -283,14 +299,33 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    if (!joinedSlot) {
+    if (!joinResult) {
       throw new ConflictException('Could not complete the slot booking');
     }
 
     await this.chatService.openChat(id);
     await this.chatService.addParticipant(id, userId);
 
-    return joinedSlot;
+    if (joinResult.joined) {
+      try {
+        await this.notificationService.createNotification({
+          userId: joinResult.slot.host.id,
+          actorId: userId,
+          type: NotificationType.SLOT,
+          action: NotificationAction.JOINED,
+          title: 'Someone joined your slot',
+          message: `Someone joined "${joinResult.slot.title}".`,
+          data: { slotId: id },
+        });
+      } catch (error) {
+        this.logger.error(
+          'Failed to create slot join notification',
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+
+    return joinResult.slot;
   }
 
   async leave(id: string, userId: string) {
