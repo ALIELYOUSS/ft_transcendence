@@ -19,7 +19,7 @@ export function ProfileContent() {
           aria-selected={activeTab === "posts"}
           onClick={() => setActiveTab("posts")}
           className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-            activeTab === "posts" ? "bg-[#fff2c2] text-ink" : "text-ink-muted hover:bg-canvas"
+            activeTab === "posts" ? "bg-[#fff2c2] text-ink" : "text-ink-muted hover:bg-[#fff3b0]"
           }`}
         >
           Posts
@@ -30,7 +30,7 @@ export function ProfileContent() {
           aria-selected={activeTab === "blogs"}
           onClick={() => setActiveTab("blogs")}
           className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-            activeTab === "blogs" ? "bg-[#fff2c2] text-ink" : "text-ink-muted hover:bg-canvas"
+            activeTab === "blogs" ? "bg-[#fff2c2] text-ink" : "text-ink-muted hover:bg-[#fff3b0]"
           }`}
         >
           Blogs
