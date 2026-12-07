@@ -34,14 +34,18 @@ export class SlotsController {
 
   @Patch(':id')
   @UseGuards(JwtGuard)
-  update(@Param('id') id: string, @Body() dto: UpdateSlotDto) {
-    return this.slotsService.update(id, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateSlotDto,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.slotsService.update(id, userId, dto);
   }
 
   @Delete(':id')
   @UseGuards(JwtGuard)
-  remove(@Param('id') id: string) {
-    return this.slotsService.remove(id);
+  remove(@Param('id') id: string, @CurrentUserId() userId: string) {
+    return this.slotsService.remove(id, userId);
   }
 
   @Post(':id/join')
