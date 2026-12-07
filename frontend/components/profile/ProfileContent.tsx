@@ -3,27 +3,17 @@
 import { useState, useEffect } from "react"
 import { ProfilePosts } from "./ProfilePosts"
 import { ProfileBlogs } from "./ProfileBlogs"
-import { getMe, type User, apiFetch } from "@/lib/auth"
+import { getMe, type User } from "@/lib/auth"
+import { getUserPosts, type ApiPost } from "@/lib/posts"
 import { CircleAlert } from "lucide-react"
-import type { ViewerPost } from "./PostViewer"
 
 type ProfileTab = "posts" | "blogs"
 
-type ApiPost = {
-  id: string
-  content: string | null
-  imageUrl: string | null
-  images?: {fileUrl: string}[]
-}
-
-type PostsResponse = {
-  data: ApiPost[]
-}
 export function ProfileContent() {
   const [activeTab, setActiveTab] = useState<ProfileTab>("posts")
   const [user, setUser] = useState<User | null>(null)
 
-  const [profilePosts, setProfilePosts] = useState<ViewerPost[]>([])
+  const [profilePosts, setProfilePosts] = useState<ApiPost[]>([])
   const [postsLoading, setPostsLoading] = useState(true)
   const [postsError, setPostsError] = useState("")
 
@@ -38,17 +28,9 @@ export function ProfileContent() {
       if (!active)
           return
       setUser(current)
-      const response = await apiFetch(`/posts?authorId=${encodeURIComponent(current.id)}&page=1&limit=50`)
-      if (!response.ok)
-        throw new Error("Could not load your posts")
-      const result : PostsResponse = await response.json()
-
+      const result = await getUserPosts(current.id)
       if (active) {
-        setProfilePosts(result.data.map((post) => ({
-            id: post.id, alt: post.content || "Profile post",
-            src: post.images?.[0]?.fileUrl ?? post.imageUrl,
-            tone: "from-amber-200 to-amber-600"}))
-        )
+        setProfilePosts(result.data)
       }
     }
     catch(error){
@@ -87,12 +69,17 @@ export function ProfileContent() {
       </div>
 
       {activeTab === "posts" ? (
-      postsLoading ? (<p className="text-sm flex">loading posts...</p>) : postsError ? (<p role="alert" className="flex items text-sm items-center gap-1.5 text-danger"><CircleAlert className="size-4 shrink-0" aria-hidden/>{postsError}</p>) : user ?(
+      postsLoading ? (<p className="text-sm text-ink-muted">loading posts...</p>) : postsError ? (<p role="alert" className="flex items text-sm items-center gap-1.5 text-danger">
+        <CircleAlert className="size-4 shrink-0" aria-hidden/>{postsError}</p>)
+        : user ? (
         <ProfilePosts posts={profilePosts} display="grid" author={{ username: user.username, avatarUrl: user.avatarUrl}}/> ) : null
       ) : user ? (
         <ProfileBlogs userId={user.id} isOwner={true} author={{ username: user.username, avatarUrl: user.avatarUrl }}/>
+      ) : postsLoading ? (
+          <p className="text-sm text-ink-muted">loading profile...</p>
       ) : (
-        <p role="alert" className="flex items-center text-sm gap-1.5 text-danger"><CircleAlert className="size-4 shrink-0" aria-hidden/>Could not load your profile</p>
+        <p role="alert" className="flex items-center text-sm gap-1.5 text-danger">
+          <CircleAlert className="size-4 shrink-0" aria-hidden/>Could not load your profile</p>
       )}
     </section>
   )
