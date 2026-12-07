@@ -1,62 +1,88 @@
 "use client"
 
 import Image from "next/image"
-import { useEffect, useRef, useState } from "react"
-import { PostViewer, type ViewerAuthor, type ViewerPost } from "./PostViewer"
+import { useEffect, useState } from "react"
+import { PostViewer, type ViewerAuthor} from "./PostViewer"
+import { getPostImage, type ApiPost} from '@/lib/posts'
 
-type Props = { posts: ViewerPost[]; display: "grid" | "list"; author: ViewerAuthor }
+
+type Props = { posts: ApiPost[]; display: "grid" | "list"; author: ViewerAuthor }
 
 export function ProfilePosts({ posts, display, author }: Props) {
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const [visiblePosts, setVisiblePosts] = useState(posts)
-  const linkHandled = useRef(false)
+
+  useEffect(() => { setVisiblePosts(posts)}, [posts])
 
   useEffect(() => {
-    if (linkHandled.current || visiblePosts.length === 0) return
-    linkHandled.current = true
-    const timer = setTimeout(() => {
-      const id = new URLSearchParams(window.location.search).get("post")
-      const found = visiblePosts.findIndex((p) => String(p.id) === id)
-      if (found >= 0) setOpenIndex(found)
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [visiblePosts])
+    const id = new URLSearchParams(window.location.search).get("post")
+    if (!id) return
+    const found = posts.findIndex((post) => post.id === id)
+    if (found >= 0)
+        setOpenIndex(found)
+  }, [posts])
 
   function close() {
     setOpenIndex(null)
-    if (window.location.search.includes("post=")) window.history.replaceState(null, "", window.location.pathname)
+     const url = new URL(window.location.href)
+     if (url.searchParams.has("post")){
+      url.searchParams.delete("post")
+      window.history.replaceState(window.history.state, "", url)
+     }
   }
 
-  if (visiblePosts.length === 0) return <p className="py-12 text-center text-sm text-ink-muted">No posts yet.</p>
+  function handleDelete(postId: string) {
+    setVisiblePosts((current) =>current.filter((post) => post.id !== postId))
+    close()
+  }
+
+  function handleUpdate(postId: string, content: string | null) {
+    setVisiblePosts((current) => current.map((post) => post.id === postId ? { ...post, content } : post))
+  }
+
+  if (visiblePosts.length === 0) 
+      return <p className="py-12 text-center text-sm text-ink-muted">No posts yet.</p>
 
   return (
     <>
       <ul className={`grid gap-3.5 ${display === "grid" ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-1"}`}>
-        {visiblePosts.map((p, i) => (
-          <li key={p.id}>
+        {visiblePosts.map((post, index) => {
+          const imageUrl = getPostImage(post)
+          const description = post.content || "Profile post"
+          return (
+            <li key={post.id}>
             <button
               type="button"
-              aria-label={`Open post ${i + 1}: ${p.alt}`}
-              onClick={() => setOpenIndex(i)}
-              className={`relative block w-full overflow-hidden rounded-2xl bg-linear-to-br ${p.tone} ${display === "grid" ? "aspect-square" : "aspect-video"} transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}
+              aria-label={`Open post ${index + 1}: ${description}`}
+              onClick={() => setOpenIndex(index)}
+              className={`relative block w-full overflow-hidden rounded-2xl bg-gray-100 
+                ${display === "grid" ? "aspect-square" : "aspect-video"} 
+                transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}
             >
-              {p.src && <Image src={p.src} alt="" fill sizes="(min-width: 640px) 33vw, 50vw" className="object-cover" />}
+              {imageUrl ? ( 
+                <Image src={imageUrl} alt="" fill sizes={display === "grid" ? "(min-width: 640px) 33vw, 50vw" : "100vw"} 
+                unoptimized className="object-cover" />
+              ) : (
+                <div className="flex h-full items-center justify-center p-5">
+                  <p className="line-clamp-6 whitespace-pre-wrap wrap-break-word text-sm text-ink">
+                     {description}</p>
+                </div>)}
             </button>
           </li>
-        ))}
+          )
+        })}
       </ul>
 
       {openIndex !== null && visiblePosts[openIndex] && (
         <PostViewer
+          key={visiblePosts[openIndex].id}
           posts={visiblePosts}
           index={openIndex}
           author={author}
           onClose={close}
           onNavigate={setOpenIndex}
-          onDelete={(postId) => {
-            setVisiblePosts((current) => current.filter((post) => post.id !== postId))
-            close()
-          }}
+          onDelete={handleDelete}
+          onUpdate={handleUpdate}
         />
       )}
     </>
