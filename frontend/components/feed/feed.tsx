@@ -6,6 +6,11 @@ import { CreatePost } from "./create_post";
 import { PostCard } from "./post_card";
 import { apiFetch, getMe } from "@/lib/auth";
 import { apiUpload } from "@/lib/upload";
+import { CreateBlogPost } from "@/components/blogs/create_blog";
+import { createBlog, type CreateBlogInput } from "@/lib/blogs";
+import { useToast } from "@/components/ui/Toast";
+
+type FeedTab = "posts" | "blogs";
 
 interface BackendPostImage {
   fileUrl: string;
@@ -39,6 +44,8 @@ export function Feed() {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [activeTab, setActiveTab] = useState<FeedTab>("posts");
+  const notify = useToast();
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -50,15 +57,15 @@ export function Feed() {
   }, []);
 
   useEffect(() => {
-    if (loading || !sharedPostId) return;
-
+    if (activeTab!== "posts" || loading || !sharedPostId)
+        return;
     const postElement = document.getElementById(`post-${sharedPostId}`);
 
     postElement?.scrollIntoView({
       behavior: "smooth",
       block: "center",
     });
-  }, [loading, posts, sharedPostId]);
+  }, [loading, posts, sharedPostId, activeTab]);
 
   useEffect(() => {
     getMe().then((user) => setCurrentUserId(user?.id ?? null));
@@ -146,6 +153,11 @@ export function Feed() {
     ]);
   };
 
+  const handleCreateBlogPost = async (data: CreateBlogInput) => {
+    await createBlog(data);
+    notify("Blog published successfully");
+    };
+
   const handleDeletePost = (postId: string) => {
     setPosts((previousPosts) =>
       previousPosts.filter((item) => item.id !== postId)
@@ -157,56 +169,85 @@ export function Feed() {
       <div className="w-full max-w-3xl flex flex-col gap-6">
         <DiscoverPeople />
 
-        <CreatePost onCreatePost={handleCreatePost} />
+              <div role="tablist" aria-label="Feed content" className="mb-4 flex items-center rounded-xl border border-line bg-white p-1 shadow-[0_2px_8px_rgba(0,0,0,0.04)]"
+            >
+              {(["posts", "blogs"] as const).map((tab) => (
+                <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} onClick={() => setActiveTab(tab)}
+                  className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold capitalize transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                    activeTab === tab ? "bg-[#fff2c2] text-ink" : "text-ink-muted hover:bg-[#fff3b0]"}`}>
+                  {tab}
+                </button>
+              ))}
+            </div>
 
-        {loading && (
-          <p className="text-center text-gray-500">Loading posts...</p>
+        {activeTab === "posts" && (
+          <>
+            <CreatePost onCreatePost={handleCreatePost} />
+            {loading && (
+              <p className="text-center text-gray-500">
+                Loading posts...
+              </p>
+            )}
+
+            {error && (
+              <p className="text-center text-red-500">
+                {error}
+              </p>
+            )}
+
+            {!loading &&
+              !error &&
+              posts.map((post) => (
+                <div
+                  key={post.id}
+                  id={`post-${post.id}`}
+                  className={
+                    sharedPostId === post.id
+                      ? "ring-2 ring-amber-400 rounded-2xl"
+                      : ""
+                  }
+                >
+                  <PostCard
+                    postId={post.id}
+                    caption={post.content ?? ""}
+                    imageUrl={post.imageUrl}
+                    images={
+                      post.images?.map((image) => image.fileUrl) ?? []
+                    }
+                    tags={post.tags ?? []}
+                    username={post.user.username}
+                    createdAt={post.createdAt}
+                    initialLikes={post._count?.likes ?? 0}
+                    initialComments={post._count?.comments ?? 0}
+                    isOwner={post.user.id === currentUserId}
+                    onDelete={handleDeletePost}
+                  />
+                </div>
+              ))}
+
+            {!loading &&
+              posts.length > 0 &&
+              currentPage < totalPages && (
+                <button type="button" onClick={handleLoadMore} disabled={loadingMore}
+                  className="w-full py-3 rounded-xl bg-[#f8b50e] border border-[#f8b50e] text-[#0b0e12] font-semibold hover:bg-[#e5a500] disabled:opacity-50 flex items-center justify-center gap-2 transition-colors">
+                  {loadingMore ? (
+                    <>
+                      <span className="w-5 h-5 border-2 border-black/20 border-t-[#0b0e12] rounded-full animate-spin" />
+                      Loading...
+                    </>
+                  ) : (
+                    "Load More"
+                  )}
+                </button>
+              )}
+          </>
         )}
 
-        {error && <p className="text-center text-red-500">{error}</p>}
-
-        {!loading &&
-          !error &&
-          posts.map((post) => (
-            <div
-              key={post.id}
-              id={`post-${post.id}`}
-              className={
-                sharedPostId === post.id
-                  ? "ring-2 ring-amber-400 rounded-2xl"
-                  : ""
-              }
-            >
-              <PostCard
-                postId={post.id}
-                caption={post.content ?? ""}
-                imageUrl={post.imageUrl}
-                images={post.images?.map((image) => image.fileUrl) ?? []}
-                tags={post.tags ?? []}
-                username={post.user.username}
-                createdAt={post.createdAt}
-                initialLikes={post._count?.likes ?? 0}
-                initialComments={post._count?.comments ?? 0}
-                isOwner={post.user.id === currentUserId}
-                onDelete={handleDeletePost}
-              />
-            </div>
-          ))}
-          {!loading && posts.length > 0 && currentPage < totalPages && (
-            <button
-              onClick={handleLoadMore}
-              disabled={loadingMore}
-              className="w-full py-3 rounded-xl bg-[#f8b50e] border border-[#f8b50e] text-[#0b0e12] font-semibold hover:bg-[#e5a500] disabled:opacity-50 flex items-center justify-center gap-2 transition-colors"            >
-              {loadingMore ? (
-                <>
-                  <span className="w-5 h-5 border-2 border-black/20 border-t-[#0b0e12] rounded-full animate-spin" />
-                  Loading...
-                </>
-              ) : (
-                "Load More"
-              )}
-            </button>
-          )}
+        {activeTab === "blogs" && (
+          <CreateBlogPost
+            onCreateBlogPost={handleCreateBlogPost}
+          />
+        )}
       </div>
     </main>
   );
