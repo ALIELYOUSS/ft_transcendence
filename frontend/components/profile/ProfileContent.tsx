@@ -1,14 +1,28 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { ProfilePosts } from "./ProfilePosts"
 import { ProfileBlogs } from "./ProfileBlogs"
 import { currentUser, posts } from "@/lib/mock-data"
+import { getMe, type User } from "@/lib/auth"
+import { CircleAlert } from "lucide-react"
 
 type ProfileTab = "posts" | "blogs"
 
 export function ProfileContent() {
   const [activeTab, setActiveTab] = useState<ProfileTab>("posts")
+  const [user, setUser] = useState<User | null>(null)
+
+  useEffect(() => {
+    let active = true
+    void getMe().then((result) => {
+      if (active)
+          setUser(result)
+    })
+    return () => {
+      active = false
+    }
+  })
 
   return (
     <section aria-label="Profile content">
@@ -38,9 +52,11 @@ export function ProfileContent() {
       </div>
 
       {activeTab === "posts" ? (
-        <ProfilePosts posts={posts} display="grid" author={{ username: currentUser.username, avatarUrl: currentUser.avatarUrl }} />
+      <ProfilePosts posts={posts} display="grid" author={{ username: currentUser.username, avatarUrl: currentUser.avatarUrl }}/>
+      ) : user ? (
+        <ProfileBlogs userId={user.id} isOwner={true} author={{ username: user.username, avatarUrl: user.avatarUrl }}/>
       ) : (
-        <ProfileBlogs />
+        <p role="alert"><CircleAlert className="size-4 shrink-0" aria-hidden/>Could not load your profile.</p>
       )}
     </section>
   )
