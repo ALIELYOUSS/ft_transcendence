@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
@@ -149,7 +148,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
         });
 
         if (!response.ok) {
-          throw new Error(`Failed to load messages (${response.status})`);
+          throw new Error(`Failed to load messages`);
         }
 
         const data: Message[] = await response.json();
@@ -557,12 +556,21 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                     isOwnMessage ? "justify-end" : "justify-start"
                   }`}
                 >
-                  {!isOwnMessage && (
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f8b50e]/20 text-sm font-semibold text-[#0b0e12]">
-                      {username.charAt(0).toUpperCase()}
-                    </div>
-                  )}
-
+                {!isOwnMessage && (
+                  <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-[#f8b50e]/20">
+                    {sender?.avatarUrl ? (
+                      <img
+                        src={sender.avatarUrl}
+                        alt={`${username}'s profile`}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-[#0b0e12]">
+                        {username.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                  </div>
+                )}
                   <div className="flex max-w-[75%] flex-col gap-1">
                     {!isOwnMessage && (
                       <span className="px-1 text-xs font-medium text-gray-500">
@@ -640,8 +648,24 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                   </div>
 
                   {isOwnMessage && (
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0b0e12] text-sm font-semibold text-white">
-                      Y
+                    <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-[#0b0e12]">
+                      {currentChat.participants.find(
+                        (participant) => participant.id === currentChat.currentUserId
+                      )?.avatarUrl ? (
+                        <img
+                          src={
+                            currentChat.participants.find(
+                              (participant) => participant.id === currentChat.currentUserId
+                            )!.avatarUrl!
+                          }
+                          alt="Your profile"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-white">
+                          Y
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -819,10 +843,19 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                   key={participant.id}
                   className="flex items-center gap-3 rounded-xl p-2 hover:bg-gray-50"
                 >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f8b50e]/15 font-semibold text-[#0b0e12]">
-                    {participant.username.charAt(0).toUpperCase()}
+                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[#f8b50e]/15">
+                    {participant.avatarUrl ? (
+                      <img
+                        src={participant.avatarUrl}
+                        alt={`${participant.username}'s profile`}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center font-semibold text-[#0b0e12]">
+                        {participant.username.charAt(0).toUpperCase()}
+                      </div>
+                    )}
                   </div>
-
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-[#0b0e12]">
                       {participant.username}

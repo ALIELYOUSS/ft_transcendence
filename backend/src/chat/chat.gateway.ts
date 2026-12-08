@@ -1,5 +1,5 @@
 import { SubscribeMessage, WebSocketGateway, OnGatewayConnection, OnGatewayDisconnect, WsException, WebSocketServer } from '@nestjs/websockets';
-import { HttpException, UsePipes, ValidationPipe, Logger } from '@nestjs/common';
+import { HttpException, UsePipes, ValidationPipe, } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { Server, Socket } from 'socket.io';
 import { ACCESS_TOKEN_COOKIE } from '../auth/cookies/auth-cookies.js';
@@ -11,7 +11,8 @@ import { JoinChatDto } from './dto/join-chat.dto.js';
 function getAccessToken(client: Socket): string | undefined {
   const cookieHeader = client.handshake.headers.cookie;
 
-  if (!cookieHeader) return undefined;
+  if (!cookieHeader)
+    return undefined;
 
   const cookie = cookieHeader
     .split(';')
@@ -25,10 +26,9 @@ function getAccessToken(client: Socket): string | undefined {
 
 @WebSocketGateway()
 export class ChatGateway
-  implements OnGatewayConnection, OnGatewayDisconnect
+  implements OnGatewayConnection, OnGatewayDisconnect //interfaces tells nestjs that this class will handle WebSocket connections and disconnections
 {
   private readonly socketClients: Map<string, Set<string>> = new Map();
-  private readonly logger = new Logger(ChatGateway.name);
 
   @WebSocketServer()
   server!: Server;
@@ -67,20 +67,18 @@ export class ChatGateway
     if (isFirstConnection) {
       this.server.emit('userOnline', { userId });
     }
-
-    this.logger.log(`User ${userId} connected with socket ${client.id}`);
   }
 
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   @SubscribeMessage('joinChat')
-  async handleJoinChat(client: Socket, data: JoinChatDto) {
+  async handleJoinChat(client: Socket, ChatId: JoinChatDto) {
     const userId = client.data.userId;
 
     if (!userId) {
       throw new WsException('Unauthorized');
     }
 
-    const { chatId } = data;
+    const { chatId } = ChatId;
 
     const chat = await this.chatService.findChat(chatId);
 
@@ -102,86 +100,56 @@ export class ChatGateway
     }
 
     await client.join(chatId);
-
-    this.logger.log(`User ${userId} joined chat ${chatId}`);
   }
 
 
-  @UsePipes(
-    new ValidationPipe({
-      whitelist: true,
-      transform: true,
-      exceptionFactory: (errors) =>
-        new WsException(
-          errors
-            .map((error) =>
-              Object.values(error.constraints ?? {}).join(', '),
-            )
-            .join('; '),
-        ),
-    }),
-  )
+
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   @SubscribeMessage('sendMessage')
   async handleSendMessage(client: Socket, data: SendChatMessageDto) {
     const userId = client.data.userId;
-  
+
     if (!userId) {
       throw new WsException('Unauthorized');
     }
-  
+
     const { chatId, content, attachmentIds } = data;
-  
+
     if (!client.rooms.has(chatId)) {
       throw new WsException('You must join this chat first');
     }
-  
-    this.logger.log(
-      `sendMessage received: user=${userId}, chat=${chatId}, length=${content?.length ?? 0}`,
-    );
-  
+
     try {
       const message = await this.chatService.sendMessage(
         { content, attachmentIds },
         userId,
         chatId,
       );
-    
-      this.logger.log(`Message ${message.id} saved successfully`);
-    
+
       const chat = await this.chatService.findChat(chatId);
-    
+
       if (!chat) {
         throw new WsException('Chat not found');
       }
-    
+
       for (const participant of chat.participants) {
         this.server
           .to(`user:${participant.userId}`)
           .emit('newMessage', message);
       }
-    
-      this.logger.log(`Message ${message.id} broadcast successfully`);
-    
+
     } catch (error) {
-      this.logger.error(
-        `sendMessage failed: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-        error instanceof Error ? error.stack : undefined,
-      );
-    
       if (error instanceof WsException) {
         throw error;
       }
-    
+
       if (error instanceof HttpException) {
         throw new WsException(error.message);
       }
-    
+
       throw new WsException('Unable to send message. Please try again.');
     }
   }
-
 
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   @SubscribeMessage('leaveChat')
@@ -204,14 +172,13 @@ export class ChatGateway
     }
 
     await client.leave(chatId);
-
-    this.logger.log(`User ${userId} left chat ${chatId}`);
   }
 
   removeUserFromRoom(userId: string, chatId: string) {
     const sockets = this.socketClients.get(userId);
 
-    if (!sockets) return;
+    if (!sockets)
+      return;
 
     for (const socketId of sockets) {
       const socket = this.server.sockets.sockets.get(socketId);
@@ -251,20 +218,21 @@ export class ChatGateway
   handleDisconnect(client: Socket) {
     const userId = client.data.userId;
 
-    if (!userId) return;
+    if (!userId)
+      return;
 
     const sockets = this.socketClients.get(userId);
 
-    if (!sockets) return;
+    if (!sockets)
+      return;
 
     sockets.delete(client.id);
 
-    if (sockets.size === 0) {
+    if (sockets.size === 0)
+    {
       this.socketClients.delete(userId);
       this.server.emit('userOffline', { userId });
     }
-
-    this.logger.log(`User ${userId} disconnected with socket ${client.id}`);
   }
 }
 

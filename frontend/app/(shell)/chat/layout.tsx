@@ -56,7 +56,7 @@ export default function ChatLayout({
         });
 
         if (!response.ok) {
-          throw new Error(`Failed to load chats (${response.status})`);
+          throw new Error(`Failed to load chats `);
         }
 
         const data: ChatSummary[] = await response.json();
