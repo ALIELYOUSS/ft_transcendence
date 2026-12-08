@@ -190,7 +190,9 @@ const ChatSidebar = ({
 
                     <div className="mt-1 flex items-center justify-between gap-2">
                       <p className="truncate text-xs text-gray-500">
-                        {chat.lastMessage?.content ?? "No messages yet"}
+                        {chat.lastMessage
+                          ? chat.lastMessage.content?.trim() || "Sent an attachment"
+                          : "No messages yet"}
                       </p>
                     </div>
                   </div>
