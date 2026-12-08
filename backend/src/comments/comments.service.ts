@@ -127,6 +127,13 @@ export class CommentsService {
     const recipientId = parentId ? parentUserId : post.userId;
 
     if (recipientId && recipientId !== userId) {
+      const actor = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { username: true },
+      });
+    
+      const actorName = actor?.username ?? 'A user';
+    
       await this.notificationService.createNotification({
         userId: recipientId,
         actorId: userId,
@@ -134,8 +141,8 @@ export class CommentsService {
         action: NotificationAction.CREATED,
         title: parentId ? 'New reply' : 'New comment',
         message: parentId
-          ? 'Someone replied to your comment.'
-          : 'Someone commented on your post.',
+          ? `${actorName} replied to your comment.`
+          : `${actorName} commented on your post.`,
         data: {
           postId,
           commentId: createdComment.id,
@@ -143,7 +150,6 @@ export class CommentsService {
         },
       });
     }
-
     return createdComment;
   }
 }
