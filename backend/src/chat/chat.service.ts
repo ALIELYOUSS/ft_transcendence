@@ -34,33 +34,19 @@ export class ChatService {
 
     if (existingChat)
       return existingChat;
-
-    try {
-      return await this.prisma.groupChat.create({
-        data: {
-          slotId,
-          participants: {
-            create: slot.participants.map((participant) => ({
-              userId: participant.userId,
-            })),
-          },
+    return await this.prisma.groupChat.create({
+      data: {
+        slotId,
+        participants: {
+          create: slot.participants.map((participant) => ({
+            userId: participant.userId,
+          })),
         },
-        include: {
-          participants: true,
-        },
-      });
-    } catch (error) {
-      if ((error as { code?: string }).code === 'P2002') {
-        const chat = await this.prisma.groupChat.findUnique({
-          where: { slotId },
-        });
-
-        if (chat)
-          return chat;
-      }
-
-      throw error;
-    }
+      },
+      include: {
+        participants: true,
+      },
+    });
   }
 
   async addParticipant(slotId: string, userId: string) {
@@ -74,30 +60,12 @@ export class ChatService {
     if (!chat.isActive)
       throw new ConflictException('This chat is closed');
 
-    try {
-      return await this.prisma.groupChatParticipant.create({
-        data: {
-          chatId: chat.id,
-          userId,
-        },
-      });
-    } catch (error) {
-      if ((error as { code?: string }).code === 'P2002') {
-        const participant = await this.prisma.groupChatParticipant.findUnique({
-          where: {
-            chatId_userId: {
-              chatId: chat.id,
-              userId,
-            },
-          },
-        });
-
-        if (participant)
-          return participant;
-      }
-
-      throw error;
-    }
+    return await this.prisma.groupChatParticipant.create({
+      data: {
+        chatId: chat.id,
+        userId,
+      },
+    });
   }
 
   async removeParticipant(slotId: string, userId: string) {
@@ -202,35 +170,30 @@ export class ChatService {
   }
 
   async findChat(chatId: string) {
-  return this.prisma.groupChat.findUnique({
-    where: {
-      id: chatId,
-    },
-    include: {
-      participants: {
-        where: {
-          isDeleted: false,
-        },
-        include: {
-          user: {
-            select: {
-              id: true,
-              username: true,
-              avatarUrl: true,
+    return this.prisma.groupChat.findUnique({
+      where: {
+        id: chatId,
+      },
+      include: {
+        participants: {
+          where: {
+            isDeleted: false,
+          },
+          include: {
+            user: {
+              select: {
+                id: true,
+                username: true,
+                avatarUrl: true,
+              },
             },
           },
         },
       },
-    },
-  });
+    });
   }
 
-
-  async sendMessage(
-    sendMessageDto: SendMessageDto,
-    userId: string,
-    chatId: string,
-  ) {
+  async sendMessage(sendMessageDto: SendMessageDto, userId: string, chatId: string,) {
     const result = await this.prisma.$transaction(async (tx) => {
       const chat = await tx.groupChat.findUnique({
         where: { id: chatId },
@@ -270,22 +233,15 @@ export class ChatService {
       });
     
       if (!participant || participant.isDeleted) {
-        throw new ForbiddenException(
-          'You are not a participant in this chat',
-        );
+        throw new ForbiddenException('You are not a participant in this chat',);
       }
-    
+
       const attachmentIds = sendMessageDto.attachmentIds ?? [];
     
-      if (
-        !sendMessageDto.content?.trim() &&
-        attachmentIds.length === 0
-      ) {
-        throw new BadRequestException(
-          'A message must contain text or an attachment',
-        );
+      if (!sendMessageDto.content?.trim() && attachmentIds.length === 0) {
+        throw new BadRequestException('A message must contain text or an attachment',);
       }
-    
+
       if (attachmentIds.length > 0) {
         const attachments = await tx.uploadedFile.findMany({
           where: {
@@ -528,3 +484,4 @@ export class ChatService {
       });
   }
 }
+

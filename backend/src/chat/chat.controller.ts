@@ -3,9 +3,11 @@ import { SendMessageDto } from './dto/send-messgae.dto.js';
 import { ChatService } from './chat.service.js';
 import { JwtGuard } from '../auth/guards/guards.js';
 import { CurrentUserId } from '../auth/decorators/current-user-id.decorator.js';
+import { UsePipes, ValidationPipe } from '@nestjs/common';
 
 @Controller('chat')
 @UseGuards(JwtGuard)
+@UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
 export class ChatController {
     constructor(private readonly chatService: ChatService) {}
 
