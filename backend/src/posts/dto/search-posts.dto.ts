@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min,
 } from 'class-validator';
@@ -6,6 +6,14 @@ import {
 export class SearchPostsDto {
   @IsOptional() @IsString() @MaxLength(100)
   q?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  tag?: string;
 
   @IsOptional() @IsUUID()
   authorId?: string;
