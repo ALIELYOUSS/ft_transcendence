@@ -67,13 +67,19 @@ export class LikesService {
     });
 
     if (!existingLike && post.userId !== userId) {
+      const actor = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { username: true },
+      });
+    
+      const actorName = actor?.username ?? 'A user';
       await this.notificationService.createNotification({
         userId: post.userId,
         actorId: userId,
         type: NotificationType.LIKE,
         action: NotificationAction.CREATED,
         title: 'New like',
-        message: 'Someone liked your post.',
+        message: `${actorName} liked your post.`,
         data: {
           postId,
           likeId: like.id,
@@ -161,15 +167,21 @@ export class LikesService {
       await this.prisma.commentLike.create({
         data: { userId, commentId },
       });
-
       if (comment.userId !== userId) {
+        const actor = await this.prisma.user.findUnique({
+          where: { id: userId },
+          select: { username: true },
+        });
+      
+        const actorName = actor?.username ?? 'A user';
+      
         await this.notificationService.createNotification({
           userId: comment.userId,
           actorId: userId,
           type: NotificationType.LIKE,
           action: NotificationAction.CREATED,
           title: 'New comment like',
-          message: 'Someone liked your comment.',
+          message: `${actorName} liked your comment.`,
           data: {
             commentId,
             postId: comment.postId,
