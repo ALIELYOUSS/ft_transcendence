@@ -249,6 +249,7 @@ export function SearchResults() {
                   initialComments={post._count?.comments ?? 0}
                   isOwner={post.user.id === currentUserId}
                   onDelete={handleDeletePost}
+                  onTagClick={() => {}}
                 />
               ))}
           </>

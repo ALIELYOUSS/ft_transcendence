@@ -12,6 +12,7 @@ export type ApiPost = {
     imageUrl: string | null
     createdAt: string
     images: { id: string; fileUrl: string }[]
+    tags: string[]
     user: PostAuthor
     _count: { likes: number; comments: number }
 }
@@ -75,6 +76,8 @@ function isPost(value: unknown): value is ApiPost {
         && typeof image.id === "string"
         && typeof image.fileUrl === "string"
     )
+    && Array.isArray(value.tags)
+    && value.tags.every((tag) => typeof tag === "string")
     && isObject(value._count)
     && isCount(value._count.likes)
     && isCount(value._count.comments)
