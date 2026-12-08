@@ -24,7 +24,12 @@ COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/prisma ./prisma
 COPY --from=build --chown=node:node /app/prisma.config.ts ./
 
-RUN mkdir -p /app/uploads && chown node:node /app/uploads
+RUN mkdir -p \
+    /app/uploads/avatars \
+    /app/uploads/posts \
+    /app/uploads/private/chat \
+    && chown -R node:node /app/uploads
+
 USER node
 
 EXPOSE 3001
