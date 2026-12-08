@@ -1,11 +1,13 @@
+
 "use client"
 
-import { ChevronLeft, ChevronRight, Ellipsis, Heart, MessageCircle, Pencil, Trash2, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Ellipsis, Heart, MessageCircle, Pencil, Trash2, X, Sparkles, Loader2 } from "lucide-react"
 import Image from "next/image"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom"
 import { useToast } from "@/components/ui/Toast"
 import { getPostImage, getPostLikes, setPostLike, getPostComments, createComment, updatePost, deletePost, type ApiPost, type PostComment, type PostLikes } from "@/lib/posts"
+import { apiFetch, recognizeImage } from "@/lib/auth"
 
 export type ViewerAuthor = { username: string; avatarUrl?: string | null }
 
@@ -63,6 +65,11 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
   const busy = saving || deleting || commentSubmitting || (likesLoading && likesReady)
   const date = new Date(post.createdAt).toLocaleDateString()
   const imageRatio = loadedImage.src === imageUrl ? loadedImage.ratio : 1
+
+  const [imageDescriptions, setImageDescriptions] = useState<Record<string, string>>({})
+  const [visibleDescriptions, setVisibleDescriptions] = useState<Record<string, boolean>>({})
+  const [analyzingImage, setAnalyzingImage] = useState<string | null>(null)
+  const [recognitionError, setRecognitionError] = useState<Record<string, string>>({})
 
   useEffect(() => {
     let active = true
@@ -188,6 +195,92 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
     document.addEventListener("pointerdown", onPointerDown)
     return () => document.removeEventListener("pointerdown", onPointerDown)
   }, [menuOpen])
+
+  const handleRecognizeImage = async (imageUrl: string) => {
+    if (analyzingImage) return
+    if (imageDescriptions[imageUrl]) {
+      setVisibleDescriptions(previous => ({
+        ...previous,
+        [imageUrl]: true,
+      }))
+      return
+    }
+
+    setAnalyzingImage(imageUrl)
+
+    setRecognitionError(previous => {
+      const updated = { ...previous }
+      delete updated[imageUrl]
+      return updated
+    })
+
+    try {
+      const imageResponse = await apiFetch(imageUrl)
+
+      if (!imageResponse.ok) {
+        throw new Error("Could not load this image.")
+      }
+
+      const blob = await imageResponse.blob()
+
+      const file = new File(
+        [blob],
+        imageUrl.split("/").pop() || "post-image.jpg",
+        { type: blob.type || "image/jpeg" }
+      )
+
+      const description = await recognizeImage(file)
+
+      setImageDescriptions(previous => ({
+        ...previous,
+        [imageUrl]: description,
+      }))
+
+      setVisibleDescriptions(previous => ({
+        ...previous,
+        [imageUrl]: true,
+      }))
+    } catch (error) {
+      console.error("Image recognition error:", error)
+
+      setRecognitionError(previous => ({
+        ...previous,
+        [imageUrl]:
+          error instanceof Error
+            ? error.message
+            : "Could not recognize this image. Please try again.",
+      }))
+    } finally {
+      setAnalyzingImage(null)
+    }
+  }
+
+  function handleHideDescription(imageUrl: string) {
+    setVisibleDescriptions(previous => ({
+      ...previous,
+      [imageUrl]: false,
+    }))
+  }
+
+  function handleRemoveDescription(imageUrl: string) {
+    setImageDescriptions(previous => {
+      const updated = { ...previous }
+      delete updated[imageUrl]
+      return updated
+    })
+
+    setVisibleDescriptions(previous => {
+      const updated = { ...previous }
+      delete updated[imageUrl]
+      return updated
+    })
+
+    setRecognitionError(previous => {
+      const updated = { ...previous }
+      delete updated[imageUrl]
+      return updated
+    })
+  }
 
   function renderHeader(placement: "stacked" | "panel") {
     const menuRef = placement === "stacked" ? stackedMenuRef : panelMenuRef
@@ -319,13 +412,103 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
           {renderHeader("stacked")}
 
           {imageUrl && (
-            <div style={splitLayout ? { width: Math.min(availableImageWidth, splitHeight * imageRatio) } : { aspectRatio: imageRatio }} className="relative w-full shrink-0 bg-gray-100 lg:h-full">
-              <Image src={imageUrl} alt="Post image" fill sizes="(min-width: 1024px) 65vw, 100vw" priority unoptimized
+            <div
+              style={
+                splitLayout
+                  ? { width: Math.min(availableImageWidth, splitHeight * imageRatio) }
+                  : { aspectRatio: imageRatio }
+              }
+              className="relative w-full shrink-0 bg-gray-100 lg:h-full"
+            >
+              <Image
+                src={imageUrl}
+                alt="Post image"
+                fill
+                sizes="(min-width: 1024px) 65vw, 100vw"
+                priority
+                unoptimized
                 onLoad={(event) => {
                   const image = event.currentTarget
                   if (image.naturalWidth > 0 && image.naturalHeight > 0)
-                    setLoadedImage({ src: imageUrl, ratio: image.naturalWidth / image.naturalHeight })
-                }} className="object-contain" />
+                    setLoadedImage({
+                      src: imageUrl,
+                      ratio: image.naturalWidth / image.naturalHeight,
+                    })
+                }}
+                className="object-contain"
+              />
+
+              {/* AI image recognition */}
+              <div className="absolute bottom-3 left-3 right-3 z-10">
+                <div className="flex flex-col items-start gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleRecognizeImage(imageUrl)}
+                    disabled={analyzingImage !== null}
+                    className="flex items-center gap-2 rounded-lg bg-white/95 px-3 py-2 text-xs font-semibold text-amber-800 shadow-md transition hover:bg-amber-50 disabled:opacity-50"
+                  >
+                    {analyzingImage === imageUrl ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        Analyzing image...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="size-4" />
+                        {imageDescriptions[imageUrl]
+                          ? visibleDescriptions[imageUrl]
+                            ? "Recognized"
+                            : "Show description"
+                          : "AI recognition"}
+                      </>
+                    )}
+                  </button>
+
+                  {recognitionError[imageUrl] && (
+                    <p className="rounded-lg bg-white/95 p-2 text-xs text-red-500 shadow">
+                      {recognitionError[imageUrl]}
+                    </p>
+                  )}
+
+                  {imageDescriptions[imageUrl] &&
+                    visibleDescriptions[imageUrl] && (
+                      <div className="w-full rounded-xl border border-amber-200 bg-white/95 p-3 shadow-lg">
+                        <div className="mb-2 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Sparkles className="size-4 text-amber-700" />
+                            <p className="text-xs font-bold text-amber-800">
+                              AI Description
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => handleHideDescription(imageUrl)}
+                              className="text-xs text-gray-500 hover:text-gray-800"
+                            >
+                              Hide
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveDescription(imageUrl)}
+                              aria-label="Remove AI description"
+                              title="Remove description"
+                              className="text-gray-400 transition hover:text-red-500"
+                            >
+                              <X className="size-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <p className="text-sm leading-relaxed text-gray-700">
+                          {imageDescriptions[imageUrl]}
+                        </p>
+                      </div>
+                    )}
+                </div>
+              </div>
             </div>
           )}
 
@@ -346,6 +529,7 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
                 </div>
               ) : post.content && <p className="whitespace-pre-wrap wrap-break-word text-[13px] font-semibold leading-5 text-ink-muted">{post.content}</p>}
               <p className="mt-1 text-[11px] text-subtle">{date}</p>
+
               <ul className="mt-4 border-t border-line pt-4 flex flex-col gap-3.5">
                 {comments.map(c => (
                   <li key={c.id} className="flex gap-3">
@@ -397,3 +581,4 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
     document.body,
   )
 }
+
