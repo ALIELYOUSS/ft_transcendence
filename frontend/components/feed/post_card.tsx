@@ -58,6 +58,7 @@ interface PostCardProps {
   initialComments: number;
   isOwner: boolean;
   onDelete: (postId: string) => void;
+  onTagClick: (tag: string) => void;
 }
 
 export const PostCard: React.FC<PostCardProps> = ({
@@ -72,6 +73,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   initialComments,
   isOwner,
   onDelete,
+  onTagClick,
 }) => {
   const [likeState, setLikeState] = useState({
     liked: false,
@@ -259,76 +261,77 @@ export const PostCard: React.FC<PostCardProps> = ({
 
   // get comments from the backend.
   const fetchComments = async (page = 1, loadMore = false) => {
-  if (loadMore) {
-    setLoadingMoreComments(true);
-  } else {
-    setCommentsLoading(true);
-  }
-
-  setCommentsError("");
-
-  try {
-    const response = await apiFetch(
-      `/posts/${postId}/comments?page=${page}&limit=10`
-    );
-
-    if (!response.ok) {
-      throw new Error("Failed to load comments");
-    }
-
-    const json = await response.json();
-    const data: BackendComment[] = json.data ?? [];
-
-    const commentsWithLikes = await Promise.all(
-      data.map(async (comment) => {
-        const likes = await fetchCommentLikes(comment.id);
-
-        const repliesWithLikes = await Promise.all(
-          (comment.replies ?? []).map(async (reply) => {
-            const replyLikes = await fetchCommentLikes(reply.id);
-
-            return {
-              id: reply.id,
-              username: reply.user.username,
-              text: reply.content,
-              replies: [],
-              likesCount: replyLikes.count,
-              isLiked: replyLikes.isLiked,
-            };
-          })
-        );
-
-        return {
-          id: comment.id,
-          username: comment.user.username,
-          text: comment.content,
-          replies: repliesWithLikes,
-          likesCount: likes.count,
-          isLiked: likes.isLiked,
-        };
-      })
-    );
-
     if (loadMore) {
-      setComments((previous) => [
-        ...previous,
-        ...commentsWithLikes,
-      ]);
+      setLoadingMoreComments(true);
     } else {
-      setComments(commentsWithLikes);
+      setCommentsLoading(true);
     }
 
-    setCurrentCommentsPage(json.meta.page);
-    setTotalCommentsPages(json.meta.totalPages);
+    setCommentsError("");
 
-  } catch (error) {
-    console.error("Error fetching comments:", error);
-    setCommentsError("Could not load comments.");
-  } finally {
-    setCommentsLoading(false);
-    setLoadingMoreComments(false);
-  }
-};
+    try {
+      const response = await apiFetch(
+        `/posts/${postId}/comments?page=${page}&limit=10`
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to load comments");
+      }
+
+      const json = await response.json();
+      const data: BackendComment[] = json.data ?? [];
+
+      const commentsWithLikes = await Promise.all(
+        data.map(async (comment) => {
+          const likes = await fetchCommentLikes(comment.id);
+
+          const repliesWithLikes = await Promise.all(
+            (comment.replies ?? []).map(async (reply) => {
+              const replyLikes = await fetchCommentLikes(reply.id);
+
+              return {
+                id: reply.id,
+                username: reply.user.username,
+                text: reply.content,
+                replies: [],
+                likesCount: replyLikes.count,
+                isLiked: replyLikes.isLiked,
+              };
+            })
+          );
+
+          return {
+            id: comment.id,
+            username: comment.user.username,
+            text: comment.content,
+            replies: repliesWithLikes,
+            likesCount: likes.count,
+            isLiked: likes.isLiked,
+          };
+        })
+      );
+
+      if (loadMore) {
+        setComments((previous) => [
+          ...previous,
+          ...commentsWithLikes,
+        ]);
+      } else {
+        setComments(commentsWithLikes);
+      }
+
+      setCurrentCommentsPage(json.meta.page);
+      setTotalCommentsPages(json.meta.totalPages);
+
+    } catch (error) {
+      console.error("Error fetching comments:", error);
+      setCommentsError("Could not load comments.");
+    } finally {
+      setCommentsLoading(false);
+      setLoadingMoreComments(false);
+    }
+  };
+
   const handleToggleComments = () => {
     const willOpen = !showComments;
     setShowComments(willOpen);
@@ -340,13 +343,13 @@ export const PostCard: React.FC<PostCardProps> = ({
   };
 
   const handleLoadMoreComments = () => {
-  if (
-    currentCommentsPage < totalCommentsPages &&
-    !loadingMoreComments
-  ) {
-    fetchComments(currentCommentsPage + 1, true);
-  }
-};
+    if (
+      currentCommentsPage < totalCommentsPages &&
+      !loadingMoreComments
+    ) {
+      fetchComments(currentCommentsPage + 1, true);
+    }
+  };
 
   // Create or remove a like in the database.
   const handleLike = async () => {
@@ -629,8 +632,6 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
-
-
   const postDate = new Date(createdAt);
 
   const formattedDate = Number.isNaN(postDate.getTime())
@@ -815,7 +816,6 @@ export const PostCard: React.FC<PostCardProps> = ({
 
         </div>
       )}
-      
 
       {/* caption when there is no image */}
       {displayedImages.length === 0 && currentCaption && (
@@ -888,15 +888,16 @@ export const PostCard: React.FC<PostCardProps> = ({
                 AI-generated tags
               </p>
             </div>
-
             <div className="flex flex-wrap gap-2">
               {tags.map((tag, index) => (
-                <span
+                <button
                   key={`${tag}-${index}`}
-                  className="px-3 py-1 rounded-full bg-white border border-amber-200 text-xs font-medium text-amber-800"
+                  type="button"
+                  onClick={() => onTagClick(tag.replace(/^#/, "").trim().toLowerCase())}
+                  className="px-3 py-1 rounded-full bg-white border border-amber-200 text-xs font-medium text-amber-800 hover:bg-amber-100 hover:border-amber-400 transition"
                 >
                   #{tag.replace(/^#/, "")}
-                </span>
+                </button>
               ))}
             </div>
           </div>

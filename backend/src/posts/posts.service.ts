@@ -122,6 +122,11 @@ export class PostsService {
         { userId: { notIn: blockedIds } },
         ...(query.authorId ? [{ userId: query.authorId }] : []),
       ],
+      ...(query.tag && {
+        tags: {
+          has: query.tag,
+        },
+      }),
       ...(query.q && {
         OR: [
           { content: { contains: query.q, mode: 'insensitive' } },
