@@ -1,18 +1,21 @@
 
-import { Injectable, NotFoundException, ForbiddenException, ConflictException, Logger, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, ConflictException, Logger, BadRequestException, } from '@nestjs/common';
 import { NotificationAction, NotificationType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { SendMessageDto } from './dto/send-messgae.dto.js';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 @Injectable()
 export class ChatService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationService: NotificationService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   private readonly logger = new Logger(ChatService.name);
+
   async openChat(slotId: string) {
     const slot = await this.prisma.slot.findUnique({
       where: { id: slotId },
@@ -34,6 +37,7 @@ export class ChatService {
 
     if (existingChat)
       return existingChat;
+
     return await this.prisma.groupChat.create({
       data: {
         slotId,
@@ -193,7 +197,11 @@ export class ChatService {
     });
   }
 
-  async sendMessage(sendMessageDto: SendMessageDto, userId: string, chatId: string,) {
+  async sendMessage(
+    sendMessageDto: SendMessageDto,
+    userId: string,
+    chatId: string,
+  ) {
     const result = await this.prisma.$transaction(async (tx) => {
       const chat = await tx.groupChat.findUnique({
         where: { id: chatId },
@@ -214,15 +222,15 @@ export class ChatService {
           },
         },
       });
-    
+
       if (!chat) {
         throw new NotFoundException('Chat not found');
       }
-    
+
       if (!chat.isActive) {
         throw new ConflictException('This chat is closed');
       }
-    
+
       const participant = await tx.groupChatParticipant.findUnique({
         where: {
           chatId_userId: {
@@ -231,15 +239,19 @@ export class ChatService {
           },
         },
       });
-    
+
       if (!participant || participant.isDeleted) {
-        throw new ForbiddenException('You are not a participant in this chat',);
+        throw new ForbiddenException(
+          'You are not a participant in this chat',
+        );
       }
 
       const attachmentIds = sendMessageDto.attachmentIds ?? [];
-    
+
       if (!sendMessageDto.content?.trim() && attachmentIds.length === 0) {
-        throw new BadRequestException('A message must contain text or an attachment',);
+        throw new BadRequestException(
+          'A message must contain text or an attachment',
+        );
       }
 
       if (attachmentIds.length > 0) {
@@ -257,7 +269,7 @@ export class ChatService {
             id: true,
           },
         });
-      
+
         if (
           attachments.length !== attachmentIds.length ||
           new Set(attachmentIds).size !== attachmentIds.length
@@ -267,7 +279,7 @@ export class ChatService {
           );
         }
       }
-    
+
       const message = await tx.message.create({
         data: {
           chatId,
@@ -288,18 +300,30 @@ export class ChatService {
           },
         },
       });
-    
-      const recipientIds = chat.participants
-        .map((participant) => participant.userId)
-        .filter((participantId) => participantId !== userId);
-    
+
+      const participantIds = chat.participants.map(
+        (participant) => participant.userId,
+      );
+
+      const recipientIds = participantIds.filter(
+        (participantId) => participantId !== userId,
+      );
+
       return {
         message,
+        participantIds,
         recipientIds,
         chatTitle: chat.slot.title,
       };
     });
-  
+
+    // Broadcast the saved message to every active chat participant.
+    // This works for messages sent through REST and WebSocket.
+    this.eventEmitter.emit('chat.message.created', {
+      participantIds: result.participantIds,
+      message: result.message,
+    });
+
     const notificationResults = await Promise.allSettled(
       result.recipientIds.map((recipientId) =>
         this.notificationService.createNotification({
@@ -315,7 +339,7 @@ export class ChatService {
         }),
       ),
     );
-  
+
     notificationResults.forEach((notificationResult) => {
       if (notificationResult.status === 'rejected') {
         this.logger.error(
@@ -326,28 +350,45 @@ export class ChatService {
         );
       }
     });
-  
+
     return result.message;
   }
 
-
-  async getMessages(chatId: string, userId: string) {
+  async getMessages(
+    chatId: string,
+    userId: string,
+    cursor?: string,
+  ) {
     const participant = await this.findChatParticipant(chatId, userId);
-  
+
     if (!participant || participant.isDeleted) {
-      throw new ForbiddenException('You are not a participant in this chat');
+      throw new ForbiddenException(
+        'You are not a participant in this chat',
+      );
     }
-  
-    return this.prisma.message.findMany({
+
+    let cursorDate: Date | undefined;
+
+    if (cursor) {
+      cursorDate = new Date(cursor);
+
+      if (Number.isNaN(cursorDate.getTime())) {
+        throw new BadRequestException('Invalid message cursor');
+      }
+    }
+
+    const messages = await this.prisma.message.findMany({
       where: {
         chatId,
         createdAt: {
           gt: participant.clearedAt ?? new Date(0),
+          ...(cursorDate ? { lt: cursorDate } : {}),
         },
       },
       orderBy: {
-        createdAt: 'asc',
+        createdAt: 'desc',
       },
+      take: 51,
       include: {
         attachments: {
           select: {
@@ -359,6 +400,23 @@ export class ChatService {
         },
       },
     });
+
+    const hasMore = messages.length > 50;
+    const page = messages.slice(0, 50);
+
+    // Return messages oldest-to-newest for normal chat display.
+    page.reverse();
+
+    const oldestMessage = page[0] ?? null;
+
+    return {
+      messages: page,
+      nextCursor:
+        hasMore && oldestMessage
+          ? oldestMessage.createdAt.toISOString()
+          : null,
+      hasMore,
+    };
   }
 
   async getChatDetails(chatId: string, userId: string) {
@@ -450,15 +508,15 @@ export class ChatService {
         },
       },
     });
-  
+
     return chats
       .map((chat) => {
         const currentParticipant = chat.participants.find(
           (participant) => participant.userId === userId,
         );
-      
+
         const lastMessage = chat.messages[0] ?? null;
-      
+
         return {
           id: chat.id,
           slotId: chat.slotId,
@@ -471,15 +529,18 @@ export class ChatService {
           ),
           lastMessage:
             lastMessage &&
-            lastMessage.createdAt > (currentParticipant?.clearedAt ?? new Date(0))
+            lastMessage.createdAt >
+              (currentParticipant?.clearedAt ?? new Date(0))
               ? lastMessage
               : null,
         };
       })
       .sort((a, b) => {
-        const aDate = a.lastMessage?.createdAt.getTime() ?? a.createdAt.getTime();
-        const bDate = b.lastMessage?.createdAt.getTime() ?? b.createdAt.getTime();
-      
+        const aDate =
+          a.lastMessage?.createdAt.getTime() ?? a.createdAt.getTime();
+        const bDate =
+          b.lastMessage?.createdAt.getTime() ?? b.createdAt.getTime();
+
         return bDate - aDate;
       });
   }
