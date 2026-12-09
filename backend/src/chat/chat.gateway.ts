@@ -177,6 +177,27 @@ export class ChatGateway
     }
   }
 
+  @OnEvent('privacy.online-status.updated')
+  handleOnlineStatusUpdated(payload: {
+    userId: string;
+    showOnlineStatus: boolean;
+  }) {
+    const { userId, showOnlineStatus } = payload;
+    const sockets = this.socketClients.get(userId);
+  
+    if (!sockets?.size) return;
+  
+    const wasVisible = this.onlineVisibility.get(userId);
+    this.onlineVisibility.set(userId, showOnlineStatus);
+  
+    if (wasVisible === undefined || wasVisible === showOnlineStatus) return;
+  
+    this.server.emit(
+      showOnlineStatus ? 'userOnline' : 'userOffline',
+      { userId },
+    );
+  }
+
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   @SubscribeMessage('joinChat')
   async handleJoinChat(client: Socket, data: JoinChatDto) {
