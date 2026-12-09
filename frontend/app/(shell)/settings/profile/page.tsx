@@ -175,12 +175,12 @@ export default function ProfileSettings() {
         <Field label="Username">
           <span className="relative flex items-center">
             <span className="pointer-events-none absolute left-3 text-[13px] text-ink-muted">@</span>
-            <input value={form.username} onChange={update("username")} minLength={3} maxLength={20} className={`${inputClass} h-10 pl-6.5`} />
+            <input value={form.username} onChange={update("username")} minLength={5} maxLength={20} className={`${inputClass} h-10 pl-6.5`} />
           </span>
         </Field>
-        <Field label="Bio" wide><textarea value={form.bio} onChange={update("bio")} rows={2} maxLength={200} className={`${inputClass} resize-y py-2.5`} /></Field>
-        <Field label="Location"><input value={form.location} maxLength={100} onChange={update("location")} className={`${inputClass} h-10`} /></Field>
-        <Field label="Website"><input value={form.website} maxLength={200} onChange={update("website")} className={`${inputClass} h-10`} /></Field>
+        <Field label="Bio" wide><textarea value={form.bio} onChange={update("bio")} rows={2} maxLength={80} className={`${inputClass} resize-y py-2.5`} /></Field>
+        <Field label="Location"><input value={form.location} maxLength={50} onChange={update("location")} className={`${inputClass} h-10`} /></Field>
+        <Field label="Website"><input value={form.website} maxLength={50} onChange={update("website")} className={`${inputClass} h-10`} /></Field>
       </div>
         <div className="mt-6">
             <InterestPicker value={form.interests} onChange={(interests) => setForm((previous) => previous ? {...previous, interests} : previous,)} />
