@@ -1,6 +1,7 @@
 import { Injectable, ConflictException, NotFoundException,} from '@nestjs/common'
 import { PrismaService } from '../../prisma/prisma.service'
 import { UpdateAccountDto } from '../dto/update-account.dto'
+import { Prisma } from '@prisma/client'
 
 @Injectable()
 export class AccountService{
@@ -29,8 +30,8 @@ export class AccountService{
         if (typeof phone === 'string') {
             phone = phone.trim() || null;
         }
-    
-        return this.prisma.user.update({
+    try {
+        return await this.prisma.user.update({
             where: { id: userId },
             data: {
                 email,
@@ -42,4 +43,12 @@ export class AccountService{
             },
         });
     }
+    catch(error){
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+            throw new ConflictException('email is already taken')
+      }
+
+      throw error
+    }
+}
 }
