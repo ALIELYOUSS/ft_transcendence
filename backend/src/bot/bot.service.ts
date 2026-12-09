@@ -1,4 +1,4 @@
-import { Injectable, ServiceUnavailableException, Logger, ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, Logger, ServiceUnavailableException,} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { GoogleGenAI } from '@google/genai';
 import { ChatMessageDto } from './dto/create-chat.request.js';
@@ -39,6 +39,7 @@ export class BotService {
   private readonly logger = new Logger(BotService.name);
 
   private readonly conversations = new Map<string, StoredConversation>();
+  private readonly activeConversations = new Set<string>();
 
   private readonly maxHistoryMessages = 20;
   private readonly conversationTtlMs = 30 * 60 * 1000;
@@ -151,6 +152,34 @@ export class BotService {
     clientSignal?: AbortSignal,
   ): AsyncGenerator<string>
   {
+    if (this.activeConversations.has(conversationId)) {
+      throw new ConflictException(
+        'A response is already in progress for this conversation.',
+      );
+    }
+
+    this.activeConversations.add(conversationId);
+
+    try {
+      yield* this.streamChatTurn(
+        messages,
+        userId,
+        conversationId,
+        userMessage,
+        clientSignal,
+      );
+    } finally {
+      this.activeConversations.delete(conversationId);
+    }
+  }
+
+  private async *streamChatTurn(
+    messages: ChatMessageDto[],
+    userId: string,
+    conversationId: string,
+    userMessage: string,
+    clientSignal?: AbortSignal,
+  ): AsyncGenerator<string> {
     if (!this.ai) {
       throw new ServiceUnavailableException('AI is not configured');
     }
@@ -206,10 +235,24 @@ export class BotService {
 
     let sent = '';
 
+    const saveAssistantTurn = (assistantMessage: string) => {
+      this.saveConversation(
+        conversationId,
+        userId,
+        messages,
+        userMessage,
+        assistantMessage,
+      );
+    };
+
     for (const model of this.getModels())
     {
-      if (clientSignal?.aborted)
+      if (clientSignal?.aborted) {
+        if (sent) {
+          saveAssistantTurn(sent);
+        }
         return;
+      }
 
       const contents = sent
         ? [
@@ -242,6 +285,7 @@ export class BotService {
         () => controller.abort(),
         this.firstTextTimeoutMs,
       );
+      let modelSent = '';
 
       try {
         const stream =
@@ -262,19 +306,18 @@ export class BotService {
           );
 
           if (chunk.text) {
+            modelSent += chunk.text;
             sent += chunk.text;
             yield chunk.text;
           }
         }
 
+        if (!modelSent.trim()) {
+          throw new Error(`Gemini model ${model} returned no text.`);
+        }
+
         if (sent) {
-          this.saveConversation(
-            conversationId,
-            userId,
-            messages,
-            userMessage,
-            sent,
-          );
+          saveAssistantTurn(sent);
         }
 
         if (wantsSlotDiscovery) {
@@ -291,6 +334,9 @@ export class BotService {
         return;
       } catch {
         if (clientSignal?.aborted) {
+          if (sent) {
+            saveAssistantTurn(sent);
+          }
           return;
         }
       } finally {
@@ -298,7 +344,10 @@ export class BotService {
       }
     }
     if (sent) {
-      yield '\n\n(Sorry, I lost connection for a moment. Please send your message again.)';
+      const apology =
+        '\n\n(Sorry, I lost connection for a moment. Please send your message again.)';
+      saveAssistantTurn(`${sent}${apology}`);
+      yield apology;
       return;
     }
 
@@ -307,4 +356,5 @@ export class BotService {
     );
   }
 }
+
 
