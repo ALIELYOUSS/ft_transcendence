@@ -179,7 +179,7 @@ export default function ProfileSettings() {
   }
 
   const avatar = profile.avatarUrl
-  const initials = form.firstname.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()
+  const initials = form.username.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()
 
   return (
     <SettingsCard section="profile">
