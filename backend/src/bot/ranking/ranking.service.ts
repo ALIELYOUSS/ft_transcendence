@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { GoogleGenAI } from '@google/genai';
 import { AIRanking, RankedSlot, RankedSocialContext, Slot, SlotCard, SocialContext } from './ranking.types.js';
@@ -6,6 +6,7 @@ import { AIRanking, RankedSlot, RankedSocialContext, Slot, SlotCard, SocialConte
 @Injectable()
 export class RankingService {
   private readonly ai: GoogleGenAI;
+  private readonly logger = new Logger(RankingService.name);
 
   private readonly firstTextTimeoutMs = 6000;
 
@@ -14,8 +15,10 @@ export class RankingService {
   ) {
     const apiKey = this.config.get<string>('GEMINI_API_KEY');
 
+
     if (!apiKey) {
-      throw new Error('GEMINI_API_KEY is not configured.');
+      this.logger.warn('GEMINI_API_KEY missing: AI features are disabled');
+      return;
     }
 
     this.ai = new GoogleGenAI({ apiKey });
@@ -43,6 +46,9 @@ export class RankingService {
     slots: Slot[],
     clientSignal?: AbortSignal,
   ): Promise<Map<string, { score: number; reason: string }>> {
+    if (!this.ai) {
+      throw new ServiceUnavailableException('AI is not configured');
+    }
     const results = new Map<
       string,
       { score: number; reason: string }
@@ -309,4 +315,3 @@ export class RankingService {
     return cards;
   }
 }
-
