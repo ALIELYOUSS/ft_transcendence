@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/Button"
 
 const visibilityOptions = [
   {value: "EVERYONE", label: "Everyone on WeMeet" },
-  {value: "FOLLOWERS", label: "Followers" },
+  {value: "FRIENDS", label: "Friends" },
   {value: "PRIVATE", label: "Only me" },
 ] as const
 
