@@ -6,9 +6,14 @@ import { PostViewer, type ViewerAuthor} from "./PostViewer"
 import { getPostImage, type ApiPost} from '@/lib/posts'
 
 
-type Props = { posts: ApiPost[]; display: "grid" | "list"; author: ViewerAuthor }
+type Props = {
+  posts: ApiPost[]
+  display: "grid" | "list"
+  author: ViewerAuthor
+  isOwner: boolean
+}
 
-export function ProfilePosts({ posts, display, author }: Props) {
+export function ProfilePosts({ posts, display, author, isOwner }: Props) {
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const [visiblePosts, setVisiblePosts] = useState(posts)
 
@@ -79,6 +84,7 @@ export function ProfilePosts({ posts, display, author }: Props) {
           posts={visiblePosts}
           index={openIndex}
           author={author}
+          isOwner={isOwner}
           onClose={close}
           onNavigate={setOpenIndex}
           onDelete={handleDelete}
