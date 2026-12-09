@@ -28,6 +28,17 @@ export class NotificationController {
     return this.notificationService.markAllAsRead(userId);
   }
 
+  @Patch('chats/:chatId/read')
+  markChatAsRead(
+    @Param('chatId', ParseUUIDPipe) chatId: string,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.notificationService.markChatAsRead(
+      chatId,
+      userId,
+    );
+  }
+
   @Patch(':id/read')
   markAsRead(
     @Param('id', ParseUUIDPipe) notificationId: string,
@@ -39,4 +50,3 @@ export class NotificationController {
     );
   }
 }
-
