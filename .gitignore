@@ -37,5 +37,3 @@ nginx/certs/*
 
 
 README.md
-/backend/src/settings/profile
-/backend/uploads/
