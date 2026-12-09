@@ -25,6 +25,7 @@ export const DiscoverPeople: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [sendingId, setSendingId] = useState<string | null>(null);
+  const [openFriendMenu, setOpenFriendMenu] = useState<string | null>(null);
  
 
   useEffect(() => {
@@ -140,6 +141,87 @@ export const DiscoverPeople: React.FC = () => {
     }
   }
 
+  async function handleAccept(userId: string) {
+    if (sendingId) return;
+
+    setSendingId(userId);
+    setError("");
+
+    try {
+      const list = await apiFetch("/friends/requests/incoming");
+
+      if (!list.ok) {
+        throw new Error("Could not load requests.");
+      }
+
+      const incoming: { id: string; user: { id: string } }[] =
+        await list.json();
+
+      const request = incoming.find((r) => r.user.id === userId);
+
+      if (!request) {
+        throw new Error("Request not found.");
+      }
+
+      const response = await apiFetch(
+        `/friends/requests/${request.id}/accept`,
+        {
+          method: "PATCH",
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Could not accept request.");
+      }
+
+      setUsers((previousUsers) =>
+        previousUsers.map((item) =>
+          item.id === userId
+            ? { ...item, friendStatus: "ACCEPTED" }
+            : item
+        )
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not accept request."
+      );
+    } finally {
+      setSendingId(null);
+    }
+  }
+
+  async function handleUnfriend(userId: string) {
+    if (sendingId) return;
+
+    setSendingId(userId);
+    setError("");
+
+    try {
+      const response = await apiFetch(`/friends/${userId}`, {
+        method: "DELETE",
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.message || "Could not remove friend.");
+      }
+
+      setUsers((previousUsers) =>
+        previousUsers.map((item) =>
+          item.id === userId
+            ? { ...item, friendStatus: "NONE" }
+            : item
+        )
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not remove friend."
+      );
+    } finally {
+      setSendingId(null);
+    }
+  }
+
   return (
     <div className="w-full rounded-2xl border border-[var(--color-role-border)] bg-[var(--color-role-cream-glow)] p-4">
       {/* header */}
@@ -187,6 +269,7 @@ export const DiscoverPeople: React.FC = () => {
 
           const canAdd = user.friendStatus === "NONE";
           const canCancel = user.friendStatus === "PENDING_SENT";
+          const canAccept = user.friendStatus === "PENDING_RECEIVED";
             
 
             return (
@@ -220,37 +303,65 @@ export const DiscoverPeople: React.FC = () => {
                 >
                   @{user.username}
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => canCancel
-                    ? handleCancel(user.id)
-                    : handleAdd(user.id)
+              <button
+                type="button"
+                onClick={() => {
+                  if (user.friendStatus === "ACCEPTED") {
+                    setOpenFriendMenu((prev) =>
+                      prev === user.id ? null : user.id
+                    );
+                  } else if (canAccept) {
+                    handleAccept(user.id);
+                  } else if (canCancel) {
+                    handleCancel(user.id);
+                  } else if (canAdd) {
+                    handleAdd(user.id);
                   }
-                  disabled={(!canAdd && !canCancel) || isSending}
-                  className={`flex w-full items-center justify-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-bold shadow-2xs transition disabled:cursor-not-allowed ${
-                    canAdd
-                      ? "border-[var(--color-role-border)] bg-white text-gray-800 hover:bg-[var(--color-role-amber-soft)] hover:text-amber-700"
+                }}
+                disabled={isSending}
+                className={`flex w-full items-center justify-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-bold shadow-2xs transition disabled:cursor-not-allowed ${
+                  canAdd
+                    ? "border-[var(--color-role-border)] bg-white text-gray-800 hover:bg-[var(--color-role-amber-soft)] hover:text-amber-700"
+                    : canAccept
+                      ? "border-green-300 bg-green-50 text-green-800 hover:bg-green-100"
                       : "border-amber-300 bg-amber-50 text-amber-800"
-                  }`}
-                >
-               {isSending ? (
-                <LoaderCircle className="h-3 w-3 animate-spin" />
-              ) : canCancel ? (
-                <X className="h-3 w-3" />
-              ) : user.friendStatus === "ACCEPTED" ? (
-                <Check className="h-3 w-3" />
-              ) : user.friendStatus === "NONE" ? (
-                <UserPlus className="h-3 w-3" />
-              ) : (
-                <Check className="h-3 w-3" />
-              )}
+                }`}
+              >
+                {isSending ? (
+                  <LoaderCircle className="h-3 w-3 animate-spin" />
+                ) : canCancel ? (
+                  <X className="h-3 w-3" />
+                ) : canAccept ? (
+                  <Check className="h-3 w-3" />
+                ) : user.friendStatus === "ACCEPTED" ? (
+                  <Check className="h-3 w-3" />
+                ) : (
+                  <UserPlus className="h-3 w-3" />
+                )}
 
-              {isSending
-                ? "Processing..."
-                : canCancel
-                  ? "Cancel"
-                  : statusLabels[user.friendStatus]}
-                </button>
+                {isSending
+                  ? "Processing..."
+                  : canCancel
+                    ? "Cancel"
+                    : canAccept
+                      ? "Accept"
+                      : statusLabels[user.friendStatus]}
+              </button>
+              {/* friend unfriend menu */}
+              {user.friendStatus === "ACCEPTED" &&
+                openFriendMenu === user.id && (
+                  <button
+                    type="button"
+                    disabled={isSending}
+                    onClick={() => {
+                      setOpenFriendMenu(null);
+                      handleUnfriend(user.id);
+                    }}
+                    className="mt-1 flex w-full items-center justify-center gap-1 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-100"
+                  >
+                    Unfriend
+                  </button>
+                )}
               </div>
             );
           })}

@@ -2,13 +2,16 @@
 "use client";
 import {getPostLikes, setPostLike,updatePost, deletePost,} from "@/lib/posts";
 import React, { useEffect, useState } from "react";
-import {Heart,MessageCircle,MoreHorizontal,User,Pencil,Trash2,X,Tags,ChevronDown,Sparkles,Loader2,} from "lucide-react";
+import {Heart,MessageCircle,MoreHorizontal,Pencil,Trash2,X,Tags,ChevronDown,Sparkles,Loader2,} from "lucide-react";
 import { Comment } from "./comment";
 import { apiFetch, recognizeImage } from "@/lib/auth";
+import Link from "next/link";
 
 interface CommentData {
   id: string;
+  userId: string;
   username: string;
+  avatarUrl: string | null;
   text: string;
   
 }
@@ -27,6 +30,8 @@ interface BackendComment {
 
 interface PostCardProps {
   postId: string;
+  userId: string;
+  avatarUrl: string | null;
   caption: string;
   imageUrl: string | null;
   images?: string[];
@@ -42,6 +47,8 @@ interface PostCardProps {
 
 export const PostCard: React.FC<PostCardProps> = ({
   postId,
+  userId,
+  avatarUrl,
   caption,
   imageUrl,
   images = [],
@@ -230,7 +237,9 @@ export const PostCard: React.FC<PostCardProps> = ({
 
     const commentsData: CommentData[] = data.map((comment) => ({
       id: comment.id,
+      userId: comment.user.id,
       username: comment.user.username,
+      avatarUrl: comment.user.avatarUrl,
       text: comment.content,
     }));
 
@@ -314,7 +323,9 @@ export const PostCard: React.FC<PostCardProps> = ({
         ...previous,
         {
           id: data.id,
+          userId: data.user.id,
           username: data.user.username,
+          avatarUrl: data.user.avatarUrl,
           text: data.content,
         },
       ]);
@@ -395,12 +406,36 @@ export const PostCard: React.FC<PostCardProps> = ({
       {/* header */}
       <div className="p-4 flex items-center justify-between border-b border-gray-50">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center">
-            <User className="w-5 h-5 text-amber-700" />
-          </div>
+          <Link
+            href={`/profile/${userId}`}
+            aria-label={`View ${username}'s profile`}
+            className="w-10 h-10 rounded-full overflow-hidden bg-amber-100 flex items-center justify-center shrink-0"
+          >
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt={`${username}'s avatar`}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span className="text-sm font-bold text-amber-800">
+                {username
+                  .split(" ")
+                  .map((w) => w[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </span>
+            )}
+          </Link>
 
           <div>
-            <p className="font-bold text-sm">{username}</p>
+            <Link
+              href={`/profile/${userId}`}
+              className="font-bold text-sm hover:underline"
+            >
+              {username}
+            </Link>
             {formattedDate && (
               <p className="text-xs text-gray-500 mt-0.5">
                 {formattedDate}
@@ -556,7 +591,12 @@ export const PostCard: React.FC<PostCardProps> = ({
       {displayedImages.length === 0 && currentCaption && (
         <div className="px-4 pt-4">
           <p className="text-sm text-gray-800 break-words [overflow-wrap:anywhere] whitespace-pre-wrap">
-            <span className="font-bold mr-2">{username}</span>
+            <Link
+                href={`/profile/${userId}`}
+                className="font-bold mr-2 hover:text-amber-700 hover:underline"
+              >
+                {username}
+              </Link>
             {currentCaption}
           </p>
         </div>
@@ -653,7 +693,12 @@ export const PostCard: React.FC<PostCardProps> = ({
       {displayedImages.length > 0 && currentCaption && (
         <div className="px-4 pt-2">
           <p className="text-sm text-gray-800 break-words [overflow-wrap:anywhere] whitespace-pre-wrap">
-            <span className="font-bold mr-2">{username}</span>
+            <Link
+              href={`/profile/${userId}`}
+              className="font-bold mr-2 hover:text-amber-700 hover:underline"
+            >
+              {username}
+            </Link>
             {currentCaption}
           </p>
         </div>
@@ -690,7 +735,9 @@ export const PostCard: React.FC<PostCardProps> = ({
             {comments.map((comment) => (
               <div key={comment.id}>
                 <Comment
+                  userId={comment.userId}
                   username={comment.username}
+                  avatarUrl={comment.avatarUrl}
                   text={comment.text}
                 />
               </div>

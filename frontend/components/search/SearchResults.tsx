@@ -98,9 +98,7 @@ export function SearchResults() {
           setSentRequests(
             list
               .filter(
-                (u: DiscoverUser) =>
-                  u.friendStatus === "PENDING_SENT" ||
-                  u.friendStatus === "ACCEPTED"
+                (u: DiscoverUser) => u.friendStatus === "PENDING_SENT"
               )
               .map((u: DiscoverUser) => u.id)
           );
@@ -148,11 +146,115 @@ export function SearchResults() {
       });
       if (response.ok) {
         setSentRequests((prev) => prev.filter((id) => id !== userId));
+
+        setUsers((prev) =>
+          prev.map((user) =>
+            user.id === userId
+              ? { ...user, friendStatus: "NONE" }
+              : user
+          )
+  );
       }
     } finally {
       setSendingUserId(null);
     }
   }
+
+  async function handleAcceptFriend(userId: string) {
+    if (sendingUserId) return;
+
+    setSendingUserId(userId);
+    setError("");
+
+    try {
+      const list = await apiFetch("/friends/requests/incoming");
+
+      if (!list.ok) {
+        throw new Error("Could not load incoming requests.");
+      }
+
+      const incoming: { id: string; user: { id: string } }[] =
+        await list.json();
+
+      const request = incoming.find((r) => r.user.id === userId);
+
+      if (!request) {
+        throw new Error("Friend request not found.");
+      }
+
+      const response = await apiFetch(
+        `/friends/requests/${request.id}/accept`,
+        { method: "PATCH" }
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          Array.isArray(data.message)
+            ? data.message[0]
+            : data.message || "Could not accept friend request."
+        );
+      }
+
+      setUsers((prev) =>
+        prev.map((user) =>
+          user.id === userId
+            ? { ...user, friendStatus: "ACCEPTED" }
+            : user
+        )
+      );
+
+      setSentRequests((prev) => prev.filter((id) => id !== userId));
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not accept friend request."
+      );
+    } finally {
+      setSendingUserId(null);
+    }
+  }
+
+  async function handleUnfriend(userId: string) {
+    if (sendingUserId) return;
+
+      setSendingUserId(userId);
+      setError("");
+
+      try {
+        const response = await apiFetch(`/friends/${userId}`, {
+          method: "DELETE",
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          throw new Error(
+            Array.isArray(data.message)
+              ? data.message[0]
+              : data.message || "Could not remove friend."
+          );
+        }
+
+        setUsers((prev) =>
+          prev.map((user) =>
+            user.id === userId
+              ? { ...user, friendStatus: "NONE" }
+              : user
+          )
+        );
+
+        setSentRequests((prev) => prev.filter((id) => id !== userId));
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Could not remove friend."
+        );
+      } finally {
+        setSendingUserId(null);
+      }
+    }
 
   function handleOpenChat(person: DiscoverUser) {
     router.push("/chat?user=" + encodeURIComponent(person.username));
@@ -239,6 +341,8 @@ export function SearchResults() {
                 <PostCard
                   key={post.id}
                   postId={post.id}
+                  userId={post.user.id}
+                  avatarUrl={post.user.avatarUrl}
                   caption={post.content ?? ""}
                   imageUrl={post.imageUrl}
                   images={post.images?.map((image) => image.fileUrl) ?? []}
@@ -267,6 +371,8 @@ export function SearchResults() {
               sendingUserId={sendingUserId}
               onAddFriend={handleAddFriend}
               onCancelFriend={handleCancelFriend}
+              onAcceptFriend={handleAcceptFriend}
+              onUnfriend={handleUnfriend}
               onOpenChat={handleOpenChat}
             />
           </>

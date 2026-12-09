@@ -275,12 +275,28 @@ export class UsersService {
       select: {
         id: true,
         username: true,
+        firstname: true,
+        lastname: true,
         bio: true,
-        avatarUrl: true,
         location: true,
+        website: true,
+        avatarUrl: true,
         interests: {
           select: {
             name: true,
+          },
+        },
+        settings: {
+          select: {
+            profileVisibility: true,
+          },
+        },
+        _count: {
+          select: {
+            posts: true,
+            hostedSlots: true,
+            friends: true,
+            friendOf: true,
           },
         },
       },
@@ -290,7 +306,8 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
-    if (userId !== currentUserId) {
+    const isSelf = userId === currentUserId;
+    if (!isSelf) {
       const blocked = await this.prisma.block.findFirst({
         where: {
           OR: [
@@ -310,10 +327,92 @@ export class UsersService {
         throw new ForbiddenException('You cannot view this profile');
       }
     }
+    const relations = isSelf
+      ? []
+      : await this.prisma.friend.findMany({
+          where: {
+            OR: [
+              {
+                userId: currentUserId,
+                friendId: userId,
+              },
+              {
+                userId,
+                friendId: currentUserId,
+              },
+            ],
+            status: {
+              in: [FriendStatus.PENDING, FriendStatus.ACCEPTED],
+            },
+          },
+          select: {
+            userId: true,
+            friendId: true,
+            status: true,
+          },
+        });
+    const acceptedFriend = relations.some(
+      (relation) => relation.status === FriendStatus.ACCEPTED,
+    );
 
+    const sentRequest = relations.some(
+      (relation) =>
+        relation.status === FriendStatus.PENDING &&
+        relation.userId === currentUserId,
+    );
+
+    const receivedRequest = relations.some(
+      (relation) =>
+        relation.status === FriendStatus.PENDING &&
+        relation.userId === userId,
+    );
+
+    const friendStatus = isSelf
+      ? 'NONE'
+      : acceptedFriend
+        ? 'ACCEPTED'
+        : sentRequest
+          ? 'PENDING_SENT'
+          : receivedRequest
+            ? 'PENDING_RECEIVED'
+            : 'NONE';
+
+    const profileVisibility =
+      user.settings?.profileVisibility ?? 'EVERYONE';
+
+    const canViewContent =
+      isSelf ||
+      profileVisibility === 'EVERYONE' ||
+      (profileVisibility === 'FRIENDS' && acceptedFriend);
+
+    if (!canViewContent && profileVisibility === 'FRIENDS') {
+      return {
+        id: user.id,
+        username: user.username,
+        avatarUrl: user.avatarUrl,
+        profileVisibility,
+        friendStatus,
+        isSelf,
+        canViewContent: false,
+      };
+    }
+
+    // EVERYONE, self, friend, and PRIVATE (full shape, content hidden by the frontend)
     return {
-      ...user,
+      id: user.id,
+      username: user.username,
+      firstname: user.firstname,
+      lastname: user.lastname,
+      bio: user.bio,
+      location: user.location,
+      website: user.website,
+      avatarUrl: user.avatarUrl,
       interests: user.interests.map((interest) => interest.name),
+      _count: user._count,
+      profileVisibility,
+      friendStatus,
+      isSelf,
+      canViewContent,
     };
   }
 }

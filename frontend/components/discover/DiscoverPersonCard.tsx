@@ -1,6 +1,8 @@
 "use client";
 
-import {Check, MapPin, MessageCircle, User, UserPlus, Users, X,} from "lucide-react";
+import { useState } from "react";
+import {MapPin, MessageCircle, UserPlus, Users, X,Check,UserMinus,} from "lucide-react";
+import Link from "next/link";
 
 export interface DiscoverUser {
   id: string;
@@ -22,6 +24,8 @@ interface DiscoverPersonCardProps {
   isSending: boolean;
   onAddFriend: (userId: string) => void;
   onCancelFriend: (userId: string) => void;
+  onAcceptFriend: (userId: string) => void;
+  onUnfriend: (userId: string) => void;
   onOpenChat: (person: DiscoverUser) => void;
 }
 
@@ -32,14 +36,66 @@ export function DiscoverPersonCard({
   isSending,
   onAddFriend,
   onCancelFriend,
+  onAcceptFriend,
+  onUnfriend,
   onOpenChat,
 }: DiscoverPersonCardProps) {
+  const isReceived = person.friendStatus === "PENDING_RECEIVED";
+  const isFriend = person.friendStatus === "ACCEPTED";
+  const [showFriendMenu, setShowFriendMenu] = useState(false);
+
+  const handleMainClick = () => {
+  if (isSending) return;
+
+  if (isFriend) {
+    setShowFriendMenu((prev) => !prev);
+    return;
+  }
+
+  if (isReceived) {
+    return onAcceptFriend(person.id);
+  }
+
+  return isSent
+    ? onCancelFriend(person.id)
+    : onAddFriend(person.id);
+};
+
+  const mainLabel = isFriend
+    ? "Friends"
+    : isReceived
+      ? "Accept"
+      : isSent
+        ? "Cancel"
+        : "Add friend";
+
+  const cancelStyle = isSent && !isReceived && !isFriend;
+
+  const mainContent = isSending ? (
+    "Processing..."
+  ) : (
+    <>
+      {isFriend || isReceived ? (
+        <Check className="h-4 w-4" />
+      ) : cancelStyle ? (
+        <X className="h-4 w-4" />
+      ) : (
+        <UserPlus className="h-4 w-4" />
+      )}
+      {mainLabel}
+    </>
+  );
+
   return (
     <article className="rounded-2xl border border-gray-200/90 bg-white p-5 shadow-2xs transition hover:border-amber-300">
       <div className="flex items-start justify-between gap-4">
         {/* Left: Avatar + Info */}
         <div className="flex min-w-0 items-start gap-3.5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-amber-200 bg-amber-50">
+          <Link
+            href={`/profile/${person.id}`}
+            aria-label={`View ${person.username}'s profile`}
+            className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-amber-200 bg-amber-50"
+          >
             {person.avatarUrl ? (
               <img
                 src={person.avatarUrl}
@@ -47,15 +103,24 @@ export function DiscoverPersonCard({
                 className="h-full w-full object-cover"
               />
             ) : (
-              <User className="h-6 w-6 text-amber-600" />
+              <span className="text-sm font-bold text-amber-800">
+                {person.username
+                  .split(" ")
+                  .map((w) => w[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </span>
             )}
-          </div>
-
+          </Link>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <h3 className="truncate text-sm font-bold text-gray-900">
+              <Link
+                href={`/profile/${person.id}`}
+                className="truncate text-sm font-bold text-gray-900 hover:text-amber-700 hover:underline"
+              >
                 @{person.username}
-              </h3>
+              </Link>
               {person.locationPriority === 0 && (
                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                   Same city
@@ -85,37 +150,37 @@ export function DiscoverPersonCard({
           </div>
         </div>
 
-        {/* actions  */}
+        {/* actions */}
         {!isFeatured && (
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="relative flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={() =>
-                isSent
-                  ? onCancelFriend(person.id)
-                  : onAddFriend(person.id)
-              }
+              onClick={handleMainClick}
               disabled={isSending}
               className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition disabled:opacity-50 ${
-                isSent
+                cancelStyle
                   ? "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
                   : "bg-amber-400 text-gray-950 hover:bg-amber-500"
               }`}
             >
-              {isSending ? (
-                "Processing..."
-              ) : isSent ? (
-                <>
-                  <X className="h-4 w-4" />
-                  Cancel
-                </>
-              ) : (
-                <>
-                  <UserPlus className="h-4 w-4" />
-                  Follow
-                </>
-              )}
+              {mainContent}
             </button>
+
+            {isFriend && showFriendMenu && (
+              <div className="absolute right-12 top-full z-20 mt-2 w-40 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowFriendMenu(false);
+                    onUnfriend(person.id);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50"
+                >
+                  <UserMinus className="h-4 w-4" />
+                  Unfriend
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
@@ -127,8 +192,7 @@ export function DiscoverPersonCard({
             </button>
           </div>
         )}
-        </div>
-    
+      </div>
 
       {/* bio */}
       {person.bio && (
@@ -158,37 +222,37 @@ export function DiscoverPersonCard({
         </div>
       )}
 
-      {/* follow + chat */}
+      {/* friend action + chat (featured card) */}
       {isFeatured && (
-        <div className="mt-4 flex items-center gap-2 sm:pl-15">
-         <button
+        <div className="relative mt-4 flex items-center gap-2 sm:pl-15">
+          <button
             type="button"
-            onClick={() =>
-              isSent
-                ? onCancelFriend(person.id)
-                : onAddFriend(person.id)
-            }
+            onClick={handleMainClick}
             disabled={isSending}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition disabled:cursor-not-allowed ${
-              isSent
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition disabled:opacity-50 ${
+              cancelStyle
                 ? "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
                 : "bg-amber-400 text-gray-950 hover:bg-amber-500"
             }`}
           >
-            {isSending ? (
-              "Processing..."
-            ) : isSent ? (
-              <>
-                <X className="h-4 w-4" />
-                Cancel Request
-              </>
-            ) : (
-              <>
-                <UserPlus className="h-4 w-4" />
-                Follow
-              </>
-            )}
+            {mainContent}
           </button>
+
+          {isFriend && showFriendMenu && (
+            <div className="absolute right-12 top-full z-20 mt-2 w-40 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowFriendMenu(false);
+                  onUnfriend(person.id);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50"
+              >
+                <UserMinus className="h-4 w-4" />
+                Unfriend
+              </button>
+            </div>
+          )}
 
           <button
             type="button"
