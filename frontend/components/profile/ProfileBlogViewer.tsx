@@ -13,6 +13,7 @@ type Props = {
   posts: BlogPost[]
   index: number
   author: BlogViewerAuthor
+  isOwner: boolean
   onClose: () => void
   onNavigate: (index: number) => void
 }
@@ -26,7 +27,7 @@ function Avatar({ name, src, className }: { name: string; src?: string | null; c
   )
 }
 
-export function ProfileBlogViewer({ posts, index, author, onClose, onNavigate }: Props) {
+export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNavigate }: Props) {
   const post = posts[index]
   const notify = useToast()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -111,7 +112,7 @@ export function ProfileBlogViewer({ posts, index, author, onClose, onNavigate }:
             <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
             <p className="min-w-0 truncate text-sm font-semibold">{author.username}</p>
           </div>
-          <div ref={menuRef} className="relative">
+          {isOwner && <div ref={menuRef} className="relative">
             <button type="button" aria-label="More options" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint">
               <Ellipsis className="size-5" aria-hidden />
             </button>
@@ -124,7 +125,7 @@ export function ProfileBlogViewer({ posts, index, author, onClose, onNavigate }:
                 ))}
               </div>
             )}
-          </div>
+          </div>}
         </header>
 
         <section className="flex min-h-80 flex-col bg-white p-6 sm:p-8 md:col-start-1 md:row-start-1 md:row-span-2 md:min-h-0 md:overflow-y-auto">

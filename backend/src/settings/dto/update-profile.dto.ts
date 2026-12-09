@@ -35,24 +35,24 @@ export class UpdateProfileDto {
 
     @ApiPropertyOptional({
         example: 'Web developer interested in Linux',
-        maxLength: 200,
+        maxLength: 80,
     })
     @ValidateIf((_, value) => value !== undefined)
     @IsString()
-    @MaxLength(200)
+    @MaxLength(80)
     bio?: string;
 
     @ApiPropertyOptional({ example: 'sale, Morocco' })
     @IsOptional()
     @IsString()
-    @MaxLength(100)
+    @MaxLength(50)
     location?: string;
 
     @ApiPropertyOptional({ example: 'https://sbouaa.dev' })
     @ValidateIf((_, value) => value !== undefined && value !== '')
     @IsString()
     @IsUrl({protocols: ['http', 'https'], require_protocol: true,})
-    @MaxLength(200)
+    @MaxLength(50)
     website?: string;
 
     @ApiPropertyOptional({

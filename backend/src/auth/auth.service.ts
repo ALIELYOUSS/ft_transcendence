@@ -16,7 +16,7 @@ import { emailMatches, normalizeEmail } from './email';
 import { GoogleEmailUnverifiedException } from './google/google-email-unverified.exception';
 import { GoogleUser } from './google/google.strategy';
 import { createAccessToken, createRefreshToken, readRefreshToken } from './jwt/tokens';
-
+import { EventEmitter2 } from '@nestjs/event-emitter';
 const SALT_ROUNDS = 10;
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync('no-account-has-this-password', SALT_ROUNDS);
 const REFRESH_SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -75,7 +75,10 @@ function handlePrismaError(error: unknown): never {
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly eventEmitter: EventEmitter2,
+  ) {}
 
   private async createTokens(userId: string) {
     const sessionId = randomUUID();
@@ -134,6 +137,9 @@ export class AuthService {
     }
     await this.prisma.refreshSession.deleteMany({
       where: { id: token.sessionId, userId: token.userId },
+    });
+    this.eventEmitter.emit('auth.user.invalidated', {
+      userId: token.userId,
     });
   }
 
@@ -319,11 +325,13 @@ export class AuthService {
       this.prisma.user.update({ where: { id }, data: { password: hashedPassword } }),
       this.prisma.refreshSession.deleteMany({ where: { userId: id } }),
     ]);
+    this.eventEmitter.emit('auth.user.invalidated', { userId: id });
   }
 
   async remove(id: string) {
     try {
       await this.prisma.user.delete({ where: { id } });
+      this.eventEmitter.emit('auth.user.invalidated', { userId: id });
     } catch (error) {
       handlePrismaError(error);
     }

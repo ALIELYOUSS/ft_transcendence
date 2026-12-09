@@ -194,7 +194,11 @@ export const DiscoverPeople: React.FC = () => {
                 key={user.id}
                 className="flex flex-col items-center rounded-2xl border border-[var(--color-role-border)] bg-white p-3 shadow-sm transition hover:bg-[var(--color-role-amber-soft)]"
               >
-                <div className="relative mb-2">
+                <Link
+                  href={`/profile/${user.id}`}
+                  aria-label={`View ${user.username}'s profile`}
+                  className="relative mb-2 block"
+                >
                   <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-[var(--color-role-amber-glow)] bg-[var(--color-role-amber-soft)]">
                     {user.avatarUrl ? (
                       <img
@@ -208,11 +212,14 @@ export const DiscoverPeople: React.FC = () => {
                   </div>
 
                   <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-[var(--color-role-amber)]" />
-                </div>
+                </Link>
 
-                <span className="mb-2 w-full truncate text-center text-[11px] font-bold text-gray-900">
+                <Link
+                  href={`/profile/${user.id}`}
+                  className="mb-2 w-full truncate text-center text-[11px] font-bold text-gray-900 hover:underline"
+                >
                   @{user.username}
-                </span>
+                </Link>
                 <button
                   type="button"
                   onClick={() => canCancel

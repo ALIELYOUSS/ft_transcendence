@@ -3,48 +3,77 @@
 import { useState, useEffect } from "react"
 import { ProfilePosts } from "./ProfilePosts"
 import { ProfileBlogs } from "./ProfileBlogs"
-import { getMe, type User } from "@/lib/auth"
+import { getMe } from "@/lib/auth"
 import { getUserPosts, type ApiPost } from "@/lib/posts"
 import { CircleAlert } from "lucide-react"
+import type { PublicProfileData } from "@/lib/profile"
 
 type ProfileTab = "posts" | "blogs"
+type ProfileUser = {
+  id: string
+  username: string
+  avatarUrl: string | null
+}
 
-export function ProfileContent() {
+export function ProfileContent({ profile }: { profile?: PublicProfileData } = {}) {
   const [activeTab, setActiveTab] = useState<ProfileTab>("posts")
-  const [user, setUser] = useState<User | null>(null)
+  const [user, setUser] = useState<ProfileUser | null>(null)
 
   const [profilePosts, setProfilePosts] = useState<ApiPost[]>([])
   const [postsLoading, setPostsLoading] = useState(true)
   const [postsError, setPostsError] = useState("")
+  const privateProfile =
+    profile?.profileVisibility === "PRIVATE" && !profile.isSelf ? profile : null
 
   useEffect(() => {
     let active = true
 
-    async function loadProfilePosts() {
-    try {
-      const current = await getMe()
-      if (!current)
-          throw new Error("Could not load your profile")
-      if (!active)
-          return
-      setUser(current)
-      const result = await getUserPosts(current.id)
-      if (active) {
-        setProfilePosts(result.data)
+    if (profile && !profile.canViewContent) {
+      return () => {
+        active = false
       }
     }
-    catch(error){
+
+    async function loadProfilePosts() {
+      setPostsLoading(true)
+      setPostsError("")
+      try {
+        const current = profile ?? await getMe()
+        if (!current) {
+          throw new Error("Could not load your profile")
+        }
+        if (!active) {
+          return
+        }
+        setUser({ id: current.id, username: current.username, avatarUrl: current.avatarUrl})
+        const result = await getUserPosts(current.id)
         if (active)
-          setPostsError(error instanceof Error ? error.message : "Could not load your posts")}
-    finally{
-      if (active)
-          setPostsLoading(false)}
+            setProfilePosts(result.data)
+      } catch (error) {
+        if (active) {
+          setPostsError(error instanceof Error ? error.message : "Could not load posts")
+        }
+      } finally {
+        if (active)
+            setPostsLoading(false)
+      }
     }
+
     void loadProfilePosts()
     return () => {
       active = false
     }
-  }, [])
+  }, [profile])
+
+  const isOwner = profile?.isSelf ?? true
+
+  if (profile && !profile.canViewContent && !privateProfile) {
+    return (
+      <p className="rounded-xl border border-line bg-white px-5 py-4 text-sm text-ink-muted">
+        Send a friend request and wait for it to be accepted to see this profile&apos;s posts and blogs.
+      </p>
+    )
+  }
 
   return (
     <section aria-label="Profile content">
@@ -68,13 +97,34 @@ export function ProfileContent() {
         >Blogs</button>
       </div>
 
-      {activeTab === "posts" ? (
+      {privateProfile ? (
+        activeTab === "posts" ? (
+          <ProfilePosts
+            posts={[]}
+            display="grid"
+            author={{ username: privateProfile.username, avatarUrl: privateProfile.avatarUrl }}
+            isOwner={false}
+          />
+        ) : (
+          <p className="py-10 text-center text-sm text-ink-muted">No blogs yet.</p>
+        )
+      ) : activeTab === "posts" ? (
       postsLoading ? (<p className="text-sm text-ink-muted">loading posts...</p>) : postsError ? (<p role="alert" className="flex items text-sm items-center gap-1.5 text-danger">
         <CircleAlert className="size-4 shrink-0" aria-hidden/>{postsError}</p>)
         : user ? (
-        <ProfilePosts posts={profilePosts} display="grid" author={{ username: user.username, avatarUrl: user.avatarUrl}}/> ) : null
+        <ProfilePosts
+          posts={profilePosts}
+          display="grid"
+          author={{ username: user.username, avatarUrl: user.avatarUrl }}
+          isOwner={isOwner}
+        />
+      ) : null
       ) : user ? (
-        <ProfileBlogs userId={user.id} isOwner={true} author={{ username: user.username, avatarUrl: user.avatarUrl }}/>
+        <ProfileBlogs
+          userId={user.id}
+          isOwner={isOwner}
+          author={{ username: user.username, avatarUrl: user.avatarUrl }}
+        />
       ) : postsLoading ? (
           <p className="text-sm text-ink-muted">loading profile...</p>
       ) : (

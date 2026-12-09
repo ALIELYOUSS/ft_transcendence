@@ -5,25 +5,24 @@ import type { ChangeEvent, FormEvent } from "react";
 import { useChat } from "./ChatContext";
 import type { Message } from "./chatTypes";
 import { getSocket } from "../../lib/socket";
-import {
-  Send,
-  FileUp,
-  ArrowLeft,
-  MoreVertical,
-  Users,
-  MessageSquareOff,
-  LogOut,
-  X,
-} from "lucide-react";
+import { Send, FileUp, ArrowLeft, MoreVertical, Users, MessageSquareOff, LogOut, X,} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
+import { useToast } from "@/components/ui/Toast";
 
 type ChatConversationProps = {
   chatId: string;
 };
 
+type MessagesResponse = {
+  messages: Message[];
+  nextCursor: string | null;
+  hasMore: boolean;
+};
+
 export default function ChatConversation({ chatId }: ChatConversationProps) {
   const router = useRouter();
+  const notify = useToast();
 
   const {
     chats,
@@ -47,8 +46,12 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
   const [showDeleteChatConfirmation, setShowDeleteChatConfirmation] = useState(false);
   const [isLoadingMessages, setIsLoadingMessages] = useState(true);
   const [isSending, setIsSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
+
+  // Pagination state
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMoreMessages, setHasMoreMessages] = useState(false);
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
 
   const [uploadProgress, setUploadProgress] = useState<{
     completed: number;
@@ -60,6 +63,15 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingAttachmentIdsRef = useRef<string[]>([]);
 
+  // Prevent multiple older-message requests at the same time.
+  const loadingOlderRef = useRef(false);
+
+  // Preserve scroll position when older messages are prepended.
+  const pendingPrependScrollRef = useRef<{
+    scrollHeight: number;
+    scrollTop: number;
+  } | null>(null);
+
   useEffect(() => {
     setShowSettings(false);
     setShowParticipants(false);
@@ -69,8 +81,14 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
     setSelectedFiles([]);
     setIsSending(false);
     setUploadProgress(null);
-    setError(null);
     pendingAttachmentIdsRef.current = [];
+
+    // Reset pagination when switching chats.
+    setNextCursor(null);
+    setHasMoreMessages(false);
+    setIsLoadingOlder(false);
+    loadingOlderRef.current = false;
+    pendingPrependScrollRef.current = null;
   }, [chatId]);
 
   const handleFileSelection = (e: ChangeEvent<HTMLInputElement>) => {
@@ -85,23 +103,21 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       "text/plain",
     ];
 
-    setError(null);
-
     const validFiles: File[] = [];
 
     for (const file of files) {
       if (file.size === 0) {
-        setError(`${file.name} is empty.`);
+        notify(`${file.name} is empty.`);
         continue;
       }
 
       if (file.size > 5 * 1024 * 1024) {
-        setError(`${file.name} exceeds the 5 MB limit.`);
+        notify(`${file.name} exceeds the 5 MB limit.`);
         continue;
       }
 
       if (!allowedTypes.includes(file.type)) {
-        setError(`${file.name} has an unsupported file type.`);
+        notify(`${file.name} has an unsupported file type.`);
         continue;
       }
 
@@ -111,7 +127,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
     const remaining = 10 - selectedFiles.length;
 
     if (validFiles.length > remaining) {
-      setError("You can attach a maximum of 10 files per message.");
+      notify("You can attach a maximum of 10 files per message.");
     }
 
     setSelectedFiles((previous) => [
@@ -129,6 +145,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
     );
   };
 
+  // Load the latest 50 messages when opening a chat.
   useEffect(() => {
     if (!currentChat) {
       setIsLoadingMessages(false);
@@ -140,26 +157,33 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
     const fetchMessages = async () => {
       try {
         setIsLoadingMessages(true);
-        setError(null);
 
-        const response = await fetch(`/api/chat/${chatId}/messages`, {
+        const response = await apiFetch(`/chat/${chatId}/messages`, {
           method: "GET",
           credentials: "include",
         });
 
         if (!response.ok) {
-          throw new Error(`Failed to load messages`);
+          throw new Error("Failed to load messages.");
         }
 
-        const data: Message[] = await response.json();
+        const data: MessagesResponse = await response.json();
 
         if (!cancelled) {
+          setNextCursor(data.nextCursor);
+          setHasMoreMessages(data.hasMore);
+
           setMessagesByChat((previousMessages) => {
             const existing = previousMessages[chatId] ?? [];
             const merged = new Map<string, Message>();
 
-            data.forEach((message) => merged.set(message.id, message));
-            existing.forEach((message) => merged.set(message.id, message));
+            data.messages.forEach((message) =>
+              merged.set(message.id, message)
+            );
+
+            existing.forEach((message) =>
+              merged.set(message.id, message)
+            );
 
             return {
               ...previousMessages,
@@ -173,8 +197,10 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(
-            err instanceof Error ? err.message : "Failed to load messages."
+          notify(
+            err instanceof Error
+              ? err.message
+              : "Failed to load messages."
           );
         }
       } finally {
@@ -191,21 +217,95 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
     };
   }, [chatId, currentChat, setMessagesByChat]);
 
-  useEffect(() => {
-    console.log("[CHAT EFFECT RUNNING]", chatId);
+  // Load older messages when the user scrolls near the top.
+  const loadOlderMessages = async () => {
+    if (
+      loadingOlderRef.current ||
+      !hasMoreMessages ||
+      !nextCursor ||
+      isLoadingMessages
+    ) {
+      return;
+    }
 
+    loadingOlderRef.current = true;
+    setIsLoadingOlder(true);
+
+    try {
+      const response = await apiFetch(
+        `/chat/${chatId}/messages?cursor=${encodeURIComponent(nextCursor)}`,
+        {
+          method: "GET",
+          credentials: "include",
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to load older messages.");
+      }
+
+      const data: MessagesResponse = await response.json();
+
+      const container = messagesContainerRef.current;
+
+      if (container && data.messages.length > 0) {
+        pendingPrependScrollRef.current = {
+          scrollHeight: container.scrollHeight,
+          scrollTop: container.scrollTop,
+        };
+      }
+
+      setMessagesByChat((previousMessages) => {
+        const existing = previousMessages[chatId] ?? [];
+        const merged = new Map<string, Message>();
+
+        // Add the older messages.
+        data.messages.forEach((message) =>
+          merged.set(message.id, message)
+        );
+
+        // Preserve existing messages, including new socket messages.
+        existing.forEach((message) =>
+          merged.set(message.id, message)
+        );
+
+        return {
+          ...previousMessages,
+          [chatId]: Array.from(merged.values()).sort(
+            (a, b) =>
+              new Date(a.createdAt).getTime() -
+              new Date(b.createdAt).getTime()
+          ),
+        };
+      });
+
+      setNextCursor(data.nextCursor);
+      setHasMoreMessages(data.hasMore);
+    } catch (err) {
+      pendingPrependScrollRef.current = null;
+
+      notify(
+        err instanceof Error
+          ? err.message
+          : "Failed to load older messages."
+      );
+    } finally {
+      loadingOlderRef.current = false;
+      setIsLoadingOlder(false);
+    }
+  };
+
+  // Socket.IO connection and message handling.
+  useEffect(() => {
     if (!currentChat || !currentChat.isActive) return;
 
     const socket = getSocket();
 
     const handleConnect = () => {
-      setError(null);
       socket.emit("joinChat", { chatId });
     };
 
     const handleNewMessage = (message: Message) => {
-      console.log("[CHAT NEW MESSAGE RECEIVED]", message);
-
       if (message.chatId !== chatId) return;
 
       setMessagesByChat((previousMessages) => {
@@ -230,13 +330,10 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
         pendingAttachmentIdsRef.current = [];
 
         setIsSending(false);
-        setError(null);
       }
     };
 
     const handleException = (payload: { message?: string } | string) => {
-      console.error("[CHAT SOCKET EXCEPTION]", payload);
-
       const errorMessage =
         typeof payload === "string"
           ? payload
@@ -253,12 +350,12 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       );
 
       setUploadProgress(null);
-      setError(errorMessage);
+      notify(errorMessage);
       setIsSending(false);
     };
 
     const handleConnectError = () => {
-      setError("Unable to connect to chat. Please check your connection.");
+      notify("Unable to connect to chat. Please check your connection.");
       setIsSending(false);
     };
 
@@ -290,12 +387,27 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
     setMessagesByChat,
   ]);
 
+  // Handle scrolling after messages change.
   useLayoutEffect(() => {
     const container = messagesContainerRef.current;
 
-    if (container) {
-      container.scrollTop = container.scrollHeight;
+    if (!container) return;
+
+    const previousScroll = pendingPrependScrollRef.current;
+
+    if (previousScroll) {
+      const heightDifference =
+        container.scrollHeight - previousScroll.scrollHeight;
+
+      container.scrollTop =
+        previousScroll.scrollTop + heightDifference;
+
+      pendingPrependScrollRef.current = null;
+      return;
     }
+
+    // Keep the existing behavior for initial messages and new messages.
+    container.scrollTop = container.scrollHeight;
   }, [messages, chatId]);
 
   if (!currentChat) return null;
@@ -304,7 +416,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
 
   const handleGoToSlot = () => {
     if (!currentChat.slotId) {
-      setError("The associated slot could not be found.");
+      notify("The associated slot could not be found.");
       return;
     }
 
@@ -328,7 +440,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
     const socket = getSocket();
 
     if (!socket.connected) {
-      setError("Not connected to chat. Please try again.");
+      notify("Not connected to chat. Please try again.");
       return;
     }
 
@@ -336,7 +448,6 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
 
     try {
       setIsSending(true);
-      setError(null);
 
       // Upload selected files one by one.
       for (let i = 0; i < selectedFiles.length; i++) {
@@ -396,7 +507,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       );
 
       setUploadProgress(null);
-      setError(
+      notify(
         err instanceof Error
           ? err.message
           : "Failed to send message. Please try again."
@@ -407,14 +518,14 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
 
   const handleDeleteChat = async () => {
     try {
-      const response = await fetch(`/api/chat/${chatId}`, {
+      const response = await apiFetch(`/chat/${chatId}`, {
         method: "DELETE",
         credentials: "include",
       });
 
       if (!response.ok) {
         const error = await response.json().catch(() => null);
-        throw new Error(error?.message || "Failed to delete chat");
+        throw new Error(error?.message || "Failed to delete chat.");
       }
 
       if (currentChat.isActive) {
@@ -440,9 +551,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       setShowLeaveMessage(false);
       goBackToChats();
     } catch (error) {
-      console.error("Failed to delete chat:", error);
-
-      alert(
+      notify(
         error instanceof Error
           ? error.message
           : "Something went wrong while deleting the chat."
@@ -519,15 +628,16 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
 
       <div
         ref={messagesContainerRef}
+        onScroll={(e) => {
+          if (e.currentTarget.scrollTop <= 80) {
+            void loadOlderMessages();
+          }
+        }}
         className="min-h-0 flex-1 overflow-y-auto p-5"
       >
         {isLoadingMessages ? (
           <div className="flex h-full items-center justify-center">
             <p className="text-sm text-gray-400">Loading messages...</p>
-          </div>
-        ) : error && messages.length === 0 ? (
-          <div className="flex h-full items-center justify-center">
-            <p className="text-sm text-red-500">{error}</p>
           </div>
         ) : messages.length === 0 ? (
           <div className="flex min-h-full items-center justify-center">
@@ -537,6 +647,12 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
           </div>
         ) : (
           <div className="flex flex-col gap-4">
+            {isLoadingOlder && (
+              <p className="py-2 text-center text-xs text-gray-400">
+                Loading older messages...
+              </p>
+            )}
+
             {messages.map((message) => {
               const isOwnMessage =
                 message.senderId === currentChat.currentUserId;
@@ -556,21 +672,22 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                     isOwnMessage ? "justify-end" : "justify-start"
                   }`}
                 >
-                {!isOwnMessage && (
-                  <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-[#f8b50e]/20">
-                    {sender?.avatarUrl ? (
-                      <img
-                        src={sender.avatarUrl}
-                        alt={`${username}'s profile`}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-[#0b0e12]">
-                        {username.charAt(0).toUpperCase()}
-                      </div>
-                    )}
-                  </div>
-                )}
+                  {!isOwnMessage && (
+                    <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-[#f8b50e]/20">
+                      {sender?.avatarUrl ? (
+                        <img
+                          src={sender.avatarUrl}
+                          alt={`${username}'s profile`}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-[#0b0e12]">
+                          {username.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div className="flex max-w-[75%] flex-col gap-1">
                     {!isOwnMessage && (
                       <span className="px-1 text-xs font-medium text-gray-500">
@@ -650,12 +767,14 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                   {isOwnMessage && (
                     <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-[#0b0e12]">
                       {currentChat.participants.find(
-                        (participant) => participant.id === currentChat.currentUserId
+                        (participant) =>
+                          participant.id === currentChat.currentUserId
                       )?.avatarUrl ? (
                         <img
                           src={
                             currentChat.participants.find(
-                              (participant) => participant.id === currentChat.currentUserId
+                              (participant) =>
+                                participant.id === currentChat.currentUserId
                             )!.avatarUrl!
                           }
                           alt="Your profile"
@@ -674,12 +793,6 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
           </div>
         )}
       </div>
-
-      {error && messages.length > 0 && (
-        <p className="shrink-0 px-4 pb-2 text-center text-xs text-red-500">
-          {error}
-        </p>
-      )}
 
       {isClosed ? (
         <div className="flex shrink-0 flex-col items-center justify-center px-4 py-6 md:px-8">
@@ -856,6 +969,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                       </div>
                     )}
                   </div>
+
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-[#0b0e12]">
                       {participant.username}
@@ -937,7 +1051,9 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
             onClick={(e) => e.stopPropagation()}
           >
             <h2 className="text-lg font-semibold text-[#0b0e12]">
-              {isClosed ? "Delete this conversation?" : "Clear this conversation?"}
+              {isClosed
+                ? "Delete this conversation?"
+                : "Clear this conversation?"}
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-gray-500">

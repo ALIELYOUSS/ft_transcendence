@@ -11,62 +11,120 @@ export interface UploadedImageFile {
 
 @Injectable()
 export class ImageAnalysisService {
-  private readonly ai: GoogleGenAI;
+  private readonly ai?: GoogleGenAI;
   private readonly logger = new Logger(ImageAnalysisService.name);
 
   constructor(private readonly config: ConfigService) {
     const apiKey = this.config.get<string>('GEMINI_API_KEY');
 
     if (!apiKey) {
-      throw new Error('GEMINI_API_KEY is not configured.');
+      this.logger.warn(
+        'GEMINI_API_KEY missing: AI features are disabled',
+      );
+      return;
     }
 
     this.ai = new GoogleGenAI({ apiKey });
   }
 
-  private getModel(): string {
-    const model = this.config.get<string>('GEMINI_MODEL');
+  private getModels(): string[] {
+    const main = this.config.get<string>('GEMINI_MODEL');
+    const fallback = this.config.get<string>('GEMINI_FALLBACK_MODELS');
 
-    if (!model) {
+    if (!main?.trim()) {
       throw new Error('GEMINI_MODEL is not configured.');
     }
 
-    return model;
+    const fallbackModels = fallback
+      ? fallback
+          .split(',')
+          .map((model) => model.trim())
+          .filter(Boolean)
+      : [];
+
+    // Primary model first, followed by unique fallback models.
+    return [...new Set([main.trim(), ...fallbackModels])];
   }
 
-  private async analyzeImage(
+  private async analyzeImage<T>(
     file: UploadedImageFile,
     prompt: string,
-  ): Promise<string> {
+    processResponse: (response: string) => T,
+  ): Promise<T> {
+    const ai = this.ai;
+
+    if (!ai) {
+      throw new ServiceUnavailableException(
+        'AI is not configured.',
+      );
+    }
+
     try {
-      const response = await this.ai.models.generateContent({
-        model: this.getModel(),
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              { text: prompt },
+      const models = this.getModels();
+
+      let lastError: unknown;
+
+      for (const model of models) {
+        try {
+          this.logger.log(`Trying Gemini model: ${model}`);
+
+          const response = await ai.models.generateContent({
+            model,
+            contents: [
               {
-                inlineData: {
-                  mimeType: file.mimetype,
-                  data: file.buffer.toString('base64'),
-                },
+                role: 'user',
+                parts: [
+                  { text: prompt },
+                  {
+                    inlineData: {
+                      mimeType: file.mimetype,
+                      data: file.buffer.toString('base64'),
+                    },
+                  },
+                ],
               },
             ],
-          },
-        ],
-      });
+          });
 
-      const result = response.text;
+          const result = response.text;
 
-      if (!result) {
-        throw new Error('Gemini returned an empty response.');
+          if (!result?.trim()) {
+            throw new Error(
+              `Gemini model ${model} returned an empty response.`,
+            );
+          }
+
+          const processedResult = processResponse(result.trim());
+
+          this.logger.log(`Gemini model succeeded: ${model}`);
+
+          return processedResult;
+        } catch (error) {
+          lastError = error;
+
+          this.logger.warn(
+            `Gemini model ${model} failed. Trying the next model if available.`,
+          );
+        }
       }
 
-      return result.trim();
-    } catch (error) {
       this.logger.error(
-        'Gemini image analysis failed',
+        'All configured Gemini models failed',
+        lastError instanceof Error
+          ? lastError.stack
+          : String(lastError),
+      );
+
+      throw new ServiceUnavailableException(
+        'Image analysis is temporarily unavailable.',
+      );
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException) {
+        throw error;
+      }
+
+      this.logger.error(
+        'Gemini image analysis configuration or execution failed',
         error instanceof Error ? error.stack : String(error),
       );
 
@@ -92,6 +150,37 @@ export class ImageAnalysisService {
     return cleaned.slice(start, end + 1);
   }
 
+  private parseTagsResponse(response: string): string[] {
+    const json = this.extractJson(response);
+    const parsed: unknown = JSON.parse(json);
+
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      !('tags' in parsed) ||
+      !Array.isArray(parsed.tags) ||
+      !parsed.tags.every(
+        (tag: unknown) => typeof tag === 'string',
+      )
+    ) {
+      throw new Error('Invalid tags response.');
+    }
+
+    const tags = [
+      ...new Set(
+        parsed.tags
+          .map((tag: string) => tag.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    ];
+
+    if (tags.length === 0) {
+      throw new Error('Gemini returned no valid tags.');
+    }
+
+    return tags;
+  }
+
   async generateTags(file: UploadedImageFile): Promise<string[]> {
     const prompt = `
       Analyze this image and generate 5 to 10 relevant tags.
@@ -107,47 +196,11 @@ export class ImageAnalysisService {
         {"tags": ["tag1", "tag2", "tag3"]}
     `;
 
-    const result = await this.analyzeImage(file, prompt);
-
-    try {
-      this.logger.log(`Gemini tags response: ${result}`);
-
-      const json = this.extractJson(result);
-      const parsed: unknown = JSON.parse(json);
-
-      if (
-        typeof parsed !== 'object' ||
-        parsed === null ||
-        !('tags' in parsed) ||
-        !Array.isArray(parsed.tags) ||
-        !parsed.tags.every((tag: unknown) => typeof tag === 'string')
-      ) {
-        throw new Error('Invalid tags response.');
-      }
-
-      const tags = [
-        ...new Set(
-          parsed.tags
-            .map((tag: string) => tag.trim().toLowerCase())
-            .filter(Boolean),
-        ),
-      ];
-
-      if (tags.length === 0) {
-        throw new Error('Gemini returned no valid tags.');
-      }
-
-      return tags;
-    } catch (error) {
-      this.logger.error(
-        'Could not process Gemini tags response',
-        error instanceof Error ? error.stack : String(error),
-      );
-
-      throw new ServiceUnavailableException(
-        'Could not process the generated image tags.',
-      );
-    }
+    return this.analyzeImage(
+      file,
+      prompt,
+      (response) => this.parseTagsResponse(response),
+    );
   }
 
   async describeImage(file: UploadedImageFile): Promise<string> {
@@ -161,7 +214,10 @@ export class ImageAnalysisService {
       Keep the description concise and informative.
     `;
 
-    return this.analyzeImage(file, prompt);
+    return this.analyzeImage(
+      file,
+      prompt,
+      (response) => response,
+    );
   }
 }
-

@@ -7,6 +7,7 @@ import type { Message } from "../../../components/chat/chatTypes";
 import { CHATBOT_ID } from "../../../components/chat/chatTypes";
 import { getSocket } from "../../../lib/socket";
 import { useNotifications } from "@/components/notifications/NotificationContext";
+import { apiFetch } from "@/lib/api";
 
 function getUserId(payload: unknown): string | null {
   if (typeof payload === "string") return payload;
@@ -50,7 +51,7 @@ export default function ChatLayout({
         setIsLoading(true);
         setError(null);
 
-        const response = await fetch("/api/chat", {
+        const response = await apiFetch("/chat", {
           method: "GET",
           credentials: "include",
         });

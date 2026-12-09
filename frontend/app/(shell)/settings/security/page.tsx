@@ -45,6 +45,9 @@ export default function SecuritySettings() {
     if (!confirmPassword){
       setPasswordError("Please confirm your new password") 
       return }
+    if (currentPassword === newPassword){
+      setPasswordError("new password must be different from your current password")
+      return }
     if (newPassword !== confirmPassword) {
       setPasswordError("Passwords do not match") 
       return }

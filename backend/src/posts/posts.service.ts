@@ -1,5 +1,5 @@
-import { Injectable, BadRequestException,NotFoundException,ForbiddenException,} from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Injectable, BadRequestException,NotFoundException,ForbiddenException, Logger,} from '@nestjs/common';
+import { Prisma, ProfileVisibility, FriendStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadsService } from '../uploads/uploads.service';
 import { CreatePostDto } from './dto/create-post.dto';
@@ -11,6 +11,7 @@ import { SearchPostsDto } from './dto/search-posts.dto';
 
 @Injectable()
 export class PostsService {
+  private readonly logger = new Logger(PostsService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly uploadsService: UploadsService,
@@ -37,19 +38,10 @@ export class PostsService {
       );
     }
 
-    const generatedTags = await Promise.all(
-        files.map((file) =>
-          this.imageAnalysisService.generateTags(file),
-        ),
-      );
-
-    const tags = [...new Set(generatedTags.flat())];
-
     // create the post first to get its ID
     const post = await this.prisma.post.create({
       data: {
         content,
-        tags,
         userId,
       },
     });
@@ -68,6 +60,27 @@ export class PostsService {
       });
 
       throw error;
+    }
+
+    // Generate tags after successful image validation and saving.
+    if (files.length > 0) {
+      let tags: string[] | undefined;
+
+      try {
+        tags = await this.imageAnalysisService.generateTags(files[0]);
+      } catch (error) {
+        this.logger.warn(
+          `Tag generation failed for post ${post.id}`,
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+
+      if (tags) {
+        await this.prisma.post.update({
+          where: { id: post.id },
+          data: { tags: [...new Set(tags)] },
+        });
+      }
     }
 
     // return the post with its usr and imgs
@@ -115,7 +128,49 @@ export class PostsService {
       block.blockerId === userId ? block.blockedId : block.blockerId,
     );
 
+    if (query.authorId && query.authorId !== userId) {
+      const target = await this.prisma.user.findUnique({
+        where: { id: query.authorId },
+        select: {
+          settings: {
+            select: {
+              profileVisibility: true,
+            },
+          },
+        },
+      });
 
+      if (!target) {
+        throw new NotFoundException('User not found');
+      }
+
+      if (blockedIds.includes(query.authorId)) {
+        throw new ForbiddenException('You cannot view this profile');
+      }
+
+      const visibility =
+        target.settings?.profileVisibility ?? ProfileVisibility.EVERYONE;
+      if (visibility === ProfileVisibility.PRIVATE) {
+        throw new ForbiddenException('You cannot view this profile');
+      }
+
+      if (visibility === ProfileVisibility.FRIENDS) {
+        const acceptedFriend = await this.prisma.friend.findFirst({
+          where: {
+            status: FriendStatus.ACCEPTED,
+            OR: [
+              { userId, friendId: query.authorId },
+              { userId: query.authorId, friendId: userId },
+            ],
+          },
+          select: { id: true },
+        });
+
+        if (!acceptedFriend) {
+          throw new ForbiddenException('You cannot view this profile');
+        }
+      }
+    }
 
     const where: Prisma.PostWhereInput = {
        AND: [

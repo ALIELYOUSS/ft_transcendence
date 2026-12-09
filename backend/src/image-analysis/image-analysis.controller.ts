@@ -1,9 +1,16 @@
-import { Controller, Post, UploadedFile, UseInterceptors, BadRequestException, UseGuards, } from '@nestjs/common';
+import { BadRequestException, Controller, Post, UploadedFile, UseGuards, UseInterceptors, } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ImageAnalysisService } from './image-analysis.service.js';
 import type { UploadedImageFile } from './image-analysis.service.js';
 import { JwtGuard } from '../auth/guards/guards.js';
 import { ThrottlerGuard } from '@nestjs/throttler/dist/throttler.guard.js';
+
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
 
 @Controller('image-analysis')
 @UseGuards(ThrottlerGuard, JwtGuard)
@@ -12,17 +19,30 @@ export class ImageAnalysisController {
     private readonly imageAnalysisService: ImageAnalysisService,
   ) {}
 
-  private validateImage(file?: UploadedImageFile): void {
+  private async validateImage(file?: UploadedImageFile): Promise<void> {
     if (!file) {
       throw new BadRequestException('An image is required.');
     }
 
-    if (!file.mimetype.startsWith('image/')) {
-      throw new BadRequestException('Only image files are allowed.');
+    if (!file.buffer || file.buffer.length === 0) {
+      throw new BadRequestException('The uploaded image is empty.');
     }
 
     if (file.size > 5 * 1024 * 1024) {
       throw new BadRequestException('Image size must not exceed 5 MB.');
+    }
+
+    const { fileTypeFromBuffer } = await import('file-type');
+    const detected = await fileTypeFromBuffer(file.buffer);
+
+    if (
+      !detected ||
+      !ALLOWED_IMAGE_MIME_TYPES.has(detected.mime) ||
+      file.mimetype !== detected.mime
+    ) {
+      throw new BadRequestException(
+        'Only valid JPEG, PNG, WebP, or GIF images are allowed.',
+      );
     }
   }
 
@@ -37,7 +57,7 @@ export class ImageAnalysisController {
   async generateTags(
     @UploadedFile() file: UploadedImageFile,
   ) {
-    this.validateImage(file);
+    await this.validateImage(file);
 
     const tags = await this.imageAnalysisService.generateTags(file);
 
@@ -55,7 +75,7 @@ export class ImageAnalysisController {
   async describeImage(
     @UploadedFile() file: UploadedImageFile,
   ) {
-    this.validateImage(file);
+    await this.validateImage(file);
 
     const description =
       await this.imageAnalysisService.describeImage(file);

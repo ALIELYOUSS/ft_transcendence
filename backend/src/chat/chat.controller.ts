@@ -1,9 +1,8 @@
-import { Controller, Get, Param, Post, Body, Delete, UseGuards, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Param, Post, Body, Delete, UseGuards, ParseUUIDPipe, UsePipes, ValidationPipe, Query } from '@nestjs/common';
 import { SendMessageDto } from './dto/send-messgae.dto.js';
 import { ChatService } from './chat.service.js';
 import { JwtGuard } from '../auth/guards/guards.js';
 import { CurrentUserId } from '../auth/decorators/current-user-id.decorator.js';
-import { UsePipes, ValidationPipe } from '@nestjs/common';
 
 @Controller('chat')
 @UseGuards(JwtGuard)
@@ -15,8 +14,9 @@ export class ChatController {
     getMessage(
         @Param('chatId', ParseUUIDPipe) chatId: string,
         @CurrentUserId() userId: string,
+        @Query('cursor') cursor?: string,
     ) {
-        return this.chatService.getMessages(chatId, userId);
+        return this.chatService.getMessages(chatId, userId, cursor);
     }
 
     @Post(':chatId/messages')
