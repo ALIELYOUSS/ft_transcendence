@@ -24,7 +24,7 @@ type Props = {
 }
 
 function Avatar({ name, src, className }: { name: string; src?: string | null; className: string }) {
-  const initials = name.trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?"
+  const initials = name.trim().split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?"
   return (
     <span className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-active font-semibold ${className}`}>
       {src ? <Image src={src} alt="" fill sizes="40px" unoptimized className="object-cover" /> : initials}
