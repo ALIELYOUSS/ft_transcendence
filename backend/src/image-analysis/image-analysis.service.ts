@@ -46,10 +46,11 @@ export class ImageAnalysisService {
     return [...new Set([main.trim(), ...fallbackModels])];
   }
 
-  private async analyzeImage(
+  private async analyzeImage<T>(
     file: UploadedImageFile,
     prompt: string,
-  ): Promise<string> {
+    processResponse: (response: string) => T,
+  ): Promise<T> {
     const ai = this.ai;
 
     if (!ai) {
@@ -93,9 +94,11 @@ export class ImageAnalysisService {
             );
           }
 
+          const processedResult = processResponse(result.trim());
+
           this.logger.log(`Gemini model succeeded: ${model}`);
 
-          return result.trim();
+          return processedResult;
         } catch (error) {
           lastError = error;
 
@@ -147,6 +150,37 @@ export class ImageAnalysisService {
     return cleaned.slice(start, end + 1);
   }
 
+  private parseTagsResponse(response: string): string[] {
+    const json = this.extractJson(response);
+    const parsed: unknown = JSON.parse(json);
+
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      !('tags' in parsed) ||
+      !Array.isArray(parsed.tags) ||
+      !parsed.tags.every(
+        (tag: unknown) => typeof tag === 'string',
+      )
+    ) {
+      throw new Error('Invalid tags response.');
+    }
+
+    const tags = [
+      ...new Set(
+        parsed.tags
+          .map((tag: string) => tag.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    ];
+
+    if (tags.length === 0) {
+      throw new Error('Gemini returned no valid tags.');
+    }
+
+    return tags;
+  }
+
   async generateTags(file: UploadedImageFile): Promise<string[]> {
     const prompt = `
       Analyze this image and generate 5 to 10 relevant tags.
@@ -162,49 +196,11 @@ export class ImageAnalysisService {
         {"tags": ["tag1", "tag2", "tag3"]}
     `;
 
-    const result = await this.analyzeImage(file, prompt);
-
-    try {
-      this.logger.log(`Gemini tags response: ${result}`);
-
-      const json = this.extractJson(result);
-      const parsed: unknown = JSON.parse(json);
-
-      if (
-        typeof parsed !== 'object' ||
-        parsed === null ||
-        !('tags' in parsed) ||
-        !Array.isArray(parsed.tags) ||
-        !parsed.tags.every(
-          (tag: unknown) => typeof tag === 'string',
-        )
-      ) {
-        throw new Error('Invalid tags response.');
-      }
-
-      const tags = [
-        ...new Set(
-          parsed.tags
-            .map((tag: string) => tag.trim().toLowerCase())
-            .filter(Boolean),
-        ),
-      ];
-
-      if (tags.length === 0) {
-        throw new Error('Gemini returned no valid tags.');
-      }
-
-      return tags;
-    } catch (error) {
-      this.logger.error(
-        'Could not process Gemini tags response',
-        error instanceof Error ? error.stack : String(error),
-      );
-
-      throw new ServiceUnavailableException(
-        'Could not process the generated image tags.',
-      );
-    }
+    return this.analyzeImage(
+      file,
+      prompt,
+      (response) => this.parseTagsResponse(response),
+    );
   }
 
   async describeImage(file: UploadedImageFile): Promise<string> {
@@ -218,6 +214,10 @@ export class ImageAnalysisService {
       Keep the description concise and informative.
     `;
 
-    return this.analyzeImage(file, prompt);
+    return this.analyzeImage(
+      file,
+      prompt,
+      (response) => response,
+    );
   }
 }

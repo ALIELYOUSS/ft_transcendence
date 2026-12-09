@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException,NotFoundException,ForbiddenException,} from '@nestjs/common';
+import { Injectable, BadRequestException,NotFoundException,ForbiddenException, Logger,} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadsService } from '../uploads/uploads.service';
@@ -11,12 +11,14 @@ import { SearchPostsDto } from './dto/search-posts.dto';
 
 @Injectable()
 export class PostsService {
+  private readonly logger = new Logger(PostsService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly uploadsService: UploadsService,
     private readonly imageAnalysisService: ImageAnalysisService,
   ) {}
 
+  // create a post with multi img
   async create(
     userId: string,
     createPostDto: CreatePostDto,
@@ -36,24 +38,16 @@ export class PostsService {
       );
     }
 
-    const generatedTags = await Promise.all(
-        files.map((file) =>
-          this.imageAnalysisService.generateTags(file),
-        ),
-      );
-
-    const tags = [...new Set(generatedTags.flat())];
-
     // create the post first to get its ID
     const post = await this.prisma.post.create({
       data: {
         content,
-        tags,
         userId,
       },
     });
 
     try {
+      // save imgs and link them to the created post
       await this.uploadsService.savePostImages(
         files,
         userId,
@@ -66,6 +60,27 @@ export class PostsService {
       });
 
       throw error;
+    }
+
+    // Generate tags after successful image validation and saving.
+    if (files.length > 0) {
+      let tags: string[] | undefined;
+
+      try {
+        tags = await this.imageAnalysisService.generateTags(files[0]);
+      } catch (error) {
+        this.logger.warn(
+          `Tag generation failed for post ${post.id}`,
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+
+      if (tags) {
+        await this.prisma.post.update({
+          where: { id: post.id },
+          data: { tags: [...new Set(tags)] },
+        });
+      }
     }
 
     // return the post with its usr and imgs
