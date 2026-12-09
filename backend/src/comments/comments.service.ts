@@ -1,4 +1,4 @@
-import {Injectable,NotFoundException,BadRequestException,} from '@nestjs/common';
+import {Injectable,NotFoundException,} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationAction, NotificationType } from '@prisma/client';
 import { NotificationService } from '../notifications/notification.service';
@@ -17,7 +17,6 @@ export class CommentsService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
 
-
     const post = await this.prisma.post.findUnique({
       where: { id: postId },
     });
@@ -28,13 +27,8 @@ export class CommentsService {
       throw new NotFoundException('Post not found');
     }
 
-    const userSelect = {
-      select: { id: true, username: true, avatarUrl: true },
-    };
-
     const where = {
       postId,
-      parentId: null,
       userId: { notIn: hiddenIds },
     };
 
@@ -43,11 +37,12 @@ export class CommentsService {
       this.prisma.comment.findMany({
         where,
         include: {
-          user: userSelect,
-          replies: {
-            where: { userId: { notIn: hiddenIds } },
-            include: { user: userSelect },
-            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          user: {
+            select: {
+              id: true,
+              username: true,
+              avatarUrl: true,
+            },
           },
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -66,7 +61,6 @@ export class CommentsService {
     postId: string,
     content: string,
     userId: string,
-    parentId?: string,
   ) {
     const post = await this.prisma.post.findUnique({
       where: { id: postId },
@@ -83,35 +77,11 @@ export class CommentsService {
       'Post not found',
     );
 
-    let parentUserId: string | undefined;
-
-    if (parentId) {
-      const parent = await this.prisma.comment.findUnique({
-        where: { id: parentId },
-      });
-
-      if (!parent || parent.postId !== postId) {
-        throw new BadRequestException(
-          'Parent comment does not belong to this post',
-        );
-      }
-
-      // blocked users cannot reply to the comment
-      await this.blocksService.assertNotBlocked(
-        userId,
-        [parent.userId],
-        'Comment not found',
-      );
-
-      parentUserId = parent.userId;
-    }
-
     const createdComment = await this.prisma.comment.create({
       data: {
         content: content.trim(),
         postId,
         userId,
-        parentId: parentId || null,
       },
       include: {
         user: {
@@ -124,32 +94,21 @@ export class CommentsService {
       },
     });
 
-    const recipientId = parentId ? parentUserId : post.userId;
-
-    if (recipientId && recipientId !== userId) {
-      const actor = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { username: true },
-      });
-    
-      const actorName = actor?.username ?? 'A user';
-    
+    if (post.userId !== userId) {
       await this.notificationService.createNotification({
-        userId: recipientId,
+        userId: post.userId,
         actorId: userId,
         type: NotificationType.COMMENT,
         action: NotificationAction.CREATED,
-        title: parentId ? 'New reply' : 'New comment',
-        message: parentId
-          ? `${actorName} replied to your comment.`
-          : `${actorName} commented on your post.`,
+        title: 'New comment',
+        message: 'Someone commented on your post.',
         data: {
           postId,
           commentId: createdComment.id,
-          parentId: parentId || null,
         },
       });
     }
+
     return createdComment;
   }
 }

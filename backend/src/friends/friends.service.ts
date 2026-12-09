@@ -5,16 +5,18 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { FriendStatus } from '@prisma/client';
+
+import {FriendStatus,NotificationAction,NotificationType,Prisma,} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import {NotificationAction,NotificationType,} from '@prisma/client';
 import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
 export class FriendsService {
-  constructor(private readonly prisma: PrismaService,private readonly notificationService: NotificationService,) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationService: NotificationService,
+  ) {}
 
-  
   async sendRequest(senderId: string, receiverId: string) {
     if (senderId === receiverId) {
       throw new BadRequestException('You cannot add yourself');
@@ -29,65 +31,72 @@ export class FriendsService {
       throw new NotFoundException('User not found');
     }
 
-    const existingBlock = await this.prisma.block.findFirst({
-      where: {
-        OR: [
-          { blockerId: senderId, blockedId: receiverId },
-          { blockerId: receiverId, blockedId: senderId },
-        ],
-      },
-    });
+    let request;
+    try {
+      request = await this.prisma.$transaction(
+        async (tx) => {
+          const existingBlock = await tx.block.findFirst({
+            where: {
+              OR: [
+                { blockerId: senderId, blockedId: receiverId },
+                { blockerId: receiverId, blockedId: senderId },
+              ],
+            },
+          });
 
-    if (existingBlock) {
-      throw new ForbiddenException(
-        'You cannot send a friend request to this user',
+          if (existingBlock) {
+            throw new ForbiddenException(
+              'You cannot send a friend request to this user',
+            );
+          }
+
+          const existing = await tx.friend.findFirst({
+            where: {
+              OR: [
+                { userId: senderId, friendId: receiverId },
+                { userId: receiverId, friendId: senderId },
+              ],
+            },
+          });
+
+          if (existing) {
+            if (existing.status === FriendStatus.ACCEPTED) {
+              throw new ConflictException('You are already friends');
+            }
+            if (existing.userId === senderId) {
+              throw new ConflictException('Friend request already sent');
+            }
+            throw new ConflictException(
+              'This user has already sent you a request. Check incoming requests',
+            );
+          }
+
+          return tx.friend.create({
+            data: {
+              userId: senderId,
+              friendId: receiverId,
+              status: FriendStatus.PENDING,
+            },
+          });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      // P2034 = two transactions collided, P2002 = unique constraint
+      if (code === 'P2034' || code === 'P2002') {
+        throw new ConflictException('A friend request already exists');
+      }
+      throw e;
     }
 
-    const existing = await this.prisma.friend.findFirst({
-      where: {
-        OR: [
-          { userId: senderId, friendId: receiverId },
-          { userId: receiverId, friendId: senderId },
-        ],
-      },
-    });
-
-    if (existing) {
-      if (existing.status === FriendStatus.ACCEPTED) {
-        throw new ConflictException('You are already friends');
-      }
-
-
-      if (existing.userId === senderId) {
-        throw new ConflictException('Friend request already sent');
-      }
-
-      throw new ConflictException(
-        'This user has already sent you a request. Check incoming requests',
-      );
-    }
-
-    const request = await this.prisma.friend.create({
-      data: {
-        userId: senderId,
-        friendId: receiverId,
-        status: FriendStatus.PENDING,
-      },
-    });
-
-    const sender = await this.prisma.user.findUnique({
-      where: { id: senderId },
-      select: { username: true },
-    });
-    const senderName = sender?.username ?? 'A user';
     await this.notificationService.createNotification({
       userId: receiverId,
       actorId: senderId,
       type: NotificationType.FRIEND,
       action: NotificationAction.CREATED,
       title: 'New friend request',
-      message: `${senderName} sent you a friend request.`,
+      message: 'Someone sent you a friend request.',
       data: {
         friendRequestId: request.id,
         senderId,
@@ -95,10 +104,56 @@ export class FriendsService {
     });
 
     return request;
-
   }
 
-  
+  async getFriends(userId: string) {
+    const userSelect = {
+      id: true,
+      username: true,
+      firstname: true,
+      lastname: true,
+      avatarUrl: true,
+      bio: true,
+    };
+
+    const rows = await this.prisma.friend.findMany({
+      where: {
+        status: FriendStatus.ACCEPTED,
+        OR: [{ userId }, { friendId: userId }],
+      },
+      include: {
+        user: { select: userSelect },
+        friend: { select: userSelect },
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    // return the other person, whichever side I am on
+    return rows.map((row) => (row.userId === userId ? row.friend : row.user));
+  }
+
+  async removeFriend(userId: string, otherUserId: string) {
+    if (userId === otherUserId) {
+      throw new BadRequestException('You cannot remove yourself');
+    }
+
+    const { count } = await this.prisma.friend.deleteMany({
+      where: {
+        status: FriendStatus.ACCEPTED,
+        OR: [
+          { userId, friendId: otherUserId },
+          { userId: otherUserId, friendId: userId },
+        ],
+      },
+    });
+
+    if (count === 0) {
+      throw new NotFoundException('Friend not found');
+    }
+
+    return { message: 'Friend removed' };
+  }
+
   async getIncomingRequests(userId: string) {
     return this.prisma.friend.findMany({
       where: {
@@ -123,7 +178,6 @@ export class FriendsService {
     });
   }
 
-  
   async acceptRequest(requestId: string, userId: string) {
     const request = await this.prisma.friend.findUnique({
       where: { id: requestId },
@@ -162,11 +216,8 @@ export class FriendsService {
     });
 
     return acceptedRequest;
-
-    
   }
 
- 
   async rejectRequest(requestId: string, userId: string) {
     const request = await this.prisma.friend.findUnique({
       where: { id: requestId },
@@ -208,7 +259,6 @@ export class FriendsService {
       where: { id: request.id },
     });
   }
-
 
   async blockUser(blockerId: string, blockedId: string) {
     if (blockerId === blockedId) {
@@ -256,7 +306,6 @@ export class FriendsService {
     });
   }
 
-
   async unblockUser(blockerId: string, blockedId: string) {
     const existingBlock = await this.prisma.block.findUnique({
       where: {
@@ -280,7 +329,6 @@ export class FriendsService {
       },
     });
   }
-
 
   async getBlockedUsers(userId: string) {
     return this.prisma.block.findMany({

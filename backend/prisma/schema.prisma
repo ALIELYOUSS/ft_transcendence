@@ -35,7 +35,6 @@ model User {
   posts                  Post[]
   comments               Comment[]
   likes                  Like[]
-  commentLikes           CommentLike[]
   uploadedFiles          UploadedFile[]
   messages               Message[]
   hostedSlots            Slot[]                 @relation("SlotHost")
@@ -171,28 +170,14 @@ model Comment {
   id        String        @id @default(uuid()) @db.Uuid
   userId    String        @db.Uuid
   postId    String        @db.Uuid
-  parentId  String?       @db.Uuid
   content   String
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
   user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   post      Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
-  parent    Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies   Comment[]     @relation("CommentReplies")
-  likes     CommentLike[]
 }
 
-model CommentLike {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @db.Uuid
-  commentId String   @db.Uuid
-  createdAt DateTime @default(now())
 
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, commentId])
-}
 
 model Like {
   id        String   @id @default(uuid()) @db.Uuid
