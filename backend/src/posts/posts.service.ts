@@ -17,7 +17,6 @@ export class PostsService {
     private readonly imageAnalysisService: ImageAnalysisService,
   ) {}
 
-  // create a post with multi img
   async create(
     userId: string,
     createPostDto: CreatePostDto,
@@ -55,7 +54,6 @@ export class PostsService {
     });
 
     try {
-      // save imgs and link them to the created post
       await this.uploadsService.savePostImages(
         files,
         userId,
