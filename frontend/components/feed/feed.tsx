@@ -271,6 +271,8 @@ export function Feed() {
                 images={post.images?.map((image) => image.fileUrl) ?? []}
                 tags={post.tags ?? []}
                 username={post.user.username}
+                userId={post.user.id}
+                avatarUrl={post.user.avatarUrl}
                 createdAt={post.createdAt}
                 initialLikes={post._count?.likes ?? 0}
                 initialComments={post._count?.comments ?? 0}

@@ -10,6 +10,8 @@ interface DiscoverPeopleGridProps {
   sendingUserId: string | null;
   onAddFriend: (userId: string) => void;
   onCancelFriend: (userId: string) => void;
+  onAcceptFriend: (userId: string) => void;
+  onUnfriend: (userId: string) => void;
   onOpenChat: (person: DiscoverUser) => void;
 }
 
@@ -20,6 +22,8 @@ export function DiscoverPeopleGrid({
   sendingUserId,
   onAddFriend,
   onCancelFriend,
+  onAcceptFriend,
+  onUnfriend,
   onOpenChat,
 }: DiscoverPeopleGridProps) {
   if (loading) {
@@ -53,6 +57,8 @@ export function DiscoverPeopleGrid({
           isSending={sendingUserId === person.id}
           onAddFriend={onAddFriend}
           onCancelFriend={onCancelFriend}
+          onAcceptFriend={onAcceptFriend}
+          onUnfriend={onUnfriend}
           onOpenChat={onOpenChat}
         />
       ))}
