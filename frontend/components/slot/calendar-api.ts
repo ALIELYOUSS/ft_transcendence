@@ -25,8 +25,6 @@ type SlotsResponse = {
   slots: ApiSlot[];
 };
 
-const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL ?? "/api").replace(/\/+$/, "");
-
 const userFacingApiErrors: Record<string, string> = {
   "slot is closed": "This slot is no longer accepting bookings.",
   "slot has already started": "This slot has already started, so it can no longer be joined.",
@@ -73,7 +71,7 @@ async function getApiError(response: Response, fallback: string): Promise<Error>
 }
 
 async function requestSlots() {
-  const response = await fetch(`${apiBaseUrl}/slots`, { cache: "no-store" });
+  const response = await apiFetch("/slots", { cache: "no-store" });
 
   if (!response.ok) {
     throw await getApiError(response, "We could not load the slots. Please try again.");
@@ -132,8 +130,8 @@ export async function saveCalendarSlot(
     throw new Error("Select a location before saving the slot");
   }
 
-  const response = await fetch(
-    isEditing ? `${apiBaseUrl}/slots/${encodeURIComponent(event.id)}` : `${apiBaseUrl}/slots`,
+  const response = await apiFetch(
+    isEditing ? `/slots/${encodeURIComponent(event.id)}` : "/slots",
     {
       method: isEditing ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
@@ -160,7 +158,7 @@ export async function saveCalendarSlot(
 }
 
 export async function deleteCalendarSlot(id: string): Promise<void> {
-  const response = await fetch(`${apiBaseUrl}/slots/${encodeURIComponent(id)}`, {
+  const response = await apiFetch(`/slots/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
 
