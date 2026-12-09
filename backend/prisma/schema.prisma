@@ -294,7 +294,7 @@ model Notification {
 
 enum ProfileVisibility {
   EVERYONE
-  FOLLOWERS
+  FRIENDS
   PRIVATE
 }
 
