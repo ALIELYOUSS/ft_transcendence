@@ -1,22 +1,8 @@
 
 "use client";
-
+import {getPostLikes, setPostLike,updatePost, deletePost,} from "@/lib/posts";
 import React, { useEffect, useState } from "react";
-import {
-  Heart,
-  MessageCircle,
-  Send,
-  MoreHorizontal,
-  User,
-  Pencil,
-  Trash2,
-  X,
-  Copy,
-  Tags,
-  ChevronDown,
-  Sparkles,
-  Loader2,
-} from "lucide-react";
+import {Heart,MessageCircle,MoreHorizontal,User,Pencil,Trash2,X,Tags,ChevronDown,Sparkles,Loader2,} from "lucide-react";
 import { Comment } from "./comment";
 import { apiFetch, recognizeImage } from "@/lib/auth";
 
@@ -24,27 +10,20 @@ interface CommentData {
   id: string;
   username: string;
   text: string;
-  replies: CommentData[];
-  likesCount: number;
-  isLiked: boolean;
+  
 }
 
 interface BackendComment {
   id: string;
   content: string;
-  parentId: string | null;
   user: {
     id: string;
     username: string;
     avatarUrl: string | null;
   };
-  replies?: BackendComment[];
 }
 
-interface LikesResponse {
-  count: number;
-  isLiked: boolean;
-}
+
 
 interface PostCardProps {
   postId: string;
@@ -58,7 +37,6 @@ interface PostCardProps {
   initialComments: number;
   isOwner: boolean;
   onDelete: (postId: string) => void;
-  onTagClick: (tag: string) => void;
 }
 
 export const PostCard: React.FC<PostCardProps> = ({
@@ -73,7 +51,6 @@ export const PostCard: React.FC<PostCardProps> = ({
   initialComments,
   isOwner,
   onDelete,
-  onTagClick,
 }) => {
   const [likeState, setLikeState] = useState({
     liked: false,
@@ -87,16 +64,10 @@ export const PostCard: React.FC<PostCardProps> = ({
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState("");
   const [newComment, setNewComment] = useState("");
-  const [replyingTo, setReplyingTo] = useState<string | null>(null);
-  const [replyContent, setReplyContent] = useState("");
-  const [replySubmitting, setReplySubmitting] = useState(false);
   const [commentSubmitting, setCommentSubmitting] = useState(false);
 
-  const [likingCommentId, setLikingCommentId] = useState<string | null>(null);
 
-  const [showShareModal, setShowShareModal] = useState(false);
-  const [linkCopied, setLinkCopied] = useState(false);
-  const [shareUrl, setShareUrl] = useState("");
+
 
   const [showMenu, setShowMenu] = useState(false);
 
@@ -134,22 +105,12 @@ export const PostCard: React.FC<PostCardProps> = ({
     images.length > 0 ? images : imageUrl ? [imageUrl] : [];
 
   // Get likes count and current user's like status.
+
   useEffect(() => {
-    const fetchLikes = async () => {
-      try {
-        const response = await apiFetch(`/posts/${postId}/likes`);
-        if (!response.ok) throw new Error("Failed to load likes");
-
-        const data: LikesResponse = await response.json();
-        setLikeState({ liked: data.isLiked, count: data.count });
-      } catch (error) {
-        console.error("Error fetching likes:", error);
-      }
-    };
-
-    fetchLikes();
+    getPostLikes(postId)
+      .then((d) => setLikeState({ liked: d.isLiked, count: d.count }))
+      .catch((e) => console.error("Error fetching likes:", e));
   }, [postId]);
-
   // Recognize an image, or show its existing description.
   const handleRecognizeImage = async (imageUrl: string) => {
     if (analyzingImage) return;
@@ -241,97 +202,56 @@ export const PostCard: React.FC<PostCardProps> = ({
     });
   };
 
-  // Get likes count for a comment or reply.
-  const fetchCommentLikes = async (
-    commentId: string
-  ): Promise<LikesResponse> => {
-    try {
-      const response = await apiFetch(`/comments/${commentId}/likes`);
-
-      if (!response.ok) {
-        throw new Error("Failed to load comment likes");
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error("Error fetching comment likes:", error);
-      return { count: 0, isLiked: false };
-    }
-  };
+ 
 
   // get comments from the backend.
   const fetchComments = async (page = 1, loadMore = false) => {
+  if (loadMore) {
+    setLoadingMoreComments(true);
+  } else {
+    setCommentsLoading(true);
+  }
+
+  setCommentsError("");
+
+  try {
+    const response = await apiFetch(
+      `/posts/${postId}/comments?page=${page}&limit=10`
+    );
+
+    if (!response.ok) {
+      throw new Error("Failed to load comments");
+    }
+
+    const json = await response.json();
+    const data: BackendComment[] = json.data ?? [];
+
+    const commentsData: CommentData[] = data.map((comment) => ({
+      id: comment.id,
+      username: comment.user.username,
+      text: comment.content,
+    }));
+
     if (loadMore) {
-      setLoadingMoreComments(true);
+      setComments((previous) => [
+        ...previous,
+        ...commentsData,
+      ]);
     } else {
-      setCommentsLoading(true);
+      setComments(commentsData);
     }
 
-    setCommentsError("");
+    setCurrentCommentsPage(json.meta.page);
+    setTotalCommentsPages(json.meta.totalPages);
 
-    try {
-      const response = await apiFetch(
-        `/posts/${postId}/comments?page=${page}&limit=10`
-      );
-
-      if (!response.ok) {
-        throw new Error("Failed to load comments");
-      }
-
-      const json = await response.json();
-      const data: BackendComment[] = json.data ?? [];
-
-      const commentsWithLikes = await Promise.all(
-        data.map(async (comment) => {
-          const likes = await fetchCommentLikes(comment.id);
-
-          const repliesWithLikes = await Promise.all(
-            (comment.replies ?? []).map(async (reply) => {
-              const replyLikes = await fetchCommentLikes(reply.id);
-
-              return {
-                id: reply.id,
-                username: reply.user.username,
-                text: reply.content,
-                replies: [],
-                likesCount: replyLikes.count,
-                isLiked: replyLikes.isLiked,
-              };
-            })
-          );
-
-          return {
-            id: comment.id,
-            username: comment.user.username,
-            text: comment.content,
-            replies: repliesWithLikes,
-            likesCount: likes.count,
-            isLiked: likes.isLiked,
-          };
-        })
-      );
-
-      if (loadMore) {
-        setComments((previous) => [
-          ...previous,
-          ...commentsWithLikes,
-        ]);
-      } else {
-        setComments(commentsWithLikes);
-      }
-
-      setCurrentCommentsPage(json.meta.page);
-      setTotalCommentsPages(json.meta.totalPages);
-
-    } catch (error) {
-      console.error("Error fetching comments:", error);
-      setCommentsError("Could not load comments.");
-    } finally {
-      setCommentsLoading(false);
-      setLoadingMoreComments(false);
-    }
-  };
-
+  } catch (error) {
+    console.error("Error fetching comments:", error);
+    setCommentsError("Could not load comments.");
+  } finally {
+    setCommentsLoading(false);
+    setLoadingMoreComments(false);
+  }
+};
   const handleToggleComments = () => {
     const willOpen = !showComments;
     setShowComments(willOpen);
@@ -343,43 +263,20 @@ export const PostCard: React.FC<PostCardProps> = ({
   };
 
   const handleLoadMoreComments = () => {
-    if (
-      currentCommentsPage < totalCommentsPages &&
-      !loadingMoreComments
-    ) {
-      fetchComments(currentCommentsPage + 1, true);
-    }
-  };
+  if (
+    currentCommentsPage < totalCommentsPages &&
+    !loadingMoreComments
+  ) {
+    fetchComments(currentCommentsPage + 1, true);
+  }
+};
 
-  // Create or remove a like in the database.
   const handleLike = async () => {
     if (likesLoading) return;
-
     setLikesLoading(true);
-
     try {
-      const method = likeState.liked ? "DELETE" : "POST";
-
-      const response = await apiFetch(`/posts/${postId}/likes`, {
-        method,
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to update like");
-      }
-
-      const likesResponse = await apiFetch(`/posts/${postId}/likes`);
-
-      if (!likesResponse.ok) {
-        throw new Error("Failed to refresh likes");
-      }
-
-      const data: LikesResponse = await likesResponse.json();
-
-      setLikeState({
-        liked: data.isLiked,
-        count: data.count,
-      });
+      const d = await setPostLike(postId, !likeState.liked);
+      setLikeState({ liked: d.isLiked, count: d.count });
     } catch (error) {
       console.error("Error updating like:", error);
     } finally {
@@ -387,72 +284,7 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
-  // Like or unlike a comment or reply.
-  const handleCommentLike = async (commentId: string) => {
-    if (likingCommentId !== null) return;
-
-    const parentComment = comments.find(
-      (comment) =>
-        comment.id === commentId ||
-        comment.replies.some((reply) => reply.id === commentId)
-    );
-
-    if (!parentComment) return;
-
-    const target =
-      parentComment.id === commentId
-        ? parentComment
-        : parentComment.replies.find((reply) => reply.id === commentId);
-
-    if (!target) return;
-
-    setLikingCommentId(commentId);
-
-    try {
-      const response = await apiFetch(
-        `/comments/${commentId}/likes`,
-        {
-          method: target.isLiked ? "DELETE" : "POST",
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error("Failed to update comment like");
-      }
-
-      const data: LikesResponse = await response.json();
-
-      setComments((previous) =>
-        previous.map((comment) => {
-          if (comment.id === commentId) {
-            return {
-              ...comment,
-              likesCount: data.count,
-              isLiked: data.isLiked,
-            };
-          }
-
-          return {
-            ...comment,
-            replies: comment.replies.map((reply) =>
-              reply.id === commentId
-                ? {
-                    ...reply,
-                    likesCount: data.count,
-                    isLiked: data.isLiked,
-                  }
-                : reply
-            ),
-          };
-        })
-      );
-    } catch (error) {
-      console.error("Error updating comment like:", error);
-      setCommentsError("Could not update the like. Please try again.");
-    } finally {
-      setLikingCommentId(null);
-    }
-  };
+  
 
   // Create a comment in the database.
   const handleAddComment = async () => {
@@ -482,9 +314,6 @@ export const PostCard: React.FC<PostCardProps> = ({
           id: data.id,
           username: data.user.username,
           text: data.content,
-          replies: [],
-          likesCount: 0,
-          isLiked: false,
         },
       ]);
 
@@ -498,79 +327,9 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
-  // Create a reply in the database.
-  const handleAddReply = async () => {
-    const content = replyContent.trim();
 
-    if (!content || !replyingTo || replySubmitting) return;
 
-    setReplySubmitting(true);
-    setCommentsError("");
 
-    try {
-      const response = await apiFetch(`/posts/${postId}/comments`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          content,
-          parentId: replyingTo,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to create reply");
-      }
-
-      const data: BackendComment = await response.json();
-
-      const newReply: CommentData = {
-        id: data.id,
-        username: data.user.username,
-        text: data.content,
-        replies: [],
-        likesCount: 0,
-        isLiked: false,
-      };
-
-      setComments((previous) =>
-        previous.map((comment) =>
-          comment.id === replyingTo
-            ? {
-                ...comment,
-                replies: [...comment.replies, newReply],
-              }
-            : comment
-        )
-      );
-
-      setCommentCount((previous) => previous + 1);
-      setReplyContent("");
-      setReplyingTo(null);
-    } catch (error) {
-      console.error("Error creating reply:", error);
-      setCommentsError("Could not post your reply. Please try again.");
-    } finally {
-      setReplySubmitting(false);
-    }
-  };
-
-  const handleShare = () => {
-    const url = `${window.location.origin}/feed?post=${encodeURIComponent(postId)}`;
-
-    setShareUrl(url);
-    setLinkCopied(false);
-    setShowShareModal(true);
-  };
-
-  const handleCopyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setLinkCopied(true);
-    } catch (error) {
-      console.error("Could not copy link:", error);
-      alert("Could not copy the link. Please copy the URL manually.");
-    }
-  };
 
   const handleEdit = () => {
     setEditedCaption(currentCaption);
@@ -586,16 +345,7 @@ export const PostCard: React.FC<PostCardProps> = ({
     setEditError("");
 
     try {
-      const response = await apiFetch(`/posts/${postId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: editedCaption.trim() }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to edit post");
-      }
-
+      await updatePost(postId, editedCaption.trim());
       setCurrentCaption(editedCaption.trim());
       setShowEditModal(false);
     } catch (error) {
@@ -614,13 +364,8 @@ export const PostCard: React.FC<PostCardProps> = ({
     setDeleteError("");
 
     try {
-      const response = await apiFetch(`/posts/${postId}`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to delete post");
-      }
+      await deletePost(postId);
+  
 
       onDelete(postId);
       setShowDeleteConfirm(false);
@@ -631,6 +376,8 @@ export const PostCard: React.FC<PostCardProps> = ({
       setDeleting(false);
     }
   };
+
+
 
   const postDate = new Date(createdAt);
 
@@ -672,16 +419,6 @@ export const PostCard: React.FC<PostCardProps> = ({
 
           {showMenu && (
             <div className="absolute right-0 top-10 z-20 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2">
-              <button
-                onClick={() => {
-                  handleShare();
-                  setShowMenu(false);
-                }}
-                className="w-full px-4 py-2 flex items-center gap-3 text-sm hover:bg-gray-50"
-              >
-                <Send className="w-4 h-4" />
-                Share post
-              </button>
 
               {isOwner && (
                 <>
@@ -816,6 +553,7 @@ export const PostCard: React.FC<PostCardProps> = ({
 
         </div>
       )}
+      
 
       {/* caption when there is no image */}
       {displayedImages.length === 0 && currentCaption && (
@@ -888,16 +626,15 @@ export const PostCard: React.FC<PostCardProps> = ({
                 AI-generated tags
               </p>
             </div>
+
             <div className="flex flex-wrap gap-2">
               {tags.map((tag, index) => (
-                <button
+                <span
                   key={`${tag}-${index}`}
-                  type="button"
-                  onClick={() => onTagClick(tag.replace(/^#/, "").trim().toLowerCase())}
-                  className="px-3 py-1 rounded-full bg-white border border-amber-200 text-xs font-medium text-amber-800 hover:bg-amber-100 hover:border-amber-400 transition"
+                  className="px-3 py-1 rounded-full bg-white border border-amber-200 text-xs font-medium text-amber-800"
                 >
                   #{tag.replace(/^#/, "")}
-                </button>
+                </span>
               ))}
             </div>
           </div>
@@ -948,79 +685,37 @@ export const PostCard: React.FC<PostCardProps> = ({
               <p className="text-sm text-gray-500">No comments yet.</p>
             )}
 
+            {/* Display comments */}
             {comments.map((comment) => (
               <div key={comment.id}>
                 <Comment
-                  id={comment.id}
                   username={comment.username}
                   text={comment.text}
-                  likesCount={comment.likesCount}
-                  isLiked={comment.isLiked}
-                  likeLoadingId={likingCommentId}
-                  replies={comment.replies}
-                  onLike={handleCommentLike}
-                  onReply={(commentId) => {
-                    setReplyingTo(commentId);
-                    setReplyContent("");
-                  }}
                 />
-
-                {replyingTo === comment.id && (
-                  <div className="ml-11 flex items-center gap-2 mt-2">
-                    <input
-                      type="text"
-                      value={replyContent}
-                      onChange={(event) => setReplyContent(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") {
-                          handleAddReply();
-                        }
-                      }}
-                      placeholder={`Reply to ${comment.username}...`}
-                      className="flex-1 text-xs border border-gray-200 rounded-full px-3 py-2 outline-none focus:border-amber-400"
-                    />
-
-                    <button
-                      onClick={handleAddReply}
-                      disabled={!replyContent.trim() || replySubmitting}
-                      className="text-xs font-bold text-amber-600 disabled:opacity-40"
-                    >
-                      {replySubmitting ? "Sending..." : "Reply"}
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        setReplyingTo(null);
-                        setReplyContent("");
-                      }}
-                      className="text-xs text-gray-500"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                )}
               </div>
             ))}
 
+            {/* Load more comments */}
             {!commentsLoading &&
-            comments.length > 0 &&
-            currentCommentsPage < totalCommentsPages && (
-              <button
-                onClick={handleLoadMoreComments}
-                disabled={loadingMoreComments}
-                className="w-full py-2.5 rounded-xl bg-[#f8b50e] border border-[#f8b50e] text-[#0b0e12] font-semibold hover:bg-[#e5a500] disabled:opacity-50 flex items-center justify-center gap-2 transition-colors"
-              >
-                {loadingMoreComments ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    Loading...
-                  </>
-                ) : (
-                  "Load More"
-                )}
-              </button>
-            )}
+              comments.length > 0 &&
+              currentCommentsPage < totalCommentsPages && (
+                <button
+                  onClick={handleLoadMoreComments}
+                  disabled={loadingMoreComments}
+                  className="w-full py-2.5 rounded-xl bg-[#f8b50e] border border-[#f8b50e] text-[#0b0e12] font-semibold hover:bg-[#e5a500] disabled:opacity-50 flex items-center justify-center gap-2 transition-colors"
+                >
+                  {loadingMoreComments ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      Loading...
+                    </>
+                  ) : (
+                    "Load More"
+                  )}
+                </button>
+              )}
 
+            {/* Add a new comment */}
             <div className="flex items-center gap-2 pt-2">
               <input
                 type="text"
@@ -1047,35 +742,8 @@ export const PostCard: React.FC<PostCardProps> = ({
         )}
       </div>
 
-      {/* share */}
-      {showShareModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-sm rounded-2xl p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold">Share post</h3>
+            
 
-              <button onClick={() => setShowShareModal(false)}>
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <button
-              onClick={handleCopyLink}
-              className="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-sm font-semibold"
-            >
-              <Copy className="w-4 h-4" />
-              {linkCopied ? "Link copied!" : "Copy link"}
-            </button>
-
-            <button
-              onClick={() => setShowShareModal(false)}
-              className="w-full mt-3 p-3 rounded-xl text-sm text-gray-500 hover:bg-gray-50"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* edit */}
       {showEditModal && (

@@ -18,6 +18,10 @@ import { CurrentUserId } from '../auth/decorators/current-user-id.decorator';
 export class FriendsController {
   constructor(private readonly friendsService: FriendsService) {}
 
+  @Get()
+  getFriends(@CurrentUserId() userId: string) {
+    return this.friendsService.getFriends(userId);
+  }
 
   @Post('requests/:userId')
   sendRequest(
@@ -79,6 +83,14 @@ export class FriendsController {
   @Get('blocks')
   getBlockedUsers(@CurrentUserId() userId: string) {
     return this.friendsService.getBlockedUsers(userId);
+  }
+
+  @Delete(':userId')
+  removeFriend(
+    @Param('userId', ParseUUIDPipe) otherUserId: string,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.friendsService.removeFriend(userId, otherUserId);
   }
 
 }

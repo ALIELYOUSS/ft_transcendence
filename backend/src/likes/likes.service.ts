@@ -21,6 +21,8 @@ export class LikesService {
       throw new NotFoundException('Post not found');
     }
 
+    await this.blocksService.assertNotBlocked(userId, [post.userId], 'Post not found');
+
     const count = await this.prisma.like.count({
       where: { postId },
     });
@@ -67,19 +69,13 @@ export class LikesService {
     });
 
     if (!existingLike && post.userId !== userId) {
-      const actor = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { username: true },
-      });
-    
-      const actorName = actor?.username ?? 'A user';
       await this.notificationService.createNotification({
         userId: post.userId,
         actorId: userId,
         type: NotificationType.LIKE,
         action: NotificationAction.CREATED,
         title: 'New like',
-        message: `${actorName} liked your post.`,
+        message: 'Someone liked your post.',
         data: {
           postId,
           likeId: like.id,
@@ -114,116 +110,4 @@ export class LikesService {
     };
   }
 
-  async findCommentLikes(commentId: string, userId: string) {
-    const comment = await this.prisma.comment.findUnique({
-      where: { id: commentId },
-    });
-
-    if (!comment) {
-      throw new NotFoundException('Comment not found');
-    }
-
-    const count = await this.prisma.commentLike.count({
-      where: { commentId },
-    });
-
-    const userLike = await this.prisma.commentLike.findUnique({
-      where: { userId_commentId: { userId, commentId } },
-    });
-
-    return {
-      count,
-      isLiked: !!userLike,
-    };
-  }
-
-  async createCommentLike(commentId: string, userId: string) {
-    const comment = await this.prisma.comment.findUnique({
-      where: { id: commentId },
-      include: { post: { select: { userId: true } } },
-    });
-
-    if (!comment) {
-      throw new NotFoundException('Comment not found');
-    }
-
-    const existingLike = await this.prisma.commentLike.findUnique({
-      where: { userId_commentId: { userId, commentId } },
-    });
-
-    if (existingLike) {
-      // unliking is always allowed, even if a block was created later
-      await this.prisma.commentLike.delete({
-        where: { userId_commentId: { userId, commentId } },
-      });
-    } else {
-      // blocked users cannot like the comment (or a comment on a post they cannot see)
-      await this.blocksService.assertNotBlocked(
-        userId,
-        [comment.userId, comment.post.userId],
-        'Comment not found',
-      );
-
-      await this.prisma.commentLike.create({
-        data: { userId, commentId },
-      });
-      if (comment.userId !== userId) {
-        const actor = await this.prisma.user.findUnique({
-          where: { id: userId },
-          select: { username: true },
-        });
-      
-        const actorName = actor?.username ?? 'A user';
-      
-        await this.notificationService.createNotification({
-          userId: comment.userId,
-          actorId: userId,
-          type: NotificationType.LIKE,
-          action: NotificationAction.CREATED,
-          title: 'New comment like',
-          message: `${actorName} liked your comment.`,
-          data: {
-            commentId,
-            postId: comment.postId,
-          },
-        });
-      }
-    }
-
-    const count = await this.prisma.commentLike.count({
-      where: { commentId },
-    });
-
-    return {
-      message: existingLike
-        ? 'Comment unliked successfully'
-        : 'Comment liked successfully',
-      isLiked: !existingLike,
-      count,
-    };
-  }
-
-  async removeCommentLike(commentId: string, userId: string) {
-    const comment = await this.prisma.comment.findUnique({
-      where: { id: commentId },
-    });
-
-    if (!comment) {
-      throw new NotFoundException('Comment not found');
-    }
-
-    await this.prisma.commentLike.deleteMany({
-      where: { userId, commentId },
-    });
-
-    const count = await this.prisma.commentLike.count({
-      where: { commentId },
-    });
-
-    return {
-      message: 'Comment like removed successfully',
-      isLiked: false,
-      count,
-    };
-  }
 }

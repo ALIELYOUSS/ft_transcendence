@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import {  IsString, MaxLength, MinLength } from 'class-validator';
 
 export class CreateCommentDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
@@ -8,7 +8,4 @@ export class CreateCommentDto {
   @MaxLength(1000)
   content: string;
 
-  @IsOptional()
-  @IsUUID()
-  parentId?: string;
 }

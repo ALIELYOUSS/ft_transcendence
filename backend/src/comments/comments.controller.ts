@@ -35,7 +35,6 @@ export class CommentsController {
       type: 'object',
       properties: {
         content: { type: 'string', maxLength: 1000 },
-        parentId: { type: 'string', format: 'uuid', nullable: true },
       },
       required: ['content'],
     },
@@ -49,7 +48,6 @@ export class CommentsController {
       postId,
       dto.content,
       request.user.sub,
-      dto.parentId,
     );
   }
 }
