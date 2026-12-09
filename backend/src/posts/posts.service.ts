@@ -1,5 +1,5 @@
 import { Injectable, BadRequestException,NotFoundException,ForbiddenException, Logger,} from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, ProfileVisibility, FriendStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadsService } from '../uploads/uploads.service';
 import { CreatePostDto } from './dto/create-post.dto';
@@ -128,7 +128,49 @@ export class PostsService {
       block.blockerId === userId ? block.blockedId : block.blockerId,
     );
 
+    if (query.authorId && query.authorId !== userId) {
+      const target = await this.prisma.user.findUnique({
+        where: { id: query.authorId },
+        select: {
+          settings: {
+            select: {
+              profileVisibility: true,
+            },
+          },
+        },
+      });
 
+      if (!target) {
+        throw new NotFoundException('User not found');
+      }
+
+      if (blockedIds.includes(query.authorId)) {
+        throw new ForbiddenException('You cannot view this profile');
+      }
+
+      const visibility =
+        target.settings?.profileVisibility ?? ProfileVisibility.EVERYONE;
+      if (visibility === ProfileVisibility.PRIVATE) {
+        throw new ForbiddenException('You cannot view this profile');
+      }
+
+      if (visibility === ProfileVisibility.FOLLOWERS) {
+        const acceptedFriend = await this.prisma.friend.findFirst({
+          where: {
+            status: FriendStatus.ACCEPTED,
+            OR: [
+              { userId, friendId: query.authorId },
+              { userId: query.authorId, friendId: userId },
+            ],
+          },
+          select: { id: true },
+        });
+
+        if (!acceptedFriend) {
+          throw new ForbiddenException('You cannot view this profile');
+        }
+      }
+    }
 
     const where: Prisma.PostWhereInput = {
        AND: [
