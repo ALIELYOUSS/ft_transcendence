@@ -16,6 +16,7 @@ type Props = {
   posts: ApiPost[]
   index: number
   author: ViewerAuthor
+  isOwner: boolean
   onClose: () => void
   onNavigate: (index: number) => void
   onDelete: (postId: string) => void
@@ -34,7 +35,7 @@ function Avatar({ name, src, className }: { name: string; src?: string | null; c
 const roundButton =
   "absolute z-20 flex size-10 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
 
-export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete, onUpdate }: Props) {
+export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate, onDelete, onUpdate }: Props) {
   const notify = useToast()
   const rootRef = useRef<HTMLDivElement>(null)
   const stackedMenuRef = useRef<HTMLDivElement>(null)
@@ -291,7 +292,7 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
       <header className={`sticky top-0 z-10 shrink-0 items-center gap-3 border-b border-line bg-[#fffdf9] px-4 py-3 ${visibility}`}>
         <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author.username}</p>
-        <div ref={menuRef} className="relative">
+        {isOwner && <div ref={menuRef} className="relative">
           <button type="button" aria-label="More options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint focus-visible:outline-2 focus-visible:outline-brand">
             <Ellipsis className="size-5" aria-hidden />
           </button>
@@ -305,7 +306,7 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
               </button>
             </div>
           )}
-        </div>
+        </div>}
       </header>
     )
   }
