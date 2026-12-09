@@ -161,10 +161,11 @@ export function ProfileHeader({ profile: publicProfile }: Props = {}) {
           )}
 
           {detailedProfile?.bio && (
-            <p className="mt-3 max-w-md text-sm leading-6 text-ink-muted">{detailedProfile.bio}</p>
+            <p className="mt-4 text-base leading-7 font-medium text-ink-muted">
+              {detailedProfile.bio}</p>
           )}
 
-          {publicProfile && detailedProfile && (detailedProfile.location || detailedProfile.website) && (
+          {detailedProfile && (
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
               {detailedProfile.location && (
                 <span className="inline-flex items-center gap-1.5">
@@ -173,7 +174,14 @@ export function ProfileHeader({ profile: publicProfile }: Props = {}) {
                 </span>
               )}
               {detailedProfile.website && (
-                <span className="break-all">{detailedProfile.website}</span>
+                <a
+                  href={detailedProfile.website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="break-all underline underline-offset-2 hover:text-ink"
+                >
+                  {detailedProfile.website}
+                </a>
               )}
             </div>
           )}

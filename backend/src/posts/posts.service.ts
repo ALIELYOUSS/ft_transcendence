@@ -154,7 +154,7 @@ export class PostsService {
         throw new ForbiddenException('You cannot view this profile');
       }
 
-      if (visibility === ProfileVisibility.FOLLOWERS) {
+      if (visibility === ProfileVisibility.FRIENDS) {
         const acceptedFriend = await this.prisma.friend.findFirst({
           where: {
             status: FriendStatus.ACCEPTED,

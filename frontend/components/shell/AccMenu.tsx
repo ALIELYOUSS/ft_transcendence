@@ -47,8 +47,8 @@ export function AccountMenu() {
     }
   }, [])
 
-  const name = user ? [user.firstname, user.lastname].filter(Boolean).join(" ") || user.username : ""
-  const initials = name.split(" ").map((w) => w[0]).join("")
+  const name = user ? user.username : ""
+  const initials = name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()
   const closeMenu = () => setOpen(false)
 
   return (
@@ -57,7 +57,7 @@ export function AccountMenu() {
         {user?.avatarUrl ? (
           <Image src={user.avatarUrl} alt={name} unoptimized width={40} height={40} className="size-full object-cover" />
         ) : (
-          <span aria-hidden>{initials}</span> 
+          <span className="text-sm font-semibold flex" aria-hidden>{initials}</span> 
         )}
       </button>
 
