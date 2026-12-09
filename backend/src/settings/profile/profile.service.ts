@@ -12,6 +12,14 @@ const profileSelect = {
   bio: true,
   avatarUrl: true,
   interests: { select: { name: true } },
+  _count: {
+      select: {
+      posts: true,
+      hostedSlots: true,
+      friends: { where: { status: 'ACCEPTED' } },
+      friendOf: { where: { status: 'ACCEPTED' } },
+    },
+  }
 } as const
 
 @Injectable()
