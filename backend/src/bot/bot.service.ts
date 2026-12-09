@@ -1,5 +1,4 @@
-
-import { Injectable, ServiceUnavailableException, Logger } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException, Logger, ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { GoogleGenAI } from '@google/genai';
 import { ChatMessageDto } from './dto/create-chat.request.js';
@@ -7,6 +6,7 @@ import { systemPrompt } from './prompts/system-prompt.js';
 import { UserContextService } from './prompts/user-context.js';
 import { RankingService } from './ranking/ranking.service.js';
 import { RankedSocialContext } from './ranking/ranking.types.js';
+import { randomUUID } from 'crypto';
 
 const SLOTS_MARKER = '<<<SLOTS>>>';
 
@@ -27,10 +27,21 @@ function isSlotDiscoveryRequest(messages: ChatMessageDto[]): boolean {
   return patterns.some((pattern) => pattern.test(lastUserMessage));
 }
 
+type StoredConversation = {
+  userId: string;
+  messages: ChatMessageDto[];
+  updatedAt: number;
+};
+
 @Injectable()
 export class BotService {
   private readonly ai: GoogleGenAI;
   private readonly logger = new Logger(BotService.name);
+
+  private readonly conversations = new Map<string, StoredConversation>();
+
+  private readonly maxHistoryMessages = 20;
+  private readonly conversationTtlMs = 30 * 60 * 1000;
 
   private readonly firstTextTimeoutMs = 6000;
   private readonly streamTimeoutMs = 5000;
@@ -43,8 +54,9 @@ export class BotService {
     const apiKey = this.config.get<string>('GEMINI_API_KEY');
 
     if (!apiKey) {
-      throw new Error('GEMINI_API_KEY is not configured.');
-    }
+        this.logger.warn('GEMINI_API_KEY missing: AI features are disabled');
+        return;
+      }
 
     this.ai = new GoogleGenAI({ apiKey });
   }
@@ -64,17 +76,99 @@ export class BotService {
     return [...new Set([main, ...fallbackModels])];
   }
 
+  private cleanupExpiredConversations() {
+    const now = Date.now();
+
+    for (const [id, conversation] of this.conversations) {
+      if (now - conversation.updatedAt > this.conversationTtlMs) {
+        this.conversations.delete(id);
+      }
+    }
+  }
+
+  getOrCreateConversation(userId: string, conversationId?: string) {
+    this.cleanupExpiredConversations();
+
+    if (conversationId) {
+      const existing = this.conversations.get(conversationId);
+
+      if (existing) {
+        if (existing.userId !== userId) {
+          throw new ForbiddenException('You cannot access this conversation');
+        }
+
+        existing.updatedAt = Date.now();
+
+        return {
+          conversationId,
+          messages: [...existing.messages],
+        };
+      }
+    }
+
+    const newConversationId = randomUUID();
+
+    this.conversations.set(newConversationId, {
+      userId,
+      messages: [],
+      updatedAt: Date.now(),
+    });
+
+    return {
+      conversationId: newConversationId,
+      messages: [],
+    };
+  }
+
+  private saveConversation(
+    conversationId: string,
+    userId: string,
+    messages: ChatMessageDto[],
+    userMessage: string,
+    assistantMessage: string,
+  ) {
+    const conversation = this.conversations.get(conversationId);
+
+    if (!conversation || conversation.userId !== userId) {
+      throw new ForbiddenException('Conversation not found');
+    }
+    const updatedMessages: ChatMessageDto[] = [
+      ...messages,
+      { role: 'user', content: userMessage },
+      { role: 'model', content: assistantMessage },
+    ];
+    
+    conversation.messages = updatedMessages.slice(-this.maxHistoryMessages);
+   conversation.updatedAt = Date.now();
+  }
+
+
   async *chatStream(
     messages: ChatMessageDto[],
     userId: string,
+    conversationId: string,
+    userMessage: string,
     clientSignal?: AbortSignal,
-  ): AsyncGenerator<string> {
-    const baseContents = messages.map((message) => ({
+  ): AsyncGenerator<string>
+  {
+    if (!this.ai) {
+      throw new ServiceUnavailableException('AI is not configured');
+    }
+    const conversationMessages: ChatMessageDto[] = [
+      ...messages,
+      {
+        role: 'user',
+        content: userMessage,
+      },
+    ];
+
+    const baseContents = conversationMessages.map((message) => ({
       role: message.role,
       parts: [{ text: message.content }],
     }));
 
-    const wantsSlotDiscovery = isSlotDiscoveryRequest(messages);
+    const wantsSlotDiscovery = isSlotDiscoveryRequest(conversationMessages);
+
 
     const userContext =
       await this.userContextService.getUserContext(userId);
@@ -173,6 +267,16 @@ export class BotService {
           }
         }
 
+        if (sent) {
+          this.saveConversation(
+            conversationId,
+            userId,
+            messages,
+            userMessage,
+            sent,
+          );
+        }
+
         if (wantsSlotDiscovery) {
           const cards = this.rankingService.extractSlotCards(
             sent,
@@ -183,6 +287,7 @@ export class BotService {
             yield `\n\n${SLOTS_MARKER}${JSON.stringify(cards)}`;
           }
         }
+
         return;
       } catch {
         if (clientSignal?.aborted) {
@@ -203,8 +308,3 @@ export class BotService {
   }
 }
 
-
-
-//private readonly ai: GoogleGenAI; //SDK client used to communicate with gemini API
-//SDK stands for Software Development Kit.
-//An SDK is a collection of tools provided by a company to make using its service easier.

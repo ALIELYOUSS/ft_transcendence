@@ -1,4 +1,3 @@
-
 "use client";
 
 import Image from "next/image";
@@ -8,6 +7,7 @@ import { useChat } from "../chat/ChatContext";
 import SlotRecommendationCard, {
   type RecommendedSlot,
 } from "./SlotRecommendationCard";
+import { apiFetch } from "@/lib/api";
 
 type Message = {
   id: number;
@@ -16,13 +16,15 @@ type Message = {
   slots?: RecommendedSlot[];
 };
 
-const BOT_API_URL = "/api/bot/stream";
+const BOT_API_URL = "/bot/stream";
 const SLOTS_MARKER = "<<<SLOTS>>>";
 const STORAGE_KEY = "sidekick-messages";
+const CONVERSATION_STORAGE_KEY = "sidekick-conversation-id";
 
 export default function ChatbotConversation() {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const [isMessagesLoaded, setIsMessagesLoaded] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
@@ -30,6 +32,9 @@ export default function ChatbotConversation() {
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const pendingTextRef = useRef("");
   const assistantIdRef = useRef<number | null>(null);
+
+  // Keep track of the current request's messages.
+  const activeRequestMessageIdsRef = useRef<number[]>([]);
 
   // Keep recommendations hidden until the response is completely finished.
   const pendingSlotsRef = useRef<RecommendedSlot[] | null>(null);
@@ -49,26 +54,44 @@ export default function ChatbotConversation() {
     }
   };
 
-  // Restore the previous conversation when Sidekick opens.
+  // Restore the previous conversation and its backend ID.
   useEffect(() => {
     try {
-      const savedMessages = sessionStorage.getItem(STORAGE_KEY);
+      const savedConversationId = sessionStorage.getItem(
+        CONVERSATION_STORAGE_KEY
+      );
 
-      if (savedMessages) {
-        const parsedMessages: unknown = JSON.parse(savedMessages);
+      if (savedConversationId) {
+        setConversationId(savedConversationId);
 
-        if (Array.isArray(parsedMessages)) {
-          setMessages(parsedMessages as Message[]);
+        const savedMessages = sessionStorage.getItem(STORAGE_KEY);
+
+        if (savedMessages) {
+          const parsedMessages: unknown = JSON.parse(savedMessages);
+
+          if (Array.isArray(parsedMessages)) {
+            setMessages(parsedMessages as Message[]);
+          }
         }
+      } else {
+        // Old frontend-only history cannot be trusted by the backend.
+        // Start a fresh conversation.
+        sessionStorage.removeItem(STORAGE_KEY);
+        sessionStorage.removeItem(CONVERSATION_STORAGE_KEY);
+        setMessages([]);
       }
     } catch (error) {
       console.error("SIDEKICK RESTORE ERROR:", error);
 
       try {
         sessionStorage.removeItem(STORAGE_KEY);
+        sessionStorage.removeItem(CONVERSATION_STORAGE_KEY);
       } catch {
         // Ignore storage errors.
       }
+
+      setMessages([]);
+      setConversationId(null);
     } finally {
       setIsMessagesLoaded(true);
     }
@@ -101,13 +124,11 @@ export default function ChatbotConversation() {
   const finishStreaming = () => {
     streamFinishedRef.current = true;
 
-    // If all text has already been displayed, reveal the cards now.
     if (pendingTextRef.current.length === 0) {
       revealSlotRecommendations();
     }
   };
 
-  // Typewriter effect: display the assistant's response gradually.
   useEffect(() => {
     if (!isTyping) return;
 
@@ -144,7 +165,6 @@ export default function ChatbotConversation() {
     return () => clearInterval(interval);
   }, [isTyping]);
 
-  // Keep the newest message visible.
   useEffect(() => {
     const container = messagesContainerRef.current;
 
@@ -153,8 +173,6 @@ export default function ChatbotConversation() {
     }
   }, [messages]);
 
-  // Parse and temporarily store slot recommendations.
-  // They are NOT displayed here.
   const addSlotRecommendations = (payload: string) => {
     try {
       const parsed: unknown = JSON.parse(payload);
@@ -166,7 +184,6 @@ export default function ChatbotConversation() {
 
       pendingSlotsRef.current = parsed as RecommendedSlot[];
 
-      // Handles the unlikely case where the payload arrives after DONE.
       if (
         streamFinishedRef.current &&
         pendingTextRef.current.length === 0
@@ -178,7 +195,6 @@ export default function ChatbotConversation() {
     }
   };
 
-  // Handle one complete Server-Sent Event.
   const processEvent = (eventBlock: string) => {
     let eventName = "message";
     let data = "";
@@ -194,6 +210,35 @@ export default function ChatbotConversation() {
     }
 
     if (!data) return;
+    if (eventName === "conversation") {
+      const newConversationId = JSON.parse(data) as string;
+
+      const previousConversationId = sessionStorage.getItem(
+        CONVERSATION_STORAGE_KEY
+      );
+      if (
+        previousConversationId &&
+        previousConversationId !== newConversationId
+      ) {
+        setMessages((previousMessages) => {
+          const updatedMessages = previousMessages.filter((msg) =>
+            activeRequestMessageIdsRef.current.includes(msg.id)
+          );
+
+          saveMessages(updatedMessages);
+          return updatedMessages;
+        });
+      }
+
+      setConversationId(newConversationId);
+
+      sessionStorage.setItem(
+        CONVERSATION_STORAGE_KEY,
+        newConversationId
+      );
+
+      return;
+    }
 
     if (eventName === "error") {
       let errorMessage = data;
@@ -201,13 +246,10 @@ export default function ChatbotConversation() {
       try {
         errorMessage = JSON.parse(data);
       } catch {
-        // Keep the original error text if it isn't JSON.
       }
 
       throw new Error(errorMessage);
     }
-
-    // The backend has finished sending the response.
     if (data === "[DONE]") {
       finishStreaming();
       return;
@@ -216,13 +258,10 @@ export default function ChatbotConversation() {
     let textChunk: string;
 
     try {
-      // The controller JSON-stringifies every yielded string.
       textChunk = JSON.parse(data);
     } catch {
       textChunk = data;
     }
-
-    // The backend sends recommendations after the normal AI response.
     const markerIndex = textChunk.indexOf(SLOTS_MARKER);
 
     if (markerIndex !== -1) {
@@ -243,8 +282,6 @@ export default function ChatbotConversation() {
 
       return;
     }
-
-    // Normal assistant text continues through the typewriter effect.
     pendingTextRef.current += cleanVisibleText(textChunk);
 
     if (textChunk.length > 0) {
@@ -273,6 +310,12 @@ export default function ChatbotConversation() {
     const assistantId = Date.now() + 1;
 
     assistantIdRef.current = assistantId;
+
+    activeRequestMessageIdsRef.current = [
+      userMessage.id,
+      assistantId,
+    ];
+
     pendingTextRef.current = "";
     pendingSlotsRef.current = null;
     streamFinishedRef.current = false;
@@ -293,16 +336,15 @@ export default function ChatbotConversation() {
     setIsLoading(true);
 
     try {
-      const response = await fetch(BOT_API_URL, {
+      const response = await apiFetch(BOT_API_URL, {
         method: "POST",
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          messages: updatedMessages
-            .slice(-20)
-            .map(({ role, content }) => ({ role, content })),
+          message: trimmedMessage,
+          conversationId: conversationId ?? undefined,
         }),
       });
 
@@ -334,15 +376,11 @@ export default function ChatbotConversation() {
           processEvent(eventBlock);
         }
       }
-
-      // Process any remaining bytes and final event.
       buffer += decoder.decode();
 
       if (buffer.trim()) {
         processEvent(buffer);
       }
-
-      // Safety fallback if the stream ended without a [DONE] event.
       finishStreaming();
     } catch (error) {
       console.error("Chatbot error:", error);
@@ -374,6 +412,7 @@ export default function ChatbotConversation() {
       });
     } finally {
       setIsLoading(false);
+      activeRequestMessageIdsRef.current = [];
     }
   };
 
@@ -535,7 +574,3 @@ export default function ChatbotConversation() {
     </div>
   );
 }
-
-
-
-
