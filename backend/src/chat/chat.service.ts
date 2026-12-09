@@ -1,10 +1,51 @@
-
 import { Injectable, NotFoundException, ForbiddenException, ConflictException, Logger, BadRequestException, } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import { NotificationAction, NotificationType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { SendMessageDto } from './dto/send-messgae.dto.js';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+
+type MessageCursor = {
+  createdAt: Date;
+  id: string;
+};
+
+function parseMessageCursor(value: string): MessageCursor {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    throw new BadRequestException('Invalid message cursor');
+  }
+
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    Array.isArray(parsed)
+  ) {
+    throw new BadRequestException('Invalid message cursor');
+  }
+
+  const cursor = parsed as Record<string, unknown>;
+
+  if (
+    typeof cursor.createdAt !== 'string' ||
+    typeof cursor.id !== 'string' ||
+    !isUUID(cursor.id)
+  ) {
+    throw new BadRequestException('Invalid message cursor');
+  }
+
+  const createdAt = new Date(cursor.createdAt);
+
+  if (Number.isNaN(createdAt.getTime())) {
+    throw new BadRequestException('Invalid message cursor');
+  }
+
+  return { createdAt, id: cursor.id };
+}
 
 @Injectable()
 export class ChatService {
@@ -64,11 +105,18 @@ export class ChatService {
     if (!chat.isActive)
       throw new ConflictException('This chat is closed');
 
-    return await this.prisma.groupChatParticipant.create({
-      data: {
+    return this.prisma.groupChatParticipant.upsert({
+      where: {
+        chatId_userId: {
+          chatId: chat.id,
+          userId,
+        },
+      },
+      create: {
         chatId: chat.id,
         userId,
       },
+      update: {},
     });
   }
 
@@ -367,27 +415,29 @@ export class ChatService {
       );
     }
 
-    let cursorDate: Date | undefined;
-
-    if (cursor) {
-      cursorDate = new Date(cursor);
-
-      if (Number.isNaN(cursorDate.getTime())) {
-        throw new BadRequestException('Invalid message cursor');
-      }
-    }
+    const pageCursor =
+      cursor === undefined ? undefined : parseMessageCursor(cursor);
 
     const messages = await this.prisma.message.findMany({
       where: {
         chatId,
         createdAt: {
           gt: participant.clearedAt ?? new Date(0),
-          ...(cursorDate ? { lt: cursorDate } : {}),
         },
+        ...(pageCursor && {
+          OR: [
+            { createdAt: { lt: pageCursor.createdAt } },
+            {
+              createdAt: pageCursor.createdAt,
+              id: { lt: pageCursor.id },
+            },
+          ],
+        }),
       },
-      orderBy: {
-        createdAt: 'desc',
-      },
+      orderBy: [
+        { createdAt: 'desc' },
+        { id: 'desc' },
+      ],
       take: 51,
       include: {
         attachments: {
@@ -413,7 +463,10 @@ export class ChatService {
       messages: page,
       nextCursor:
         hasMore && oldestMessage
-          ? oldestMessage.createdAt.toISOString()
+          ? JSON.stringify({
+              createdAt: oldestMessage.createdAt.toISOString(),
+              id: oldestMessage.id,
+            })
           : null,
       hasMore,
     };
@@ -422,7 +475,7 @@ export class ChatService {
   async getChatDetails(chatId: string, userId: string) {
     const participant = await this.findChatParticipant(chatId, userId);
 
-    if (!participant)
+    if (!participant || participant.isDeleted)
       throw new ForbiddenException('You are not a participant in this chat');
 
     const chat = await this.prisma.groupChat.findUnique({
@@ -436,6 +489,9 @@ export class ChatService {
           },
         },
         participants: {
+          where: {
+            isDeleted: false,
+          },
           select: {
             user: {
               select: {
@@ -482,6 +538,7 @@ export class ChatService {
           },
         },
         participants: {
+          where: {  isDeleted: false },
           select: {
             userId: true,
             clearedAt: true,
@@ -545,4 +602,3 @@ export class ChatService {
       });
   }
 }
-

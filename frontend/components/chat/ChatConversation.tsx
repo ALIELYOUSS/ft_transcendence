@@ -233,7 +233,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
 
     try {
       const response = await apiFetch(
-        `/api/chat/${chatId}/messages?cursor=${encodeURIComponent(nextCursor)}`,
+        `/chat/${chatId}/messages?cursor=${encodeURIComponent(nextCursor)}`,
         {
           method: "GET",
           credentials: "include",
