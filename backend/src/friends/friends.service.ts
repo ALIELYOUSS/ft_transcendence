@@ -90,13 +90,19 @@ export class FriendsService {
       throw e;
     }
 
+    const sender = await this.prisma.user.findUnique({
+      where: { id: senderId },
+      select: { username: true },
+    });
+    const senderName = sender?.username ?? 'A user';
+
     await this.notificationService.createNotification({
       userId: receiverId,
       actorId: senderId,
       type: NotificationType.FRIEND,
       action: NotificationAction.CREATED,
       title: 'New friend request',
-      message: 'Someone sent you a friend request.',
+      message: `${senderName} sent you a friend request.`,
       data: {
         friendRequestId: request.id,
         senderId,

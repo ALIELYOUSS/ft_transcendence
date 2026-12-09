@@ -7,24 +7,12 @@ import { Field, inputClass } from "@/components/ui/Field"
 import { useToast } from "@/components/ui/Toast"
 import { InterestPicker } from "@/components/signup/interest-picker"
 import { CircleAlert } from "lucide-react"
-import { apiFetch } from "@/lib/api"
 import { apiUpload } from "@/lib/upload"
-
-type ProfileRes = {
-  id: string
-  username: string
-  firstname: string | null
-  lastname: string | null
-  bio: string | null
-  location: string | null
-  website: string | null
-  avatarUrl: string | null
-  interests: { name: string }[]
-}
+import { getMyProfile, updateMyProfile, type ProfileData } from "@/lib/profile"
 
 type AvatarRes = { fileUrl: string }
 
-const toForm = (profile: ProfileRes) => ({
+const toForm = (profile: ProfileData) => ({
   firstname: profile.firstname ?? "",
   lastname: profile.lastname ?? "",
   username: profile.username,
@@ -39,35 +27,11 @@ const MAX_AVATAR_BYTES = 5 * 1024 * 1024
 
 const profileFields = ["firstname", "lastname", "username", "bio", "location", "website",] as const
 
-async function profileReq(method: "GET" | "PATCH", data?: Partial<ProfileForm>) : Promise<ProfileRes>{
-  const response = await apiFetch("/settings/profile/me", {method, ...(data !== undefined && {body: JSON.stringify(data), }),})
-  const body = await response.json().catch(() => null)
-
-  if (!response.ok) {
-    const message = body?.message
-    const fallback = method === "GET" ? "Could not load profile settings" : "Could not save profile settings"
-
-    if (Array.isArray(message)){
-      throw new Error(message.filter((item) => typeof item === "string").join(", ") || fallback)
-    }
-    throw new Error(typeof message === "string" && message ? message : fallback)
-  }
-
-  if (!body || typeof body.id !== "string" || typeof body.username !== "string" || ![
-    body.firstname, body.lastname, body.bio, body.location, body.website, body.avatarUrl,].every((value) => value === null || typeof value === "string") || 
-    !Array.isArray(body.interests) || !body.interests.every((interest: unknown) => typeof interest === "object" && interest !== null && "name" in interest &&
-    typeof interest.name === "string"))
-    {
-      throw new Error("invalide profile response")
-    }
-    return body
-}
-
 export default function ProfileSettings() {
   const notify = useToast()
   const fileInput = useRef<HTMLInputElement>(null)
 
-  const [profile, setProfile] = useState<ProfileRes | null>(null)
+  const [profile, setProfile] = useState<ProfileData | null>(null)
   const [form, setForm] = useState<ProfileForm | null>(null)
   
   const [loading, setLoading] = useState(true)
@@ -81,7 +45,7 @@ export default function ProfileSettings() {
   useEffect(() => {
     async function loadProfile() {
       try{
-        const data = await profileReq("GET")
+        const data = await getMyProfile()
         setProfile(data)
         setForm(toForm(data))}
         catch (error) {
@@ -155,7 +119,7 @@ export default function ProfileSettings() {
 
       setSaving(true)
       try{
-        const data = await profileReq("PATCH", changes)
+        const data = await updateMyProfile(changes)
         setProfile(data)
         setForm(toForm(data))
 
@@ -179,7 +143,7 @@ export default function ProfileSettings() {
   }
 
   const avatar = profile.avatarUrl
-  const initials = form.firstname.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()
+  const initials = form.username.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()
 
   return (
     <SettingsCard section="profile">
@@ -211,12 +175,12 @@ export default function ProfileSettings() {
         <Field label="Username">
           <span className="relative flex items-center">
             <span className="pointer-events-none absolute left-3 text-[13px] text-ink-muted">@</span>
-            <input value={form.username} onChange={update("username")} minLength={3} maxLength={20} className={`${inputClass} h-10 pl-6.5`} />
+            <input value={form.username} onChange={update("username")} minLength={5} maxLength={20} className={`${inputClass} h-10 pl-6.5`} />
           </span>
         </Field>
-        <Field label="Bio" wide><textarea value={form.bio} onChange={update("bio")} rows={2} maxLength={200} className={`${inputClass} resize-y py-2.5`} /></Field>
-        <Field label="Location"><input value={form.location} maxLength={100} onChange={update("location")} className={`${inputClass} h-10`} /></Field>
-        <Field label="Website"><input value={form.website} maxLength={200} onChange={update("website")} className={`${inputClass} h-10`} /></Field>
+        <Field label="Bio" wide><textarea value={form.bio} onChange={update("bio")} rows={2} maxLength={80} className={`${inputClass} resize-y py-2.5`} /></Field>
+        <Field label="Location"><input value={form.location} maxLength={50} onChange={update("location")} className={`${inputClass} h-10`} /></Field>
+        <Field label="Website"><input value={form.website} maxLength={50} onChange={update("website")} className={`${inputClass} h-10`} /></Field>
       </div>
         <div className="mt-6">
             <InterestPicker value={form.interests} onChange={(interests) => setForm((previous) => previous ? {...previous, interests} : previous,)} />

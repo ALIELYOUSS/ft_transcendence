@@ -8,6 +8,7 @@ import { createPortal } from "react-dom"
 import { useToast } from "@/components/ui/Toast"
 import { getPostImage, getPostLikes, setPostLike, getPostComments, createComment, updatePost, deletePost, type ApiPost, type PostComment, type PostLikes } from "@/lib/posts"
 import { apiFetch, recognizeImage } from "@/lib/auth"
+import { Button } from "@/components/ui/Button"
 
 export type ViewerAuthor = { username: string; avatarUrl?: string | null }
 
@@ -15,6 +16,7 @@ type Props = {
   posts: ApiPost[]
   index: number
   author: ViewerAuthor
+  isOwner: boolean
   onClose: () => void
   onNavigate: (index: number) => void
   onDelete: (postId: string) => void
@@ -22,7 +24,7 @@ type Props = {
 }
 
 function Avatar({ name, src, className }: { name: string; src?: string | null; className: string }) {
-  const initials = name.trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?"
+  const initials = name.trim().split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?"
   return (
     <span className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-active font-semibold ${className}`}>
       {src ? <Image src={src} alt="" fill sizes="40px" unoptimized className="object-cover" /> : initials}
@@ -33,7 +35,7 @@ function Avatar({ name, src, className }: { name: string; src?: string | null; c
 const roundButton =
   "absolute z-20 flex size-10 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
 
-export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete, onUpdate }: Props) {
+export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate, onDelete, onUpdate }: Props) {
   const notify = useToast()
   const rootRef = useRef<HTMLDivElement>(null)
   const stackedMenuRef = useRef<HTMLDivElement>(null)
@@ -63,7 +65,7 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
   const [deleting, setDeleting] = useState(false)
   const confirmRef = useRef<HTMLDivElement>(null)
   const busy = saving || deleting || commentSubmitting || (likesLoading && likesReady)
-  const date = new Date(post.createdAt).toLocaleDateString()
+  const date = new Date(post.createdAt)
   const imageRatio = loadedImage.src === imageUrl ? loadedImage.ratio : 1
 
   const [imageDescriptions, setImageDescriptions] = useState<Record<string, string>>({})
@@ -290,7 +292,7 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
       <header className={`sticky top-0 z-10 shrink-0 items-center gap-3 border-b border-line bg-[#fffdf9] px-4 py-3 ${visibility}`}>
         <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author.username}</p>
-        <div ref={menuRef} className="relative">
+        {isOwner && <div ref={menuRef} className="relative">
           <button type="button" aria-label="More options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint focus-visible:outline-2 focus-visible:outline-brand">
             <Ellipsis className="size-5" aria-hidden />
           </button>
@@ -304,7 +306,7 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
               </button>
             </div>
           )}
-        </div>
+        </div>}
       </header>
     )
   }
@@ -377,6 +379,13 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
       notify(error instanceof Error ? error.message : "Could not delete post")
     } finally { setDeleting(false) }
   }
+
+  const formattedDate = Number.isNaN(date.getTime())
+  ? ""
+  : new Intl.DateTimeFormat(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(date);
 
   return createPortal(
     <div
@@ -527,8 +536,8 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
                     <button type="button" disabled={saving} onClick={handleUpdate} className="text-xs font-semibold text-gold disabled:opacity-40">{saving ? "Saving..." : "Save"}</button>
                   </div>
                 </div>
-              ) : post.content && <p className="whitespace-pre-wrap wrap-break-word text-[13px] font-semibold leading-5 text-ink-muted">{post.content}</p>}
-              <p className="mt-1 text-[11px] text-subtle">{date}</p>
+              ) : post.content && <p className="whitespace-pre-wrap wrap-break-word text-sm leading-5 text-gray-800">{post.content}</p>}
+              <p className="mt-1 text-xs text-subtle">{formattedDate}</p>
 
               <ul className="mt-4 border-t border-line pt-4 flex flex-col gap-3.5">
                 {comments.map(c => (
@@ -556,10 +565,11 @@ export function PostViewer({ posts, index, author, onClose, onNavigate, onDelete
                 </button>
               </div>
               <p className="px-4 pt-2 text-[13px] font-semibold">{likes.count.toLocaleString("en-US")} {likes.count === 1 ? "like" : "likes"}</p>
-              <p className="px-4 pb-3 text-[11px] text-subtle uppercase">{date}</p>
               <form onSubmit={addComment} className="flex items-center gap-2 border-t border-line px-4 py-2">
                 <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={1000} disabled={commentSubmitting || deleting || commentsLoading} aria-label="Add a comment" placeholder="Add a comment..." className="min-w-0 flex-1 bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle" />
-                <button type="submit" disabled={!draft.trim() || commentSubmitting || deleting || commentsLoading} className="text-[13px] font-semibold text-gold disabled:opacity-40">{commentSubmitting ? "Posting..." : "Post"}</button>
+                <Button type="submit" variant="primary" disabled={!draft.trim() || commentSubmitting || deleting || commentsLoading}>
+                  {commentSubmitting ? "Posting..." : "Post"}
+                </Button>
               </form>
             </footer>
           </div>

@@ -63,7 +63,7 @@ function BlogList({userId, isOwner, author}: Props) {
     <>
       {blogs.length === 0 ? (
         <p className="py-10 text-center text-sm text-ink-muted">
-        No Blog posts yet.</p>
+        No blogs yet.</p>
       ) : (
       <ul className="grid gap-3.5 md:grid-cols-2" aria-label="Blog posts">
         {blogs.map((post, index) => (
@@ -95,6 +95,7 @@ function BlogList({userId, isOwner, author}: Props) {
           posts={blogs}
           index={openIndex}
           author={author}
+          isOwner={isOwner}
           onClose={() => setOpenIndex(null)}
           onNavigate={setOpenIndex}
         />

@@ -20,7 +20,8 @@ export class BlogsController{
     }
 
     @Get('user/:userId')
-    findForUser(@Param('userId', ParseUUIDPipe) userId: string) {
-        return this.blogsService.findForUser(userId)
+    findForUser(
+        @Param('userId', ParseUUIDPipe) userId: string, @CurrentUserId() viewerId: string) {
+        return this.blogsService.findForUser(userId, viewerId)
     }
 }
