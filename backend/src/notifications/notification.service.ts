@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { Prisma, NotificationAction, NotificationType } from '@prisma/client';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -12,6 +12,8 @@ type CreateNotificationInput = {
   message: string;
   data?: Prisma.InputJsonValue;
 };
+
+const NOTIFICATIONS_PAGE_SIZE = 50;
 
 @Injectable()
 export class NotificationService {
@@ -50,24 +52,62 @@ export class NotificationService {
     return notification;
   }
 
-  async getNotifications(userId: string) {
-    return this.prisma.notification.findMany({
-      where: {
-        userId,
-      },
-      include: {
-        actor: {
-          select: {
-            id: true,
-            username: true,
-            avatarUrl: true,
+  async getNotifications(userId: string, before?: string) {
+    let cursorDate: Date | undefined;
+
+    if (before !== undefined) {
+      cursorDate = new Date(before);
+
+      if (Number.isNaN(cursorDate.getTime())) {
+        throw new BadRequestException(
+          'Invalid notification cursor',
+        );
+      }
+    }
+
+    const fetchedNotifications =
+      await this.prisma.notification.findMany({
+        where: {
+          userId,
+          ...(cursorDate && {
+            createdAt: {
+              lt: cursorDate,
+            },
+          }),
+        },
+        include: {
+          actor: {
+            select: {
+              id: true,
+              username: true,
+              avatarUrl: true,
+            },
           },
         },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
+        orderBy: {
+          createdAt: 'desc',
+        },
+        take: NOTIFICATIONS_PAGE_SIZE + 1,
+      });
+
+    const hasMore =
+      fetchedNotifications.length > NOTIFICATIONS_PAGE_SIZE;
+
+    const notifications = fetchedNotifications.slice(
+      0,
+      NOTIFICATIONS_PAGE_SIZE,
+    );
+
+    const oldestNotification =
+      notifications[notifications.length - 1];
+
+    return {
+      notifications,
+      hasMore,
+      nextCursor: oldestNotification
+        ? oldestNotification.createdAt.toISOString()
+        : null,
+    };
   }
 
   async markAsRead(notificationId: string, userId: string) {

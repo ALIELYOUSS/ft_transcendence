@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState } from "react"
@@ -42,6 +41,9 @@ export function TopBar() {
     notifications,
     unreadNotificationCount,
     isLoadingNotifications,
+    isLoadingMoreNotifications,
+    hasMoreNotifications,
+    loadMoreNotifications,
     markNotificationAsRead,
   } = useNotifications()
 
@@ -76,11 +78,12 @@ export function TopBar() {
         onSubmit={(e) => {
           e.preventDefault()
           const q = String(new FormData(e.currentTarget).get("query") ?? "").trim()
-          //notify(q ? `Searching for “${q}”` : "Type something to search")
-           if (!q) {
+
+          if (!q) {
             notify("Type something to search")
             return
           }
+
           router.push("/search?q=" + encodeURIComponent(q))
         }}
       >
@@ -229,11 +232,26 @@ export function TopBar() {
                   )}
                 </div>
 
-                <div className="border-t border-[#eeeae0] px-4 py-3">
-                  <p className="text-center text-xs text-[#a09685]">
-                    You're viewing your latest notifications
-                  </p>
-                </div>
+                {!isLoadingNotifications && (
+                  <div className="border-t border-[#eeeae0] px-4 py-3">
+                    {hasMoreNotifications ? (
+                      <button
+                        type="button"
+                        onClick={loadMoreNotifications}
+                        disabled={isLoadingMoreNotifications}
+                        className="w-full rounded-lg py-2 text-center text-sm font-medium text-[#8b6a13] transition hover:bg-[#fff9e9] disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isLoadingMoreNotifications
+                          ? "Loading older notifications..."
+                          : "Load older notifications"}
+                      </button>
+                    ) : (
+                      <p className="text-center text-xs text-[#a09685]">
+                        You're viewing your latest notifications
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             </>
           )}

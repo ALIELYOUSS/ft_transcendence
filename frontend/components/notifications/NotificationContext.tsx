@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useRef } from "react";
 import type { ReactNode } from "react";
 import { getSocket } from "@/lib/socket";
+import { apiFetch } from "@/lib/api";
 
 export type AppNotification = {
   id: string;
@@ -26,13 +27,22 @@ export type AppNotification = {
   } | null;
 };
 
+type NotificationsPage = {
+  notifications: AppNotification[];
+  hasMore: boolean;
+  nextCursor: string | null;
+};
+
 type NotificationContextType = {
   notifications: AppNotification[];
   unreadNotificationCount: number;
   unreadChatCount: number;
   unreadByChat: Record<string, number>;
   isLoadingNotifications: boolean;
+  isLoadingMoreNotifications: boolean;
+  hasMoreNotifications: boolean;
   refreshNotifications: () => Promise<void>;
+  loadMoreNotifications: () => Promise<void>;
   markNotificationAsRead: (id: string) => Promise<void>;
   markChatNotificationsAsRead: (chatId: string) => Promise<void>;
 };
@@ -46,14 +56,30 @@ export function NotificationProvider({
 }: {
   children: ReactNode;
 }) {
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [isLoadingNotifications, setIsLoadingNotifications] = useState(true);
+  const [notifications, setNotifications] = useState<
+    AppNotification[]
+  >([]);
+
+  const [isLoadingNotifications, setIsLoadingNotifications] =
+    useState(true);
+
+  const [isLoadingMoreNotifications, setIsLoadingMoreNotifications] =
+    useState(false);
+
+  const [hasMoreNotifications, setHasMoreNotifications] =
+    useState(false);
+
+  const nextCursorRef = useRef<string | null>(null);
+  const isLoadingMoreRef = useRef(false);
 
   const refreshNotifications = useCallback(async () => {
     try {
       setIsLoadingNotifications(true);
 
-      const response = await fetch("/api/notifications", {
+      nextCursorRef.current = null;
+      setHasMoreNotifications(false);
+
+      const response = await apiFetch("/api/notifications", {
         method: "GET",
         credentials: "include",
       });
@@ -62,14 +88,68 @@ export function NotificationProvider({
         throw new Error("Failed to load notifications");
       }
 
-      const data: AppNotification[] = await response.json();
-      setNotifications(data);
+      const data: NotificationsPage = await response.json();
+
+      setNotifications(data.notifications);
+      nextCursorRef.current = data.nextCursor;
+      setHasMoreNotifications(data.hasMore);
     } catch (error) {
       console.error("Failed to load notifications:", error);
     } finally {
       setIsLoadingNotifications(false);
     }
   }, []);
+
+  const loadMoreNotifications = useCallback(async () => {
+    if (
+      isLoadingMoreRef.current ||
+      !hasMoreNotifications ||
+      !nextCursorRef.current
+    ) {
+      return;
+    }
+
+    try {
+      isLoadingMoreRef.current = true;
+      setIsLoadingMoreNotifications(true);
+
+      const cursor = nextCursorRef.current;
+
+      const response = await apiFetch(
+        `/api/notifications?before=${encodeURIComponent(cursor)}`,
+        {
+          method: "GET",
+          credentials: "include",
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to load older notifications");
+      }
+
+      const data: NotificationsPage = await response.json();
+
+      setNotifications((previous) => {
+        const existingIds = new Set(
+          previous.map((notification) => notification.id)
+        );
+
+        const newNotifications = data.notifications.filter(
+          (notification) => !existingIds.has(notification.id)
+        );
+
+        return [...previous, ...newNotifications];
+      });
+
+      nextCursorRef.current = data.nextCursor;
+      setHasMoreNotifications(data.hasMore);
+    } catch (error) {
+      console.error("Failed to load older notifications:", error);
+    } finally {
+      isLoadingMoreRef.current = false;
+      setIsLoadingMoreNotifications(false);
+    }
+  }, [hasMoreNotifications]);
 
   useEffect(() => {
     refreshNotifications();
@@ -94,7 +174,11 @@ export function NotificationProvider({
       if (!notification.id || !notification.type) return;
 
       setNotifications((previous) => {
-        if (previous.some((item) => item.id === notification.id)) {
+        if (
+          previous.some(
+            (item) => item.id === notification.id
+          )
+        ) {
           return previous;
         }
 
@@ -109,24 +193,30 @@ export function NotificationProvider({
     };
   }, []);
 
-  const markNotificationAsRead = useCallback(async (id: string) => {
-    const response = await fetch(`/api/notifications/${id}/read`, {
-      method: "PATCH",
-      credentials: "include",
-    });
+  const markNotificationAsRead = useCallback(
+    async (id: string) => {
+      const response = await apiFetch(
+        `/api/notifications/${id}/read`,
+        {
+          method: "PATCH",
+          credentials: "include",
+        }
+      );
 
-    if (!response.ok) {
-      throw new Error("Failed to mark notification as read");
-    }
+      if (!response.ok) {
+        throw new Error("Failed to mark notification as read");
+      }
 
-    setNotifications((previous) =>
-      previous.map((notification) =>
-        notification.id === id
-          ? { ...notification, isRead: true }
-          : notification
-      )
-    );
-  }, []);
+      setNotifications((previous) =>
+        previous.map((notification) =>
+          notification.id === id
+            ? { ...notification, isRead: true }
+            : notification
+        )
+      );
+    },
+    []
+  );
 
   const markChatNotificationsAsRead = useCallback(
     async (chatId: string) => {
@@ -159,7 +249,9 @@ export function NotificationProvider({
   );
 
   const unreadNotifications = useMemo(
-    () => notifications.filter((notification) => !notification.isRead),
+    () => notifications.filter(
+      (notification) => !notification.isRead
+    ),
     [notifications]
   );
 
@@ -195,7 +287,10 @@ export function NotificationProvider({
         unreadChatCount,
         unreadByChat,
         isLoadingNotifications,
+        isLoadingMoreNotifications,
+        hasMoreNotifications,
         refreshNotifications,
+        loadMoreNotifications,
         markNotificationAsRead,
         markChatNotificationsAsRead,
       }}
