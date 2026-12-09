@@ -47,8 +47,8 @@ export function PublicProfile({ userId }: { userId: string }) {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      {/* <ProfileHeader profile={profile} />
-      <ProfileContent profile={profile} /> */}
+      <ProfileHeader profile={profile} />
+      <ProfileContent profile={profile} />
     </div>
   )
 }
