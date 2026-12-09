@@ -13,6 +13,7 @@ export type ProfileUpdate= {
 export type ProfileData= {
   id: string
   username: string
+  email: string
   firstname: string | null
   lastname: string | null
   bio: string | null
