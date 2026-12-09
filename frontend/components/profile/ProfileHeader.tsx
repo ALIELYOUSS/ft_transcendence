@@ -41,9 +41,9 @@ export function ProfileHeader() {
   const name = [profile.firstname, profile.lastname].filter(Boolean).join(" ") || profile.username
   const initials = name.split(" ").map((w) => w[0]).join("")
   const stats = [
-   {value: profile._count.posts, label: "Posts", gold: false},
-   {value: profile._count.friends + profile._count.friendOf, label: "Friends", gold: false},
-   {value: profile._count.hostedSlots, label: "Meetups Hosted", gold: false}]
+   {value: profile._count.posts, label: "Posts"},
+   {value: profile._count.friends + profile._count.friendOf, label: "Friends"},
+   {value: profile._count.hostedSlots, label: "Meetups Hosted"}]
 
   return (
     <section className="relative overflow-hidden rounded-2xl bg-white p-6 shadow-[0_2px_8px_rgba(0,0,0,0.05)] sm:p-8">
@@ -70,9 +70,9 @@ export function ProfileHeader() {
           <p className="text-[20px] text-ink-muted font-bold">@{profile.username}</p>
 
           <ul className="mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-1">
-            {stats.map(({ value, label, gold }) => (
+            {stats.map(({ value, label }) => (
               <li key={label} className="flex items-baseline gap-1.5">
-                <strong className={`text-lg font-semibold ${gold ? "text-gold" : ""}`}>{value.toLocaleString("en-US")}</strong>
+                <strong className="text-lg font-semibold">{value.toLocaleString("en-US")}</strong>
                 <span className="text-xs text-ink-muted">{label}</span>
               </li>
             ))}
@@ -93,7 +93,7 @@ export function ProfileHeader() {
         </div>
 
         <div className="flex flex-col gap-3 sm:ml-auto">
-          <Link href="/settings/profile" className={buttonStyles("outline")}>
+          <Link href="/settings/profile" className={buttonStyles("primary")}>
             <SlidersHorizontal className="size-4" aria-hidden /> Edit Profile
           </Link>
         </div>
