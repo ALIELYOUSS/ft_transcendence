@@ -37,7 +37,7 @@ export type ProfileFriendStatus =
 
 export type PublicProfilePreview = Pick< ProfileData, "id" | "username" | "avatarUrl"
 > & {
-  profileVisibility: "FRIENDS"
+  profileVisibility: "FRIENDS" | "PRIVATE"
   friendStatus: ProfileFriendStatus
   isSelf: boolean
   canViewContent: false
@@ -108,7 +108,8 @@ function isPublicProfileData(value: unknown): value is PublicProfileData {
   ) {
     if (
       value.canViewContent === false &&
-      value.profileVisibility === "FRIENDS"
+      (value.profileVisibility === "FRIENDS" ||
+        value.profileVisibility === "PRIVATE")
     ) {
       return true
     }

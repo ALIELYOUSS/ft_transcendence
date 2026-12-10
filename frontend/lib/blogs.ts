@@ -8,6 +8,11 @@ export type BlogPost = {
     createdAt: string
 }
 
+export type BlogLikes = {
+    count: number
+    isLiked: boolean
+}
+
 export type CreateBlogInput = {
     category: string
     title: string
@@ -32,6 +37,24 @@ function isBlogPost(value: unknown): value is BlogPost {
 
 function isBlogPostList(value: unknown): value is BlogPost[] {
   return Array.isArray(value) && value.every(isBlogPost)
+}
+
+function isBlogLikes(value: unknown): value is BlogLikes {
+  if (typeof value !== "object" || value === null)
+    return false
+  const likes = value as Record<string, unknown>
+  return (
+    typeof likes.count === "number" &&
+    Number.isInteger(likes.count) &&
+    likes.count >= 0 &&
+    typeof likes.isLiked === "boolean"
+  )
+}
+
+function isBlogDeleteResult(value: unknown): value is { message: string } {
+  if (typeof value !== "object" || value === null)
+    return false
+  return "message" in value && typeof value.message === "string"
 }
 
 
@@ -70,5 +93,21 @@ export function createBlog(data: CreateBlogInput) {
     return blogReq("/blogs", isBlogPost, {
         method: "POST",
         body: JSON.stringify(data),
+    })
+}
+
+export function getBlogLikes(blogId: string) {
+    return blogReq(`/blogs/${encodeURIComponent(blogId)}/likes`, isBlogLikes)
+}
+
+export function setBlogLike(blogId: string, liked: boolean) {
+    return blogReq(`/blogs/${encodeURIComponent(blogId)}/likes`, isBlogLikes, {
+        method: liked ? "POST" : "DELETE",
+    })
+}
+
+export function deleteBlog(blogId: string) {
+    return blogReq(`/blogs/${encodeURIComponent(blogId)}`, isBlogDeleteResult, {
+        method: "DELETE",
     })
 }
