@@ -1,6 +1,7 @@
 import { ArgumentsHost, Catch, ExceptionFilter, Logger } from '@nestjs/common';
 import type { Response } from 'express';
 import { GoogleEmailUnverifiedException } from './google-email-unverified.exception';
+import { frontendUrl } from '../frontend-url';
 
 @Catch()
 export class GoogleAuthFailureFilter implements ExceptionFilter {
@@ -16,7 +17,7 @@ export class GoogleAuthFailureFilter implements ExceptionFilter {
     }
 
     if (!response.headersSent) {
-      response.redirect(`${process.env.FRONTEND_URL}/auth/login?error=${code}`);
+      response.redirect(`${frontendUrl()}/auth/login?error=${code}`);
     }
   }
 }

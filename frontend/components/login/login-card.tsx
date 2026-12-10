@@ -10,14 +10,11 @@ import { Input, inputClassName } from '@/components/auth/input';
 import { LegalNotice } from '@/components/auth/legal-notice';
 import { PasswordInput } from '@/components/auth/password-input';
 import { PrimaryButton } from '@/components/auth/primary-button';
+import { safeNextPath } from '@/lib/api';
 import { GOOGLE_ERRORS, login, verifyTwoFactorLogin } from '@/lib/auth';
 
 function pageAfterLogin(): string {
-  const next = new URLSearchParams(window.location.search).get('next');
-  if (next && next.startsWith('/') && !next.startsWith('//')) {
-    return next;
-  }
-  return '/feed';
+  return safeNextPath(new URLSearchParams(window.location.search).get('next'));
 }
 
 export function LoginCard() {

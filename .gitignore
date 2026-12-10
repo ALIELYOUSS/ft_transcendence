@@ -36,5 +36,4 @@ nginx/certs/*
 !nginx/certs/.gitkeep
 
 
-README.md
 /backend/uploads/

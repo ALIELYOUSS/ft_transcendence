@@ -3,6 +3,10 @@ import jwt from 'jsonwebtoken';
 
 type SecretName = 'ACCESS_TOKEN_SECRET' | 'REFRESH_TOKEN_SECRET';
 
+// Only accept tokens signed the way we sign them (HMAC SHA-256).
+// Without this, verify() trusts the "alg" written inside the token itself.
+const VERIFY_OPTIONS = { algorithms: ['HS256'] as jwt.Algorithm[] };
+
 function getSecret(name: SecretName): string {
   const secret = process.env[name];
   if (!secret) {
@@ -34,7 +38,7 @@ export type AccessTokenPayload = { userId: string; expiresAt: number };
 
 export function readAccessToken(token: string): AccessTokenPayload | null {
   try {
-    const payload = jwt.verify(token, getSecret('ACCESS_TOKEN_SECRET'));
+    const payload = jwt.verify(token, getSecret('ACCESS_TOKEN_SECRET'), VERIFY_OPTIONS);
     if (typeof payload === 'object' && typeof payload.sub === 'string' && typeof payload.exp === 'number') {
       return { userId: payload.sub, expiresAt: payload.exp * 1000 };
     }
@@ -50,7 +54,7 @@ export function readUserIdFromAccessToken(token: string): string | null {
 
 export function readRefreshToken(token: string): { userId: string; sessionId: string } | null {
   try {
-    const payload = jwt.verify(token, getSecret('REFRESH_TOKEN_SECRET'));
+    const payload = jwt.verify(token, getSecret('REFRESH_TOKEN_SECRET'), VERIFY_OPTIONS);
     if (typeof payload === 'object' && typeof payload.sub === 'string' && typeof payload.jti === 'string') {
       return { userId: payload.sub, sessionId: payload.jti };
     }
@@ -62,7 +66,7 @@ export function readRefreshToken(token: string): { userId: string; sessionId: st
 
 export function readUserIdFromTwoFactorLoginToken(token: string): string | null {
   try {
-    const payload = jwt.verify(token, getTwoFactorLoginSecret());
+    const payload = jwt.verify(token, getTwoFactorLoginSecret(), VERIFY_OPTIONS);
     return typeof payload === 'object' && typeof payload.sub === 'string' ? payload.sub : null;
   } catch {
     return null;

@@ -25,9 +25,28 @@ async function refreshTokens(): Promise<boolean> {
   return refreshInProgress;
 }
 
+// Only same-site paths are allowed after login. Checking startsWith('/') is not enough:
+// browsers read "/\\evil.com" like "//evil.com", which leaves the site.
+export function safeNextPath(next: string | null, fallback = '/feed'): string {
+  if (!next) return fallback;
+  try {
+    const url = new URL(next, window.location.origin);
+    if (url.origin !== window.location.origin) return fallback;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
+let redirectingToLogin = false;
+
 function goToLogin() {
+  // Several requests can fail at once: redirect only once.
+  if (redirectingToLogin) return;
+  redirectingToLogin = true;
   const loginUrl = new URL('/auth/login', window.location.origin);
-  loginUrl.searchParams.set('next', window.location.pathname);
+  // Keep the query too, so /slot?slotId=… reopens the same Slot after login.
+  loginUrl.searchParams.set('next', `${window.location.pathname}${window.location.search}`);
   window.location.assign(loginUrl);
 }
 

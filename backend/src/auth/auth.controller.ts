@@ -34,6 +34,7 @@ import { GoogleAuthFailureFilter } from './google/google-auth-failure.filter';
 import { GoogleUser } from './google/google.strategy';
 import { AdminGuard, JwtGuard, OwnerOrAdminGuard } from './guards/guards';
 import { createTwoFactorLoginToken } from './jwt/tokens';
+import { frontendUrl } from './frontend-url';
 
 function ipAndEmail(request: Record<string, unknown>): string {
   const body = request.body as { email?: unknown } | undefined;
@@ -89,12 +90,12 @@ export class AuthController {
 
     if (result.twoFactorRequired) {
       setTwoFactorLoginCookie(response, createTwoFactorLoginToken(result.userId));
-      response.redirect(`${process.env.FRONTEND_URL}/auth/login?step=2fa`);
+      response.redirect(`${frontendUrl()}/auth/login?step=2fa`);
       return;
     }
 
     setAuthCookies(response, result);
-    response.redirect(`${process.env.FRONTEND_URL}/auth/google/callback`);
+    response.redirect(`${frontendUrl()}/auth/google/callback`);
   }
 
   @Post('refresh')

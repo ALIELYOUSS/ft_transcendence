@@ -18,11 +18,16 @@ server {
     ssl_certificate_key /etc/nginx/active/key.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
 
-    client_max_body_size 5M;
+    # Uploads are limited to 5 MB by the backend. The multipart request around the file
+    # is a little bigger, so nginx allows 6M: the backend then answers with a readable
+    # JSON error instead of nginx's HTML 413 page.
+    client_max_body_size 6M;
     server_tokens off;
     proxy_hide_header X-Powered-By;
 
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    # No Strict-Transport-Security here: on "localhost" it would force HTTPS on every
+    # localhost port in the browser for a year (other projects, `next dev` on :3000).
+    # Add it back only when the site runs on a real domain.
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;

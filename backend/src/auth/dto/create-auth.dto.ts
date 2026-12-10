@@ -1,5 +1,6 @@
 import {
   ArrayMaxSize,
+  IsByteLength,
   ArrayMinSize,
   IsArray,
   IsEmail,
@@ -24,7 +25,7 @@ export class CreateAuthDto {
 
   @IsString()
   @MinLength(PASSWORD_MIN_LENGTH, { message: PASSWORD_TOO_SHORT })
-  @MaxLength(PASSWORD_MAX_LENGTH, { message: PASSWORD_TOO_LONG })
+  @IsByteLength(0, PASSWORD_MAX_LENGTH, { message: PASSWORD_TOO_LONG })
   password: string;
 
   @IsArray()

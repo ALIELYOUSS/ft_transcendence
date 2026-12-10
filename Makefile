@@ -6,7 +6,7 @@ CERT_DIR  := nginx/certs
 
 .DEFAULT_GOAL := help
 
-.PHONY: help env up down build ps logs rmi net re dbreset cert
+.PHONY: help env up down build ps logs rmi net re dbreset cert adminer
 
 help:
 	@echo "WeMeet - Docker commands"
@@ -22,6 +22,7 @@ help:
 	@echo "  make dbreset delete the database volume and start on a fresh database"
 	@echo "  make env     create missing .env files from the examples"
 	@echo "  make cert    create a browser-trusted localhost certificate with mkcert"
+	@echo "  make adminer start the Adminer database UI on http://127.0.0.1:8080"
 
 env: $(ENV_FILES)
 
@@ -41,20 +42,20 @@ up: env
 	@echo "WeMeet is running at https://localhost"
 
 down:
-	$(COMPOSE) down
+	$(COMPOSE) --profile dev down
 
 build: env
 	$(COMPOSE) build
 	$(COMPOSE) up -d --force-recreate
 
 ps:
-	docker ps
+	$(COMPOSE) ps
 
 logs:
 	$(COMPOSE) logs -f
 
 rmi:
-	$(COMPOSE) down --rmi all --remove-orphans
+	$(COMPOSE) --profile dev down --rmi all --remove-orphans
 
 net:
 	@networks="$$(docker network ls -q --filter label=com.docker.compose.project=$(PROJECT))"; \
@@ -69,6 +70,10 @@ dbreset: env
 	@if docker volume inspect $(DB_VOLUME) >/dev/null 2>&1; then docker volume rm $(DB_VOLUME); else echo "No $(DB_VOLUME) volume to remove"; fi
 	$(COMPOSE) up -d --build
 	@echo "Fresh database ready: migrations run when the backend starts"
+
+adminer: env
+	$(COMPOSE) --profile dev up -d adminer
+	@echo "Adminer: http://127.0.0.1:$${ADMINER_PORT:-8080} (server: db)"
 
 cert:
 	@command -v mkcert >/dev/null 2>&1 || { echo "mkcert is not installed: sudo apt install mkcert libnss3-tools"; exit 1; }

@@ -16,9 +16,11 @@ services:
     networks:
       - internal
 
+  # Database web UI, only for development: start it with `make adminer`.
   adminer:
     image: adminer:4
-    restart: always
+    profiles: ["dev"]
+    restart: unless-stopped
     ports:
       - "127.0.0.1:${ADMINER_PORT:-8080}:8080"
     depends_on:
