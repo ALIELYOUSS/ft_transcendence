@@ -7,7 +7,10 @@ import Image from "next/image"
 import Link from "next/link"
 import { buttonStyles } from "@/components/ui/Button"
 import { useToast } from "@/components/ui/Toast"
-import { useNotifications } from "@/components/notifications/NotificationContext"
+import {
+  useNotifications,
+  type AppNotification,
+} from "@/components/notifications/NotificationContext"
 import { AccountMenu } from "./AccMenu"
 
 function formatNotificationDate(date: string) {
@@ -32,6 +35,10 @@ function NotificationIcon({ type }: { type: string }) {
   return <Info className="size-5" />
 }
 
+function personalizeNotificationText(text: string, username?: string) {
+  return username ? text.replace(/\bSomeone\b/g, username) : text
+}
+
 export function TopBar() {
   const notify = useToast()
   const router = useRouter()
@@ -51,14 +58,40 @@ export function TopBar() {
     (notification) => notification.type !== "CHAT"
   )
 
-  const handleNotificationClick = async (id: string, isRead: boolean) => {
-    if (isRead) return
+  const handleNotificationClick = async (notification: AppNotification) => {
+    if (!notification.isRead) {
+      try {
+        await markNotificationAsRead(notification.id)
+      } catch (error) {
+        console.error("Failed to mark notification as read:", error)
+        notify("Could not mark notification as read")
+      }
+    }
 
-    try {
-      await markNotificationAsRead(id)
-    } catch (error) {
-      console.error("Failed to mark notification as read:", error)
-      notify("Could not mark notification as read")
+    let destination: string | null = null
+
+    if (
+      (notification.type === "LIKE" || notification.type === "COMMENT") &&
+      notification.data?.postId
+    ) {
+      destination = `/feed?post=${encodeURIComponent(notification.data.postId)}`
+    } else if (
+      notification.type === "FRIEND" &&
+      notification.action === "CREATED"
+    ) {
+      const senderId = notification.actor?.id ?? notification.actorId
+      if (senderId) destination = `/profile/${encodeURIComponent(senderId)}`
+    } else if (
+      notification.type === "SLOT" &&
+      notification.action === "JOINED" &&
+      notification.data?.slotId
+    ) {
+      destination = `/slot?slotId=${encodeURIComponent(notification.data.slotId)}`
+    }
+
+    if (destination) {
+      setIsNotificationsOpen(false)
+      router.push(destination)
     }
   }
 
@@ -174,12 +207,7 @@ export function TopBar() {
                       <button
                         key={notification.id}
                         type="button"
-                        onClick={() =>
-                          handleNotificationClick(
-                            notification.id,
-                            notification.isRead
-                          )
-                        }
+                        onClick={() => handleNotificationClick(notification)}
                         className={`flex w-full items-start gap-3 border-b border-[#f0ede6] px-4 py-4 text-left transition hover:bg-[#f8f7f4] ${
                           notification.isRead ? "bg-white" : "bg-[#fff9e9]"
                         }`}
@@ -208,7 +236,10 @@ export function TopBar() {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
                             <p className="text-sm font-semibold text-[#29251e]">
-                              {notification.title}
+                              {personalizeNotificationText(
+                                notification.title,
+                                notification.actor?.username
+                              )}
                             </p>
 
                             {!notification.isRead && (
@@ -217,7 +248,10 @@ export function TopBar() {
                           </div>
 
                           <p className="mt-1 text-sm leading-relaxed text-[#6e6557]">
-                            {notification.message}
+                            {personalizeNotificationText(
+                              notification.message,
+                              notification.actor?.username
+                            )}
                           </p>
 
                           <p className="mt-2 text-xs text-[#a09685]">
