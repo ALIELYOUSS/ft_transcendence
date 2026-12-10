@@ -35,6 +35,15 @@ const slotInclude = {
   },
 } satisfies Prisma.SlotInclude;
 
+type SlotNotification = {
+  actorId: string;
+  type: NotificationType;
+  action: NotificationAction;
+  title: string;
+  message: string;
+  data?: Prisma.InputJsonValue;
+};
+
 type SlotWithRelations = Prisma.SlotGetPayload<{ include: typeof slotInclude }>;
 
 type SlotRecord = {
@@ -108,6 +117,16 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
       include: slotInclude,
     });
     await this.chatService.openChat(slot.id);
+
+    // Create: the host's friends hear about the new Slot.
+    await this.notifyHostFriends(currentUserId, {
+      type: NotificationType.SLOT,
+      action: NotificationAction.CREATED,
+      title: 'New slot',
+      message: `${slot.host.username} created "${slot.title}".`,
+      data: { slotId: slot.id },
+    });
+
     return this.toSlotRecord(slot, true);
   }
 
@@ -181,14 +200,33 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
       include: slotInclude,
     });
 
+    // Update: everyone who joined is told the plan changed.
+    await this.notifySlotUsers(
+      updatedSlot.participants.map((participant) => participant.userId),
+      {
+        actorId: userId,
+        type: NotificationType.SLOT,
+        action: NotificationAction.UPDATED,
+        title: 'Slot updated',
+        message: `${updatedSlot.host.username} updated "${updatedSlot.title}". Check the new details.`,
+        data: { slotId: id },
+      },
+    );
+
     return this.toSlotRecord(updatedSlot);
   }
 
   async remove(id: string, userId: string) {
-    const deletedChat = await this.prisma.$transaction(async (transaction) => {
+    const { chat: deletedChat, slot: deletedSlot } = await this.prisma.$transaction(async (transaction) => {
       const slot = await transaction.slot.findUnique({
         where: { id },
-        select: { id: true, hostId: true },
+        select: {
+          id: true,
+          hostId: true,
+          title: true,
+          host: { select: { username: true } },
+          participants: { select: { userId: true } },
+        },
       });
       if (!slot) throw new NotFoundException('Slot not found');
       if (slot.hostId !== userId) {
@@ -222,7 +260,7 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
       });
       await transaction.slot.delete({ where: { id } });
 
-      return chat;
+      return { chat, slot };
     });
 
     if (deletedChat) {
@@ -230,6 +268,21 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
         this.chatGateway.removeUserFromRoom(participant.userId, deletedChat.id);
       }
     }
+
+    // Delete: old notifications pointing to this Slot are removed (their link is dead),
+    // then everyone who joined is told it was cancelled. No slotId: there is nothing to open.
+    await this.removeSlotNotifications(id);
+    await this.notifySlotUsers(
+      deletedSlot.participants.map((participant) => participant.userId),
+      {
+        actorId: userId,
+        type: NotificationType.SLOT,
+        action: NotificationAction.DELETED,
+        title: 'Slot cancelled',
+        message: `${deletedSlot.host.username} cancelled "${deletedSlot.title}".`,
+        data: { slotTitle: deletedSlot.title },
+      },
+    );
 
     return { deleted: true, id };
   }
@@ -351,6 +404,9 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
         return {
           slot: this.toSlotRecord(slot),
           chatId: null,
+          left: false,
+          hostId: slot.hostId,
+          title: slot.title,
         };
       }
 
@@ -382,6 +438,9 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
       return {
         slot: this.toSlotRecord(updatedSlot),
         chatId: chat?.id ?? null,
+        left: true,
+        hostId: slot.hostId,
+        title: slot.title,
       };
     });
 
@@ -389,7 +448,78 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
       this.chatGateway.removeUserFromRoom(userId, leaveResult.chatId);
     }
 
+    // Leaving (deleting your booking): the host is told a seat is free again.
+    if (leaveResult.left) {
+      await this.notifySlotUsers([leaveResult.hostId], {
+        actorId: userId,
+        type: NotificationType.SLOT,
+        action: NotificationAction.LEFT,
+        title: 'Someone left your slot',
+        message: `Someone left "${leaveResult.title}".`,
+        data: { slotId: id },
+      });
+    }
+
     return leaveResult.slot;
+  }
+
+  // ----- notifications -----
+  // Rule: every create, update or delete of a Slot notifies the people it concerns,
+  // never the person who did it. A failed notification never makes the action fail.
+  // Each one goes through the shared NotificationService.createNotification.
+
+  private async notifySlotUsers(userIds: string[], input: SlotNotification) {
+    const recipients = [...new Set(userIds)].filter((id) => id !== input.actorId);
+    const results = await Promise.allSettled(
+      recipients.map((userId) => this.notificationService.createNotification({ ...input, userId })),
+    );
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        this.logger.error(
+          `Failed to create slot ${input.action} notification`,
+          result.reason instanceof Error ? result.reason.stack : String(result.reason),
+        );
+      }
+    }
+  }
+
+  // New Slot: the host's friends are told, unless the host's profile is private.
+  private async notifyHostFriends(hostId: string, input: Omit<SlotNotification, 'actorId'>) {
+    try {
+      const host = await this.prisma.user.findUnique({
+        where: { id: hostId },
+        select: { settings: { select: { profileVisibility: true } } },
+      });
+      if (host?.settings?.profileVisibility === 'PRIVATE') return;
+
+      const friendships = await this.prisma.friend.findMany({
+        where: { status: FriendStatus.ACCEPTED, OR: [{ userId: hostId }, { friendId: hostId }] },
+        select: { userId: true, friendId: true },
+      });
+      await this.notifySlotUsers(
+        friendships.map((row) => (row.userId === hostId ? row.friendId : row.userId)),
+        { ...input, actorId: hostId },
+      );
+    } catch (error) {
+      this.logger.error(
+        'Failed to notify friends about a new slot',
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
+  // Deleted Slot: old notifications linking to it are removed (their link is dead).
+  private async removeSlotNotifications(slotId: string) {
+    try {
+      await this.prisma.notification.deleteMany({
+        where: { data: { path: ['slotId'], equals: slotId } },
+      });
+    } catch (error) {
+      this.logger.error(
+        'Failed to remove notifications of a deleted slot',
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 
   async findSlot(id: string): Promise<SlotRecord> {
