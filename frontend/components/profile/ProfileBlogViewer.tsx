@@ -1,11 +1,23 @@
 "use client"
 
-import { ChevronLeft, ChevronRight, Ellipsis, Heart, Trash2, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Ellipsis, Heart, MessageCircle, Trash2, X } from "lucide-react"
 import Image from "next/image"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom"
 import { useToast } from "@/components/ui/Toast"
-import { deleteBlog, getBlogLikes, setBlogLike, type BlogLikes, type BlogPost } from "@/lib/blogs"
+import { Button } from "@/components/ui/Button"
+import {
+  createBlogComment,
+  deleteBlog,
+  getBlogComments,
+  getBlogLikes,
+  setBlogLike,
+  type BlogComment,
+  type BlogLikes,
+  type BlogPost,
+} from "@/lib/blogs"
+
+const COMMENTS_PAGE_SIZE = 20
 
 export type BlogViewerAuthor = { username: string; avatarUrl?: string | null }
 
@@ -30,13 +42,25 @@ function Avatar({ name, src, className }: { name: string; src?: string | null; c
 
 export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNavigate, onDelete }: Props) {
   const post = posts[index]
+  const createdAt = new Date(post.createdAt)
   const notify = useToast()
   const rootRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const [likes, setLikes] = useState<BlogLikes | null>(null)
   const [likesLoading, setLikesLoading] = useState(true)
   const [likesError, setLikesError] = useState("")
   const [likesRetry, setLikesRetry] = useState(0)
   const [likeBusy, setLikeBusy] = useState(false)
+  const [comments, setComments] = useState<BlogComment[]>([])
+  const [commentsPage, setCommentsPage] = useState(1)
+  const [commentsTotal, setCommentsTotal] = useState(0)
+  const [commentsTotalPages, setCommentsTotalPages] = useState(0)
+  const [commentsLoading, setCommentsLoading] = useState(true)
+  const [commentsLoadingMore, setCommentsLoadingMore] = useState(false)
+  const [commentsError, setCommentsError] = useState("")
+  const [commentsRetry, setCommentsRetry] = useState(0)
+  const [commentDraft, setCommentDraft] = useState("")
+  const [commentSubmitting, setCommentSubmitting] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -64,6 +88,34 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
     void loadLikes()
     return () => { active = false }
   }, [post.id, likesRetry])
+
+  useEffect(() => {
+    let active = true
+    setCommentsLoading(true)
+    setCommentsError("")
+    setCommentsPage(1)
+    setComments([])
+
+    async function loadComments() {
+      try {
+        const result = await getBlogComments(post.id, 1, COMMENTS_PAGE_SIZE)
+        if (active) {
+          setComments(result.data)
+          setCommentsTotal(result.meta.total)
+          setCommentsTotalPages(result.meta.totalPages)
+        }
+      } catch (error) {
+        if (active)
+          setCommentsError(error instanceof Error ? error.message : "Could not load comments")
+      } finally {
+        if (active)
+          setCommentsLoading(false)
+      }
+    }
+
+    void loadComments()
+    return () => { active = false }
+  }, [post.id, commentsRetry])
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
@@ -120,6 +172,49 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
     }
   }
 
+  async function loadMoreComments() {
+    if (commentsLoadingMore || commentsPage >= commentsTotalPages)
+      return
+    const nextPage = commentsPage + 1
+    setCommentsLoadingMore(true)
+    setCommentsError("")
+    try {
+      const result = await getBlogComments(post.id, nextPage, COMMENTS_PAGE_SIZE)
+      setComments((current) => {
+        const existingIds = new Set(current.map((comment) => comment.id))
+        return [...current, ...result.data.filter((comment) => !existingIds.has(comment.id))]
+      })
+      setCommentsPage(result.meta.page)
+      setCommentsTotal(result.meta.total)
+      setCommentsTotalPages(result.meta.totalPages)
+    } catch (error) {
+      setCommentsError(error instanceof Error ? error.message : "Could not load comments")
+    } finally {
+      setCommentsLoadingMore(false)
+    }
+  }
+
+  async function submitComment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const content = commentDraft.trim()
+    if (!content || commentSubmitting)
+      return
+
+    setCommentSubmitting(true)
+    try {
+      const comment = await createBlogComment(post.id, content)
+      setComments((current) => [...current, comment])
+      const nextTotal = commentsTotal + 1
+      setCommentsTotal(nextTotal)
+      setCommentsTotalPages(Math.ceil(nextTotal / COMMENTS_PAGE_SIZE))
+      setCommentDraft("")
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not post comment")
+    } finally {
+      setCommentSubmitting(false)
+    }
+  }
+
   async function confirmAndDelete() {
     if (deleting)
       return
@@ -153,7 +248,8 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
         { visible: index > 0, label: "Previous blog post", next: index - 1, Icon: ChevronLeft, position: "left-3 sm:left-6" },
         { visible: index < posts.length - 1, label: "Next blog post", next: index + 1, Icon: ChevronRight, position: "right-3 sm:right-6" },
       ].map(({ visible, label, next, Icon, position }) => visible && (
-        <button key={label} type="button" aria-label={label} disabled={confirmDelete || deleting} onClick={() => onNavigate(next)} className={`absolute top-1/2 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink shadow-md hover:bg-canvas disabled:opacity-50 ${position}`}>
+        <button key={label} type="button" aria-label={label} disabled={confirmDelete || deleting} onClick={() => onNavigate(next)} 
+        className={`absolute top-1/2 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink shadow-md hover:bg-canvas disabled:opacity-50 ${position}`}>
           <Icon className="size-5" aria-hidden />
         </button>
       ))}
@@ -162,7 +258,12 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
         <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-line bg-[#fffdf9] px-4 py-3 md:static md:col-start-2 md:row-start-1 md:border-l">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
-            <p className="min-w-0 truncate text-sm font-semibold">{author.username}</p>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-ink">{author.username}</p>
+              <time dateTime={post.createdAt} className="mt-1 block text-xs text-subtle">
+                {createdAt.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
+              </time>
+            </div>
           </div>
           {isOwner && <div ref={menuRef} className="relative">
             <button type="button" aria-label="More options" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint">
@@ -192,18 +293,58 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
         </section>
 
         <section className="flex min-h-105 flex-col border-t border-line bg-[#fffdf9] md:col-start-2 md:row-start-2 md:min-h-0 md:border-t-0 md:border-l">
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-8">
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 md:min-h-30">
+
+            <ul className="mt-4 flex flex-col">
+              {comments.map((comment) => (
+                <li key={comment.id} className="flex gap-3">
+                  <Avatar name={comment.user.username} src={comment.user.avatarUrl} className="size-8 text-[11px]" />
+                  <div className="min-w-0 text-[13px] leading-5">
+                    <p className="whitespace-pre-wrap wrap-break-word">
+                      <span className="font-semibold">{comment.user.username}</span> {comment.content}
+                    </p>
+                    <time dateTime={comment.createdAt} className="mt-1 block text-[11px] text-subtle">
+                      {new Date(comment.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
+                    </time>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {commentsLoading && <p className="mt-4 text-center text-xs text-ink-muted">Loading comments...</p>}
+            {commentsError && <p role="alert" className="mt-4 text-xs text-danger">{commentsError}</p>}
+            {!commentsLoading && !commentsError && comments.length === 0 && (
+              <p className="mt-6 text-center text-xs text-ink-muted">No comments yet. Start the conversation.</p>
+            )}
+            {(commentsError || commentsPage < commentsTotalPages) && (
+              <button
+                type="button"
+                disabled={commentsLoading || commentsLoadingMore || commentSubmitting}
+                onClick={() => {
+                  if (commentsError)
+                    setCommentsRetry((retry) => retry + 1)
+                  else
+                    void loadMoreComments()
+                }}
+                className="mt-4 w-full text-center text-xs font-semibold text-gold disabled:opacity-40"
+              >
+                {commentsError ? "Retry" : commentsLoadingMore ? "Loading..." : "Load more comments"}
+              </button>
+            )}
+          </div>
+
+          <footer className="sticky bottom-0 z-10 shrink-0 border-t border-line bg-[#fffdf9]">
             {likesError ? (
-              <div className="text-center">
+              <div className="px-4 pt-3">
                 <p role="alert" className="text-sm text-danger">{likesError}</p>
                 <button type="button" onClick={() => setLikesRetry((retry) => retry + 1)} className="mt-2 text-sm font-semibold text-gold underline underline-offset-2">
                   Retry
                 </button>
               </div>
             ) : likesLoading ? (
-              <p className="text-sm text-ink-muted">Loading likes...</p>
+              <p className="px-4 pt-3 text-sm text-ink-muted">Loading likes...</p>
             ) : (
-              <>
+              <div className="flex items-center gap-3 px-4 pt-3">
                 <button
                   type="button"
                   aria-label={likes?.isLiked ? "Unlike blog" : "Like blog"}
@@ -212,12 +353,39 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
                   onClick={() => void toggleLike()}
                   className="rounded focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50"
                 >
-                  <Heart className={`size-7 ${likes?.isLiked ? "fill-amber-400 text-amber-500" : ""}`} aria-hidden />
+                  <Heart className={`size-6 ${likes?.isLiked ? "fill-amber-400 text-amber-500" : ""}`} aria-hidden />
                 </button>
-                <p className="text-sm font-semibold">{likes?.count ?? 0} {likes?.count === 1 ? "like" : "likes"}</p>
-              </>
+                <button
+                  type="button"
+                  aria-label="Write a comment"
+                  onClick={() => inputRef.current?.focus()}
+                  className="rounded focus-visible:outline-2 focus-visible:outline-brand"
+                >
+                  <MessageCircle className="size-6" aria-hidden />
+                </button>
+              </div>
             )}
-          </div>
+            {!likesError && !likesLoading && (
+              <p className="px-4 pt-2 text-[13px] font-semibold text-ink">
+                {(likes?.count ?? 0).toLocaleString("en-US")} {(likes?.count ?? 0) === 1 ? "like" : "likes"}
+              </p>
+            )}
+            <form onSubmit={submitComment} className="flex items-center gap-2 border-t border-line px-4 py-2">
+              <input
+                ref={inputRef}
+                value={commentDraft}
+                onChange={(event) => setCommentDraft(event.target.value)}
+                maxLength={1000}
+                aria-label="Add a comment"
+                placeholder="Add a comment..."
+                disabled={commentsLoading || commentSubmitting || deleting}
+                className="min-w-0 flex-1 bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle"
+              />
+              <Button type="submit" variant="primary" disabled={!commentDraft.trim() || commentsLoading || commentSubmitting || deleting}>
+                {commentSubmitting ? "Posting..." : "Post"}
+              </Button>
+            </form>
+          </footer>
         </section>
       </article>
       {confirmDelete && (

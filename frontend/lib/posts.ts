@@ -20,7 +20,6 @@ export type ApiPost = {
 export type PostComment = {
   id: string
   content: string
-  parentId: string | null
   createdAt: string
   user: PostAuthor
 }
@@ -88,7 +87,6 @@ function isComment(value: unknown): value is PostComment {
     && typeof value.id === "string"
     && typeof value.content === "string"
     && isDate(value.createdAt)
-    && isNullableString(value.parentId)
     && isAuthor(value.user)
     && (
       value.replies === undefined
