@@ -2,12 +2,19 @@ import { ForbiddenException, Injectable, BadRequestException, NotFoundException}
 import { FriendStatus, ProfileVisibility } from '@prisma/client'
 import { PrismaService} from '../prisma/prisma.service'
 import { CreateBlogDto } from './create-blog.dto'
+import { LikesService } from '../likes/likes.service'
+import { CommentsService } from '../comments/comments.service'
+import { ListCommentsDto } from '../comments/dto/list-comments.dto'
 
 const blogSelect = { id: true, category: true, title: true, body: true, createdAt: true } as const
 
 @Injectable()
 export class BlogsService {
-    constructor (private readonly prisma: PrismaService) {}
+    constructor (
+        private readonly prisma: PrismaService,
+        private readonly likesService: LikesService,
+        private readonly commentsService: CommentsService,
+    ) {}
 
     create(userId: string, data: CreateBlogDto) {
     
@@ -72,67 +79,28 @@ export class BlogsService {
     }
 
     async findLikes(blogId: string, userId: string) {
-        const blog = await this.prisma.blogPost.findUnique({
-            where: { id: blogId },
-            select: { userId: true },
-        })
-
-        if (!blog) {
-            throw new NotFoundException('Blog not found')
-        }
-
-        await this.assertCanViewBlogs(blog.userId, userId)
-
-        const [count, userLike] = await Promise.all([
-            this.prisma.blogLike.count({ where: { blogId } }),
-            this.prisma.blogLike.findUnique({
-                where: { userId_blogId: { userId, blogId } },
-                select: { id: true },
-            }),
-        ])
-
-        return { count, isLiked: Boolean(userLike) }
+        await this.assertCanViewBlog(blogId, userId)
+        return this.likesService.findBlogLikes(blogId, userId)
     }
 
     async createLike(blogId: string, userId: string) {
-        const blog = await this.prisma.blogPost.findUnique({
-            where: { id: blogId },
-            select: { userId: true },
-        })
-
-        if (!blog) {
-            throw new NotFoundException('Blog not found')
-        }
-
-        await this.assertCanViewBlogs(blog.userId, userId)
-
-        await this.prisma.blogLike.upsert({
-            where: { userId_blogId: { userId, blogId } },
-            update: {},
-            create: { userId, blogId },
-        })
-
-        const count = await this.prisma.blogLike.count({ where: { blogId } })
-
-        return { count, isLiked: true }
+        await this.assertCanViewBlog(blogId, userId)
+        return this.likesService.createBlogLike(blogId, userId)
     }
 
     async removeLike(blogId: string, userId: string) {
-        const blog = await this.prisma.blogPost.findUnique({
-            where: { id: blogId },
-            select: { userId: true },
-        })
+        await this.assertCanViewBlog(blogId, userId)
+        return this.likesService.removeBlogLike(blogId, userId)
+    }
 
-        if (!blog) {
-            throw new NotFoundException('Blog not found')
-        }
+    async findComments(blogId: string, userId: string, query: ListCommentsDto) {
+        await this.assertCanViewBlog(blogId, userId)
+        return this.commentsService.findBlogAll(blogId, userId, query)
+    }
 
-        await this.assertCanViewBlogs(blog.userId, userId)
-        await this.prisma.blogLike.deleteMany({ where: { userId, blogId } })
-
-        const count = await this.prisma.blogLike.count({ where: { blogId } })
-
-        return { message: 'Like removed successfully', isLiked: false, count }
+    async createComment(blogId: string, content: string, userId: string) {
+        await this.assertCanViewBlog(blogId, userId)
+        return this.commentsService.createBlogComment(blogId, content, userId)
     }
 
     async remove(blogId: string, userId: string) {
@@ -152,6 +120,19 @@ export class BlogsService {
         await this.prisma.blogPost.delete({ where: { id: blogId } })
 
         return { message: 'Blog deleted successfully' }
+    }
+
+    private async assertCanViewBlog(blogId: string, viewerId: string) {
+        const blog = await this.prisma.blogPost.findUnique({
+            where: { id: blogId },
+            select: { userId: true },
+        })
+
+        if (!blog) {
+            throw new NotFoundException('Blog not found')
+        }
+
+        await this.assertCanViewBlogs(blog.userId, viewerId)
     }
 
     private async assertCanViewBlogs(ownerId: string, viewerId: string) {

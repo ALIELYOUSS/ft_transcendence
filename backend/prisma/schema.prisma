@@ -49,7 +49,6 @@ model User {
   createdAt              DateTime               @default(now())
   updatedAt              DateTime               @updatedAt
   blogPosts              BlogPost[]
-  blogLikes              BlogLike[]
   notificationsReceived  Notification[]         @relation("NotificationRecipient")
   notificationsSent      Notification[]         @relation("NotificationActor")
   blocksSent             Block[]                @relation("UserBlocks")
@@ -124,10 +123,10 @@ model Post {
   user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   comments  Comment[]
   likes     Like[]
+  images    UploadedFile[]
   caption   String?
   imageUrl  String?        @map("image_url")
   tags      String[]       @default([])
-  images    UploadedFile[]
 }
 
 model UploadedFile {
@@ -165,44 +164,39 @@ model BlogPost {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  likes     BlogLike[]
-}
-
-model BlogLike {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @db.Uuid
-  blogId    String   @db.Uuid
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  blog      BlogPost @relation(fields: [blogId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, blogId])
+  comments  Comment[]
+  likes     Like[]
 }
 
 model Comment {
   id        String        @id @default(uuid()) @db.Uuid
   userId    String        @db.Uuid
-  postId    String        @db.Uuid
+  postId    String?       @db.Uuid
+  blogId    String?       @db.Uuid
   content   String
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
   user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  post      Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  post      Post?         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  blog      BlogPost?     @relation(fields: [blogId], references: [id], onDelete: Cascade)
+
+  @@index([blogId])
 }
-
-
 
 model Like {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @db.Uuid
-  postId    String   @db.Uuid
+  postId    String?  @db.Uuid
+  blogId    String?  @db.Uuid
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  post      Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  blog      BlogPost? @relation(fields: [blogId], references: [id], onDelete: Cascade)
 
   @@unique([userId, postId])
+  @@unique([userId, blogId])
+  @@index([blogId])
 }
 
 model Slot {

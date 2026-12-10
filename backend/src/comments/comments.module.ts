@@ -10,5 +10,6 @@ import { BlocksModule } from '../blocks/blocks.module';
   imports: [PrismaModule,NotificationModule,BlocksModule],
   controllers: [CommentsController],
   providers: [CommentsService],
+  exports: [CommentsService]
 })
 export class CommentsModule {}

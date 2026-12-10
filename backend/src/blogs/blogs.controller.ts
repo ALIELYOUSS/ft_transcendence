@@ -1,8 +1,10 @@
-import {Body, Controller, Get, Post, UseGuards, Param, ParseUUIDPipe, Delete} from '@nestjs/common'
+import {Body, Controller, Get, Post, UseGuards, Param, ParseUUIDPipe, Delete, Query} from '@nestjs/common'
 import { CurrentUserId } from '../auth/decorators/current-user-id.decorator'
 import { JwtGuard } from '../auth/guards/guards'
 import { CreateBlogDto } from './create-blog.dto'
 import { BlogsService } from './blogs.service'
+import { CreateCommentDto } from '../comments/dto/create-comment.dto'
+import { ListCommentsDto } from '../comments/dto/list-comments.dto'
 
 @Controller('blogs')
 @UseGuards(JwtGuard)
@@ -47,6 +49,24 @@ export class BlogsController{
         @CurrentUserId() userId: string,
     ) {
         return this.blogsService.removeLike(blogId, userId)
+    }
+
+    @Get(':blogId/comments')
+    findComments(
+        @Param('blogId', ParseUUIDPipe) blogId: string,
+        @Query() query: ListCommentsDto,
+        @CurrentUserId() userId: string,
+    ) {
+        return this.blogsService.findComments(blogId, userId, query)
+    }
+
+    @Post(':blogId/comments')
+    createComment(
+        @Param('blogId', ParseUUIDPipe) blogId: string,
+        @Body() body: CreateCommentDto,
+        @CurrentUserId() userId: string,
+    ) {
+        return this.blogsService.createComment(blogId, body.content, userId)
     }
 
     @Delete(':blogId')

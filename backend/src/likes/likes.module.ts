@@ -11,5 +11,6 @@ import { BlocksModule } from '../blocks/blocks.module';
   imports: [PrismaModule,NotificationModule,BlocksModule],
   controllers: [LikesController],
   providers: [LikesService],
+  exports: [LikesService],
 })
 export class LikesModule {}
