@@ -420,6 +420,11 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
         locationX: true,
         locationY: true,
         endAt: true,
+        host: {
+          select: {
+            avatarUrl: true,
+          },
+        },
       },
     }).then((slots) => ({
       currentUserId,
@@ -428,6 +433,7 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
         title: slot.title,
         hostId: slot.hostId,
         endAt: slot.endAt.toISOString(),
+        profileImageUrl: slot.host.avatarUrl,
         location: {
           x: slot.locationX!,
           y: slot.locationY!,

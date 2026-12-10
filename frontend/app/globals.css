@@ -71,6 +71,9 @@
   flex: 0 0 42px;
   width: 42px;
   height: 42px;
+  min-width: 42px;
+  max-width: none;
+  aspect-ratio: 1;
   border: 2px solid white;
   border-radius: 50%;
   object-fit: cover;
