@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import type { FormEvent } from 'react';
 import Image from 'next/image';
 import { AuthPrompt } from '@/components/auth/auth-prompt';
@@ -12,15 +13,14 @@ import { InterestPicker } from './interest-picker';
 import { SignupFields } from './signup-fields';
 
 export function SignupCard() {
+  const router = useRouter();
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const form = event.currentTarget;
-    const formData = new FormData(form);
+    const formData = new FormData(event.currentTarget);
 
     try {
       await register({
@@ -29,12 +29,9 @@ export function SignupCard() {
         password: String(formData.get('password') ?? ''),
         interests: selectedInterests,
       });
-      setSuccess('Account created successfully');
-      setError('');
-      form.reset();
-      setSelectedInterests([]);
+      // Account created: go to the sign-in page, which shows a confirmation.
+      router.replace('/auth/login?registered=1');
     } catch (error) {
-      setSuccess('');
       setError(error instanceof Error ? error.message : 'Something went wrong');
     }
   }
@@ -70,11 +67,6 @@ export function SignupCard() {
         {error && (
           <p className="text-sm text-red-600" role="alert">
             {error}
-          </p>
-        )}
-        {success && (
-          <p className="text-sm text-green-700" role="status">
-            {success}
           </p>
         )}
       </form>

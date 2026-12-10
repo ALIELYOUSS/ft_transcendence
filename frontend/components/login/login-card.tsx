@@ -22,6 +22,8 @@ export function LoginCard() {
   const searchParams = useSearchParams();
   const [error, setError] = useState(GOOGLE_ERRORS[searchParams.get('error') ?? ''] ?? '');
   const [needsCode, setNeedsCode] = useState(searchParams.get('step') === '2fa');
+  // Set by the signup page after the account is created.
+  const justRegistered = searchParams.get('registered') === '1';
 
   async function handleCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -137,6 +139,15 @@ export function LoginCard() {
         <span>or</span>
         <span className="h-px flex-1 bg-(--color-role-input)" />
       </div>
+
+      {justRegistered && !error && (
+        <p
+          role="status"
+          className="mb-5 w-full rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800"
+        >
+          Account created successfully. Sign in to continue.
+        </p>
+      )}
 
       <form onSubmit={handleLogin} className="flex w-full flex-col gap-5">
         <Input
