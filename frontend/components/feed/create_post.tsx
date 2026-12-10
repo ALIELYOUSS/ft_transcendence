@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Camera, Play, User, X } from "lucide-react";
+import { useToast } from "@/components/ui/Toast";
 
 interface CreatePostProps {
   onCreatePost: (
@@ -13,6 +14,7 @@ interface CreatePostProps {
 export const CreatePost: React.FC<CreatePostProps> = ({
   onCreatePost,
 }) => {
+  const notify = useToast();
   const [caption, setCaption] = useState("");
   const [images, setImages] = useState<File  | null>(null);
   const [previews, setPreviews] = useState<string[]>([]);
@@ -58,7 +60,7 @@ export const CreatePost: React.FC<CreatePostProps> = ({
 
   const handleSubmit = async () => {
     if (!images) {
-      alert("Please select an image before creating a post.");
+      notify("Please select an image before creating a post.");
       return;
     }
 
@@ -83,7 +85,7 @@ export const CreatePost: React.FC<CreatePostProps> = ({
       }
     } catch (error) {
       console.error("Error creating post:", error);
-      alert(
+      notify(
         error instanceof Error && error.message
           ? error.message
           : "Could not create your post. Please try again."

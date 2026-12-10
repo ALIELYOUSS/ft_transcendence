@@ -175,6 +175,11 @@ export class UsersService {
         location: true,
         latitude: true,
         longitude: true,
+        settings: {
+          select: {
+            profileVisibility: true,
+          },
+        },
         interests: {
           select: {
             name: true,
@@ -187,8 +192,23 @@ export class UsersService {
 
     for (const candidate of candidates) {
       const candidateLocation = this.parseLocation(candidate.location);
+      const friendStatus = relationByOtherUserId.get(candidate.id);
 
-      if (relationByOtherUserId.get(candidate.id) === 'BLOCKED') {
+      if (friendStatus === 'BLOCKED') {
+        continue;
+      }
+
+      const profileVisibility =
+        candidate.settings?.profileVisibility ?? 'EVERYONE';
+
+      if (profileVisibility === 'PRIVATE') {
+        continue;
+      }
+
+      if (
+        profileVisibility === 'FRIENDS' &&
+        friendStatus !== 'ACCEPTED'
+      ) {
         continue;
       }
 
@@ -240,7 +260,7 @@ export class UsersService {
         sharedInterests,
         sharedInterestsCount: sharedInterests.length,
         locationPriority,
-        friendStatus: relationByOtherUserId.get(candidate.id) ?? 'NONE',
+        friendStatus: friendStatus ?? 'NONE',
       });
     }
 
@@ -385,7 +405,7 @@ export class UsersService {
       profileVisibility === 'EVERYONE' ||
       (profileVisibility === 'FRIENDS' && acceptedFriend);
 
-    if (!canViewContent && profileVisibility === 'FRIENDS') {
+    if (!canViewContent) {
       return {
         id: user.id,
         username: user.username,
@@ -397,7 +417,6 @@ export class UsersService {
       };
     }
 
-    // EVERYONE, self, friend, and PRIVATE (full shape, content hidden by the frontend)
     return {
       id: user.id,
       username: user.username,

@@ -32,9 +32,9 @@ export class PostsService {
       );
     }
 
-    if (!content?.trim() && files.length === 0) {
+    if (files.length === 0) {
       throw new BadRequestException(
-        'A post must contain text or at least one image',
+        'A post must contain an image',
       );
     }
 
@@ -277,20 +277,16 @@ export class PostsService {
         ? updatePostDto.content
         : post.content;
 
-    if (
-      !content?.trim() &&
-      !post.imageUrl &&
-      post.images.length === 0
-    ) {
+    if (!post.imageUrl && post.images.length === 0) {
       throw new BadRequestException(
-        'A post must contain text or an image',
+        'A post must contain an image',
       );
     }
 
     const updatedPost = await this.prisma.post.update({
       where: { id: postId },
       data: {
-        content: updatePostDto.content,
+        content: content,
       },
       include: {
         user: {
