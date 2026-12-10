@@ -1,4 +1,4 @@
-import {Body, Controller, Get, Post, UseGuards, Param, ParseUUIDPipe} from '@nestjs/common'
+import {Body, Controller, Get, Post, UseGuards, Param, ParseUUIDPipe, Delete} from '@nestjs/common'
 import { CurrentUserId } from '../auth/decorators/current-user-id.decorator'
 import { JwtGuard } from '../auth/guards/guards'
 import { CreateBlogDto } from './create-blog.dto'
@@ -23,5 +23,37 @@ export class BlogsController{
     findForUser(
         @Param('userId', ParseUUIDPipe) userId: string, @CurrentUserId() viewerId: string) {
         return this.blogsService.findForUser(userId, viewerId)
+    }
+
+    @Get(':blogId/likes')
+    findLikes(
+        @Param('blogId', ParseUUIDPipe) blogId: string,
+        @CurrentUserId() userId: string,
+    ) {
+        return this.blogsService.findLikes(blogId, userId)
+    }
+
+    @Post(':blogId/likes')
+    createLike(
+        @Param('blogId', ParseUUIDPipe) blogId: string,
+        @CurrentUserId() userId: string,
+    ) {
+        return this.blogsService.createLike(blogId, userId)
+    }
+
+    @Delete(':blogId/likes')
+    removeLike(
+        @Param('blogId', ParseUUIDPipe) blogId: string,
+        @CurrentUserId() userId: string,
+    ) {
+        return this.blogsService.removeLike(blogId, userId)
+    }
+
+    @Delete(':blogId')
+    remove(
+        @Param('blogId', ParseUUIDPipe) blogId: string,
+        @CurrentUserId() userId: string,
+    ) {
+        return this.blogsService.remove(blogId, userId)
     }
 }

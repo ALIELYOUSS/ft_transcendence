@@ -49,6 +49,7 @@ model User {
   createdAt              DateTime               @default(now())
   updatedAt              DateTime               @updatedAt
   blogPosts              BlogPost[]
+  blogLikes              BlogLike[]
   notificationsReceived  Notification[]         @relation("NotificationRecipient")
   notificationsSent      Notification[]         @relation("NotificationActor")
   blocksSent             Block[]                @relation("UserBlocks")
@@ -164,6 +165,19 @@ model BlogPost {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  likes     BlogLike[]
+}
+
+model BlogLike {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  blogId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  blog      BlogPost @relation(fields: [blogId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, blogId])
 }
 
 model Comment {
