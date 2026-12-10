@@ -24,6 +24,11 @@ function BlogList({userId, isOwner, author}: Props) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
+  function handleDelete(blogId: string) {
+    setBlogs((current) => current.filter((blog) => blog.id !== blogId))
+    setOpenIndex(null)
+  }
+
   useEffect(() => {
     let active = true
     
@@ -98,6 +103,7 @@ function BlogList({userId, isOwner, author}: Props) {
           isOwner={isOwner}
           onClose={() => setOpenIndex(null)}
           onNavigate={setOpenIndex}
+          onDelete={handleDelete}
         />
       )}
     </>

@@ -22,8 +22,10 @@ export function ProfileContent({ profile }: { profile?: PublicProfileData } = {}
   const [profilePosts, setProfilePosts] = useState<ApiPost[]>([])
   const [postsLoading, setPostsLoading] = useState(true)
   const [postsError, setPostsError] = useState("")
-  const privateProfile =
-    profile?.profileVisibility === "PRIVATE" && !profile.isSelf ? profile : null
+  const restrictedProfile =
+    profile && !profile.canViewContent && !profile.isSelf
+      ? profile
+      : null
 
   useEffect(() => {
     let active = true
@@ -67,14 +69,6 @@ export function ProfileContent({ profile }: { profile?: PublicProfileData } = {}
 
   const isOwner = profile?.isSelf ?? true
 
-  if (profile && !profile.canViewContent && !privateProfile) {
-    return (
-      <p className="rounded-xl border border-line bg-white px-5 py-4 text-sm text-ink-muted">
-        Send a friend request and wait for it to be accepted to see this profile&apos;s posts and blogs.
-      </p>
-    )
-  }
-
   return (
     <section aria-label="Profile content">
       <div className="mb-4 flex items-center rounded-xl border border-line bg-white p-1 shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
@@ -97,17 +91,10 @@ export function ProfileContent({ profile }: { profile?: PublicProfileData } = {}
         >Blogs</button>
       </div>
 
-      {privateProfile ? (
-        activeTab === "posts" ? (
-          <ProfilePosts
-            posts={[]}
-            display="grid"
-            author={{ username: privateProfile.username, avatarUrl: privateProfile.avatarUrl }}
-            isOwner={false}
-          />
-        ) : (
-          <p className="py-10 text-center text-sm text-ink-muted">No blogs yet.</p>
-        )
+      {restrictedProfile ? (
+        <p className="py-10 text-center text-sm text-ink-muted">
+          {activeTab === "posts" ? "No posts yet." : "No blogs yet."}
+        </p>
       ) : activeTab === "posts" ? (
       postsLoading ? (<p className="text-sm text-ink-muted">loading posts...</p>) : postsError ? (<p role="alert" className="flex items text-sm items-center gap-1.5 text-danger">
         <CircleAlert className="size-4 shrink-0" aria-hidden/>{postsError}</p>)

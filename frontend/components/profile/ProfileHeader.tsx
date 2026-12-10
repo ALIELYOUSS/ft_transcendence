@@ -67,7 +67,7 @@ export function ProfileHeader({ profile: publicProfile }: Props = {}) {
   const detailedProfile =
     "email" in profile
       ? profile
-      : profile.canViewContent || profile.profileVisibility === "PRIVATE" ? profile : null
+      : profile.canViewContent ? profile : null
   const name = detailedProfile
     ? [detailedProfile.firstname, detailedProfile.lastname].filter(Boolean).join(" ") || profile.username : profile.username
 
