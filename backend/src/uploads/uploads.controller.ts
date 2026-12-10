@@ -4,6 +4,7 @@ import {ApiBody,ApiConsumes,ApiOperation,ApiBearerAuth,} from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { JwtGuard } from '../auth/guards/guards';
 import { UploadsService } from './uploads.service';
+import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
 
 interface AuthenticatedRequest extends Request {
   user: {
@@ -11,9 +12,11 @@ interface AuthenticatedRequest extends Request {
   };
 }
 
-@Controller('uploads')
-@UseGuards(JwtGuard)
+
 @ApiBearerAuth()
+@Controller('uploads')
+@UseGuards(JwtGuard, ThrottlerGuard)
+@Throttle({ default: { limit: 10, ttl: 60000 } })
 export class UploadsController {
   constructor(private readonly uploadsService: UploadsService) {}
 

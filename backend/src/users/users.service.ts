@@ -1,4 +1,4 @@
-import {Injectable, NotFoundException, ForbiddenException,} from '@nestjs/common';
+import {Injectable, NotFoundException,} from '@nestjs/common';
 import { FriendStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
@@ -104,22 +104,9 @@ export class UsersService {
     });
 
 
-    const blocks = await this.prisma.block.findMany({
-      where: {
-        OR: [
-          { blockerId: userId },
-          { blockedId: userId },
-        ],
-      },
-      select: {
-        blockerId: true,
-        blockedId: true,
-      },
-    });
-
     const relationByOtherUserId = new Map<
       string,
-      'PENDING_SENT' | 'PENDING_RECEIVED' | 'ACCEPTED' | 'BLOCKED'
+      'PENDING_SENT' | 'PENDING_RECEIVED' | 'ACCEPTED'
     >();
 
     for (const rel of relations) {
@@ -133,15 +120,6 @@ export class UsersService {
           rel.userId === userId ? 'PENDING_SENT' : 'PENDING_RECEIVED',
         );
       }
-    }
-
-    for (const block of blocks) {
-      const otherId =
-        block.blockerId === userId
-          ? block.blockedId
-          : block.blockerId;
-
-      relationByOtherUserId.set(otherId, 'BLOCKED');
     }
 
     
@@ -193,10 +171,6 @@ export class UsersService {
     for (const candidate of candidates) {
       const candidateLocation = this.parseLocation(candidate.location);
       const friendStatus = relationByOtherUserId.get(candidate.id);
-
-      if (friendStatus === 'BLOCKED') {
-        continue;
-      }
 
       const profileVisibility =
         candidate.settings?.profileVisibility ?? 'EVERYONE';
@@ -327,26 +301,6 @@ export class UsersService {
     }
 
     const isSelf = userId === currentUserId;
-    if (!isSelf) {
-      const blocked = await this.prisma.block.findFirst({
-        where: {
-          OR: [
-            {
-              blockerId: currentUserId,
-              blockedId: userId,
-            },
-            {
-              blockerId: userId,
-              blockedId: currentUserId,
-            },
-          ],
-        },
-      });
-
-      if (blocked) {
-        throw new ForbiddenException('You cannot view this profile');
-      }
-    }
     const relations = isSelf
       ? []
       : await this.prisma.friend.findMany({

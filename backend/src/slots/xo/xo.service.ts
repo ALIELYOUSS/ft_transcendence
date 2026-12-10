@@ -11,7 +11,6 @@ import {
 import { randomUUID } from 'crypto';
 import { NotificationAction, NotificationType } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { BlocksService } from '../../blocks/blocks.service';
 import { ChatGateway } from '../../chat/chat.gateway';
 import { NotificationService } from '../../notifications/notification.service';
 
@@ -85,7 +84,6 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly blocksService: BlocksService,
     private readonly chatGateway: ChatGateway,
     private readonly notificationService: NotificationService,
   ) {}
@@ -102,10 +100,9 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
 
   async getSlotMates(slotId: string, userId: string) {
     await this.assertSlotParticipant(slotId, userId);
-    const hidden = await this.blocksService.getHiddenUserIds(userId);
 
     const participants = await this.prisma.slotParticipant.findMany({
-      where: { slotId, userId: { notIn: [userId, ...hidden] } },
+      where: { slotId, userId: { not: userId} },
       select: { user: { select: { id: true, username: true, avatarUrl: true } } },
       orderBy: { joinedAt: 'asc' },
     });
@@ -148,9 +145,8 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
       this.finish(active, null, 'CANCELLED', 'CANCELLED');
     }
 
-    const hidden = await this.blocksService.getHiddenUserIds(userId);
     const mates = await this.prisma.slotParticipant.findMany({
-      where: { slotId, userId: { in: inviteeIds, notIn: hidden } },
+      where: { slotId, userId: { in: inviteeIds } },
       select: { userId: true },
     });
     if (mates.length !== inviteeIds.length) {

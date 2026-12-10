@@ -1,13 +1,4 @@
-import {
-  Controller,
-  Post,
-  Get,
-  Patch,
-  Delete,
-  Param,
-  UseGuards,
-  ParseUUIDPipe,
-} from '@nestjs/common';
+import {Controller,Post,Get,Patch,Delete,Param,UseGuards,ParseUUIDPipe,} from '@nestjs/common';
 
 import { FriendsService } from './friends.service';
 import { JwtGuard } from '../auth/guards/guards';
@@ -60,29 +51,6 @@ export class FriendsController {
     @Param('userId', ParseUUIDPipe) receiverId: string,
   ) {
     return this.friendsService.cancelRequest(senderId, receiverId);
-  }
-
-  @Post('blocks/:userId')
-  blockUser(
-    @CurrentUserId() blockerId: string,
-    @Param('userId', ParseUUIDPipe) blockedId: string,
-  ) {
-    return this.friendsService.blockUser(blockerId, blockedId);
-  }
-
-  
-  @Delete('blocks/:userId')
-  unblockUser(
-    @CurrentUserId() blockerId: string,
-    @Param('userId', ParseUUIDPipe) blockedId: string,
-  ) {
-    return this.friendsService.unblockUser(blockerId, blockedId);
-  }
-
-  
-  @Get('blocks')
-  getBlockedUsers(@CurrentUserId() userId: string) {
-    return this.friendsService.getBlockedUsers(userId);
   }
 
   @Delete(':userId')

@@ -170,22 +170,10 @@ export class UploadsService {
     type: string,
     ownerId: string,
   ) {
-    if (type !== 'posts' && type !== 'avatars') {
+    if ( type !== 'avatars') {
       throw new BadRequestException('Invalid upload type');
     }
 
-  
-    if (type === 'posts') {
-      return this.saveFile(
-        file,
-        ownerId,
-        'POST',
-        'posts',
-        false,
-      );
-    }
-
-     
     const oldAvatars = await this.prisma.uploadedFile.findMany({
       where: {
         ownerId,

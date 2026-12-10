@@ -10,8 +10,7 @@ type FriendStatus =
   | "NONE"
   | "PENDING_SENT"
   | "PENDING_RECEIVED"
-  | "ACCEPTED"
-  | "BLOCKED";
+  | "ACCEPTED";
 
 interface DiscoverApiUser {
   id: string;
@@ -264,7 +263,6 @@ export const DiscoverPeople: React.FC = () => {
             PENDING_SENT: "Sent",
             PENDING_RECEIVED: "Requested you",
             ACCEPTED: "Friends",
-            BLOCKED: "Unavailable",
           };
 
           const canAdd = user.friendStatus === "NONE";

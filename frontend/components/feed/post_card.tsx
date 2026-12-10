@@ -808,6 +808,7 @@ export const PostCard: React.FC<PostCardProps> = ({
             <textarea
               value={editedCaption}
               onChange={(event) => setEditedCaption(event.target.value)}
+               maxLength={2000}
               className="w-full min-h-28 border border-gray-200 rounded-xl p-3 text-sm outline-none focus:border-amber-400"
             />
 

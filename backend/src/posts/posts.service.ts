@@ -116,17 +116,10 @@ export class PostsService {
   }
 
   // get posts for usr
-    async findAll(query: SearchPostsDto, userId: string) {
+  async findAll(query: SearchPostsDto, userId: string) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
     const order = query.order ?? 'desc';
-    const blocks = await this.prisma.block.findMany({
-      where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
-      select: { blockerId: true, blockedId: true },
-    });
-    const blockedIds = blocks.map((block) =>
-      block.blockerId === userId ? block.blockedId : block.blockerId,
-    );
 
     if (query.authorId && query.authorId !== userId) {
       const target = await this.prisma.user.findUnique({
@@ -142,10 +135,6 @@ export class PostsService {
 
       if (!target) {
         throw new NotFoundException('User not found');
-      }
-
-      if (blockedIds.includes(query.authorId)) {
-        throw new ForbiddenException('You cannot view this profile');
       }
 
       const visibility =
@@ -172,16 +161,39 @@ export class PostsService {
       }
     }
 
+    const friendRows = await this.prisma.friend.findMany({
+      where: {
+        status: FriendStatus.ACCEPTED,
+        OR: [{ userId }, { friendId: userId }],
+      },
+      select: { userId: true, friendId: true },
+    });
+    const friendIds = friendRows.map((row) =>
+      row.userId === userId ? row.friendId : row.userId,
+    );
+
     const where: Prisma.PostWhereInput = {
-       AND: [
-        { userId: { notIn: blockedIds } },
+      AND: [
         ...(query.authorId ? [{ userId: query.authorId }] : []),
-      ],
-      ...(query.tag && {
-        tags: {
-          has: query.tag,
+        {
+          OR: [
+            { userId }, // my own posts
+            { user: { settings: { is: null } } }, // no settings = EVERYONE
+            {
+              user: {
+                settings: { profileVisibility: ProfileVisibility.EVERYONE },
+              },
+            },
+            {
+              userId: { in: friendIds },
+              user: {
+                settings: { profileVisibility: ProfileVisibility.FRIENDS },
+              },
+            },
+          ],
         },
-      }),
+      ],
+      ...(query.tag && { tags: { has: query.tag } }),
       ...(query.q && {
         OR: [
           { content: { contains: query.q, mode: 'insensitive' } },

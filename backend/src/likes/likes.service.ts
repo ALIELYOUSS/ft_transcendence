@@ -1,15 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { NotificationAction, NotificationType } from '@prisma/client';
+import { NotificationAction, NotificationType ,ProfileVisibility,FriendStatus,} from '@prisma/client';
 import { NotificationService } from '../notifications/notification.service';
-import { BlocksService } from '../blocks/blocks.service';
+
 
 @Injectable()
 export class LikesService {
   constructor(
     private prisma: PrismaService,
     private readonly notificationService: NotificationService,
-    private readonly blocksService: BlocksService,
   ) {}
 
   async findAll(postId: string, userId: string) {
@@ -21,7 +20,6 @@ export class LikesService {
       throw new NotFoundException('Post not found');
     }
 
-    await this.blocksService.assertNotBlocked(userId, [post.userId], 'Post not found');
 
     const count = await this.prisma.like.count({
       where: { postId },
@@ -47,7 +45,6 @@ export class LikesService {
       throw new NotFoundException('Blog not found');
     }
 
-    await this.blocksService.assertNotBlocked(userId, [blog.userId], 'Blog not found');
 
     const [count, userLike] = await Promise.all([
       this.prisma.like.count({ where: { blogId } }),
@@ -66,29 +63,30 @@ export class LikesService {
       throw new NotFoundException('Post not found');
     }
 
-    // blocked users cannot like the post
-    await this.blocksService.assertNotBlocked(
-      userId,
-      [post.userId],
-      'Post not found',
-    );
+    const include = {
+      user: { select: { id: true, username: true, avatarUrl: true } },
+    };
 
-    const existingLike = await this.prisma.like.findUnique({
-      where: { userId_postId: { userId, postId } },
-    });
+    let like;
+    let created = true;
 
-    const like = await this.prisma.like.upsert({
-      where: { userId_postId: { userId, postId } },
-      update: {},
-      create: { userId, postId },
-      include: {
-        user: {
-          select: { id: true, username: true, avatarUrl: true },
-        },
-      },
-    });
+    try {
+      like = await this.prisma.like.create({
+        data: { userId, postId },
+        include,
+      });
+    } catch (e) {
+      if ((e as { code?: string }).code !== 'P2002') throw e;
 
-    if (!existingLike && post.userId !== userId) {
+      // already liked double click,return the existing like
+      created = false;
+      like = await this.prisma.like.findUniqueOrThrow({
+        where: { userId_postId: { userId, postId } },
+        include,
+      });
+    }
+
+    if (created && post.userId !== userId) {
       await this.notificationService.createNotification({
         userId: post.userId,
         actorId: userId,
@@ -96,13 +94,10 @@ export class LikesService {
         action: NotificationAction.CREATED,
         title: 'New like',
         message: 'Someone liked your post.',
-        data: {
-          postId,
-          likeId: like.id,
+        data: {postId,likeId: like.id,
         },
       });
     }
-
     return like;
   }
 
@@ -116,22 +111,26 @@ export class LikesService {
       throw new NotFoundException('Blog not found');
     }
 
-    await this.blocksService.assertNotBlocked(userId, [blog.userId], 'Blog not found');
+    let like;
+    let created = true;
 
-    const existingLike = await this.prisma.like.findFirst({ where: { userId, blogId }, select: { id: true },});
+    try {
+      like = await this.prisma.like.create({
+        data: { userId, blogId },
+        select: { id: true },
+      });
+    } catch (e) {
+      if ((e as { code?: string }).code !== 'P2002') throw e;
 
-    const like = await this.prisma.like.upsert({
-      where: { userId_blogId: { userId, blogId } },
-      update: {},
-      create: { userId, blogId },
-      include: {
-        user: {
-          select: { id: true, username: true, avatarUrl: true },
-        },
-      },
-    });
+      // already liked (double click)
+      created = false;
+      like = await this.prisma.like.findUniqueOrThrow({
+        where: { userId_blogId: { userId, blogId } },
+        select: { id: true },
+      });
+    }
 
-    if (!existingLike && blog.userId !== userId) {
+    if (created && blog.userId !== userId) {
       await this.notificationService.createNotification({
         userId: blog.userId,
         actorId: userId,
@@ -139,10 +138,7 @@ export class LikesService {
         action: NotificationAction.CREATED,
         title: 'New like',
         message: 'Someone liked your blog.',
-        data: {
-          blogId,
-          likeId: like.id,
-        },
+        data: {blogId,likeId: like.id,},
       });
     }
 
@@ -185,7 +181,6 @@ export class LikesService {
       throw new NotFoundException('Blog not found');
     }
 
-    await this.blocksService.assertNotBlocked(userId, [blog.userId], 'Blog not found');
     await this.prisma.like.deleteMany({ where: { userId, blogId } });
 
     const count = await this.prisma.like.count({ where: { blogId } });

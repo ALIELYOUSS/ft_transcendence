@@ -108,6 +108,7 @@ export const CreatePost: React.FC<CreatePostProps> = ({
           onChange={(event) => setCaption(event.target.value)}
           placeholder="Write a caption for your photo..."
           rows={2}
+          maxLength={2000}
           disabled={isSubmitting}
           className="w-full py-2.5 px-4 text-xs sm:text-sm font-medium bg-[#F8F7F4] border border-stone-200/50 text-[#54483B] placeholder-[#A09383] rounded-xl focus:outline-none focus:ring-1 focus:ring-amber-500/40 transition resize-none"
         />

@@ -2,7 +2,6 @@ import {Injectable,NotFoundException,} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationAction, NotificationType } from '@prisma/client';
 import { NotificationService } from '../notifications/notification.service';
-import { BlocksService } from '../blocks/blocks.service';
 import { ListCommentsDto } from './dto/list-comments.dto';
 
 @Injectable()
@@ -10,7 +9,6 @@ export class CommentsService {
   constructor(
     private prisma: PrismaService,
     private readonly notificationService: NotificationService,
-    private readonly blocksService: BlocksService,
   ) {}
 
   async findAll(postId: string, userId: string, query: ListCommentsDto) {
@@ -21,15 +19,13 @@ export class CommentsService {
       where: { id: postId },
     });
 
-    const hiddenIds = await this.blocksService.getHiddenUserIds(userId);
 
-    if (!post || hiddenIds.includes(post.userId)) {
+    if (!post) {
       throw new NotFoundException('Post not found');
     }
 
     const where = {
       postId,
-      userId: { notIn: hiddenIds },
     };
 
     const [total, data] = await this.prisma.$transaction([
@@ -66,15 +62,13 @@ export class CommentsService {
       select: { userId: true },
     });
 
-    const hiddenIds = await this.blocksService.getHiddenUserIds(userId);
 
-    if (!blog || hiddenIds.includes(blog.userId)) {
+    if (!blog) {
       throw new NotFoundException('Blog not found');
     }
 
     const where = {
       blogId,
-      userId: { notIn: hiddenIds },
     };
 
     const [total, data] = await this.prisma.$transaction([
@@ -111,12 +105,6 @@ export class CommentsService {
       throw new NotFoundException('Post not found');
     }
 
-    // blocked users cannot comment on the post
-    await this.blocksService.assertNotBlocked(
-      userId,
-      [post.userId],
-      'Post not found',
-    );
 
     const createdComment = await this.prisma.comment.create({
       data: {
@@ -167,11 +155,6 @@ export class CommentsService {
       throw new NotFoundException('Blog not found');
     }
 
-    await this.blocksService.assertNotBlocked(
-      userId,
-      [blog.userId],
-      'Blog not found',
-    );
 
     const createdComment = await this.prisma.comment.create({
       data: {content: content.trim(), blogId, userId,},
