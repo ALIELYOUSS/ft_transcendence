@@ -34,6 +34,11 @@ export function PublicProfile({ userId }: { userId: string }) {
   }
   },[userId])
 
+  async function refreshPublicProfile() {
+    const updatedProfile = await getPublicProfile(userId)
+    setProfile(updatedProfile)
+  }
+
   if (loading) {
     return <p className="text-sm text-ink-muted">loading profile...</p>
   }
@@ -47,7 +52,10 @@ export function PublicProfile({ userId }: { userId: string }) {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <ProfileHeader profile={profile} />
+      <ProfileHeader
+        profile={profile}
+        onFriendshipChanged={refreshPublicProfile}
+      />
       <ProfileContent profile={profile} />
     </div>
   )

@@ -1,6 +1,6 @@
 "use client"
 
-import { Check, MapPin, SlidersHorizontal, UserPlus } from "lucide-react"
+import { MapPin, SlidersHorizontal, UserMinus, UserPlus } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
 import { buttonStyles } from "@/components/ui/Button"
@@ -10,9 +10,49 @@ import { apiFetch } from "@/lib/auth"
 import { useToast } from "@/components/ui/Toast"
 import { getMyProfile, type ProfileData, type ProfileFriendStatus, type PublicProfileData } from "@/lib/profile"
 
-type Props = { profile?: PublicProfileData }
+type Props = {
+  profile?: PublicProfileData
+  onFriendshipChanged?: () => Promise<void>
+}
 
-export function ProfileHeader({ profile: publicProfile }: Props = {}) {
+type IncomingFriendRequest = {
+  id: string
+  user: { id: string }
+}
+
+function isIncomingFriendRequestList(value: unknown): value is IncomingFriendRequest[] {
+  return Array.isArray(value) && value.every((request) =>
+    typeof request === "object" &&
+    request !== null &&
+    "id" in request &&
+    typeof request.id === "string" &&
+    "user" in request &&
+    typeof request.user === "object" &&
+    request.user !== null &&
+    "id" in request.user &&
+    typeof request.user.id === "string"
+  )
+}
+
+async function ensureResponseOk(response: Response, fallback: string): Promise<unknown> {
+  const body: unknown = await response.json().catch(() => null)
+  if (response.ok)
+    return body
+
+  const message =
+    typeof body === "object" && body !== null && "message" in body
+      ? body.message
+      : undefined
+  const errorMessage = Array.isArray(message)
+    ? message.filter((item) => typeof item === "string").join(", ")
+    : typeof message === "string"
+      ? message
+      : ""
+
+  throw new Error(errorMessage || fallback)
+}
+
+export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: Props = {}) {
   const notify = useToast()
   const [ownProfile, setOwnProfile] = useState<ProfileData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -21,7 +61,11 @@ export function ProfileHeader({ profile: publicProfile }: Props = {}) {
   const [friendStatus, setFriendStatus] = useState<ProfileFriendStatus>(
     publicProfile?.friendStatus ?? "NONE",
   )
-  const [sendingRequest, setSendingRequest] = useState(false)
+  const [updatingFriendship, setUpdatingFriendship] = useState(false)
+
+  useEffect(() => {
+    setFriendStatus(publicProfile?.friendStatus ?? "NONE")
+  }, [publicProfile?.id, publicProfile?.friendStatus])
 
   useEffect(() => {
     if (publicProfile) {
@@ -87,44 +131,81 @@ export function ProfileHeader({ profile: publicProfile }: Props = {}) {
       ]
     : []
 
-  async function sendFriendRequest() {
-    if ( !publicProfile || publicProfile.isSelf || friendStatus !== "NONE" || sendingRequest)
+  async function updateFriendship() {
+    if (!publicProfile || publicProfile.isSelf || updatingFriendship)
         return
 
-    setSendingRequest(true)
+    setUpdatingFriendship(true)
     try {
-      const response = await apiFetch(`/friends/requests/${publicProfile.id}`, {
-        method: "POST",
-      })
-      const body: unknown = await response.json().catch(() => null)
-      const message =
-        typeof body === "object" && body !== null && "message" in body
-          ? body.message
-          : undefined
+      let nextStatus: ProfileFriendStatus
+      let successMessage: string
 
-      if (!response.ok) {
-        const errorMessage = Array.isArray(message)
-          ? message.filter((item) => typeof item === "string").join(", ")
-          : typeof message === "string"
-            ? message
-            : ""
-        throw new Error(errorMessage || "Could not send friend request")
+      if (friendStatus === "NONE") {
+        const response = await apiFetch(`/friends/requests/${publicProfile.id}`, {
+          method: "POST",
+        })
+        await ensureResponseOk(response, "Could not send friend request")
+        nextStatus = "PENDING_SENT"
+        successMessage = "Friend request sent"
+      } else if (friendStatus === "PENDING_SENT") {
+        const response = await apiFetch(`/friends/requests/sent/${publicProfile.id}`, {
+          method: "DELETE",
+        })
+        await ensureResponseOk(response, "Could not cancel friend request")
+        nextStatus = "NONE"
+        successMessage = "Friend request cancelled"
+      } else if (friendStatus === "PENDING_RECEIVED") {
+        const listResponse = await apiFetch("/friends/requests/incoming")
+        const incoming = await ensureResponseOk(
+          listResponse,
+          "Could not load incoming friend requests",
+        )
+
+        if (!isIncomingFriendRequestList(incoming)) {
+          throw new Error("Invalid incoming friend requests response")
+        }
+
+        const request = incoming.find((item) => item.user.id === publicProfile.id)
+        if (!request) {
+          throw new Error("Friend request not found")
+        }
+
+        const response = await apiFetch(`/friends/requests/${request.id}/accept`, {
+          method: "PATCH",
+        })
+        await ensureResponseOk(response, "Could not accept friend request")
+        nextStatus = "ACCEPTED"
+        successMessage = "Friend request accepted"
+      } else {
+        const response = await apiFetch(`/friends/${publicProfile.id}`, {
+          method: "DELETE",
+        })
+        await ensureResponseOk(response, "Could not remove friend")
+        nextStatus = "NONE"
+        successMessage = "Friend removed"
       }
 
-      setFriendStatus("PENDING_SENT")
-      notify("Friend request sent")
+      setFriendStatus(nextStatus)
+      try {
+        await onFriendshipChanged?.()
+      } catch (error) {
+        const refreshError = error instanceof Error ? ` ${error.message}` : ""
+        notify(`${successMessage}, but the profile could not be refreshed.${refreshError} Reload the page.`)
+        return
+      }
+      notify(successMessage)
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not send friend request")
+      notify(error instanceof Error ? error.message : "Could not update friendship")
     } finally {
-      setSendingRequest(false)
+      setUpdatingFriendship(false)
     }
   }
 
   const friendStatusLabels: Record<ProfileFriendStatus, string> = {
-    NONE: "Add Friend",
-    PENDING_SENT: "Request Sent",
-    PENDING_RECEIVED: "Request Received",
-    ACCEPTED: "Friends",
+    NONE: "Send",
+    PENDING_SENT: "Cancel",
+    PENDING_RECEIVED: "Accept",
+    ACCEPTED: "Unfriend",
   }
 
   return (
@@ -204,16 +285,13 @@ export function ProfileHeader({ profile: publicProfile }: Props = {}) {
           {publicProfile && !publicProfile.isSelf ? (
             <button
               type="button"
-              onClick={sendFriendRequest}
-              disabled={friendStatus !== "NONE" || sendingRequest}
+              onClick={updateFriendship}
+              disabled={updatingFriendship}
               className={`${buttonStyles("primary")} disabled:cursor-not-allowed disabled:opacity-60`}
             >
-              {friendStatus === "NONE" ? (
-                <UserPlus className="size-4" aria-hidden />
-              ) : (
-                <Check className="size-4" aria-hidden />
-              )}
-              {sendingRequest ? "Sending..." : friendStatusLabels[friendStatus]}
+              {friendStatus === "NONE" && <UserPlus className="size-4" aria-hidden />}
+              {friendStatus === "ACCEPTED" && <UserMinus className="size-4" aria-hidden />}
+              {updatingFriendship ? "Processing..." : friendStatusLabels[friendStatus]}
             </button>
           ) : (
             <Link href="/settings/profile" className={buttonStyles("primary")}>
