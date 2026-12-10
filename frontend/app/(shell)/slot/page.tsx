@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import { WeekDayCalendar } from "@/components/slot/week-day-calendar";
+import { XoPanel } from "@/components/slot/xo-panel";
 
 export default function Home() {
   return (
@@ -12,6 +13,9 @@ export default function Home() {
             <WeekDayCalendar />
           </Suspense>
         </div>
+        <Suspense fallback={null}>
+          <XoPanel />
+        </Suspense>
       </div>
     </div>
   );
