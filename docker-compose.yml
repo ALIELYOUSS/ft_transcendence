@@ -2,8 +2,9 @@ services:
   db:
     image: postgres:17-alpine
     restart: always
-    ports:
-      - "127.0.0.1:5432:5432"
+    # No published port: the database is reached only inside the Docker network, so
+    # `make up` cannot fail when port 5432 is already used on the host (a local Postgres).
+    # To look at the data: `make adminer`, or `docker compose exec db psql -U wemeet`.
     volumes:
       - db_data:/var/lib/postgresql/data
     environment:
@@ -47,7 +48,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-   
     networks:
       - internal
 
