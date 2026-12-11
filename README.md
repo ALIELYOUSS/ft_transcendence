@@ -34,7 +34,7 @@ A user publishes a Slot (for example "Football at Parc de la Ligue Arabe, Saturd
 | OpenSSL | any | Used by `make env` to generate secrets |
 | Google Chrome | latest stable | Supported browser |
 | Google Cloud OAuth client | optional | Only for "Continue with Google" |
-| Gemini API key | required by the AI modules | The backend refuses to start without `GEMINI_API_KEY` |
+| Gemini API key | optional | Powers the AI assistant, Slot ranking and image tags. Without `GEMINI_API_KEY` the backend still starts, logs a warning and disables those features |
 
 Node.js is **not** needed on the host: everything is built inside the containers.
 
@@ -250,6 +250,7 @@ Every relation to `User` cascades on delete, so deleting an account removes the 
 | Slots | Create, edit, delete, join and leave with capacity and expiry | maboulah |
 | Calendar | Week and agenda views, booking dialog, Slot editor | maboulah |
 | Map | Leaflet map with a pin per Slot | maboulah |
+| XO game | Invite people from a Slot you joined to a live tic-tac-toe match; nothing is saved | maboulah |
 | Real-time chat | One room per Slot, presence, attachments, delete and clear | gzafer |
 | Notifications | Stored notifications with live delivery and a top-bar centre | gzafer |
 | AI assistant | Streaming answers with user context and Slot recommendation cards | gzafer |
@@ -266,10 +267,11 @@ Every relation to `User` cascades on delete, so deleting an account removes the 
 ## Modules
 
 ```mermaid
-pie showData title Points by category (18 claimed, 14 required)
+pie showData title Points by category (20 claimed, 14 required)
     "Web" : 9
     "User Management" : 4
     "Artificial Intelligence" : 3
+    "Gaming" : 2
     "Modules of choice (Slots)" : 2
 ```
 
@@ -287,7 +289,8 @@ pie showData title Points by category (18 claimed, 14 required)
 | 10 | Complete LLM system interface | Major | 2 | Gemini streaming chat, error handling, rate limiting, fallback models | gzafer |
 | 11 | Image recognition and tagging system | Minor | 1 | Gemini vision descriptions and tags saved on posts | gzafer |
 | 12 | **Module of choice: Slots** | Major | 2 | Transactional booking engine, lifecycle state machine, chat coupling, calendar and map | maboulah |
-| | **Total** | | **18** | | |
+| 13 | Complete web-based game (XO) | Major | 2 | Tic-tac-toe between members of the same Slot: invitations with notifications, the first to accept closes joining, live board over Socket.IO, server-checked turns, win, draw and leave rules | maboulah |
+| | **Total** | | **20** | | |
 
 ### Why the Slots module is a Major module of choice
 
