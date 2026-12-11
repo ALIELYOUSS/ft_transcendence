@@ -93,7 +93,7 @@ export class LikesService {
         type: NotificationType.LIKE,
         action: NotificationAction.CREATED,
         title: 'New like',
-        message: 'Someone liked your post.',
+        message: `${like.user.username} liked your post.`,
         data: {postId,likeId: like.id,
         },
       });
@@ -111,13 +111,17 @@ export class LikesService {
       throw new NotFoundException('Blog not found');
     }
 
+    const include = {
+      user: { select: { username: true } },
+    };
+
     let like;
     let created = true;
 
     try {
       like = await this.prisma.like.create({
         data: { userId, blogId },
-        select: { id: true },
+        include,
       });
     } catch (e) {
       if ((e as { code?: string }).code !== 'P2002') throw e;
@@ -126,7 +130,7 @@ export class LikesService {
       created = false;
       like = await this.prisma.like.findUniqueOrThrow({
         where: { userId_blogId: { userId, blogId } },
-        select: { id: true },
+        include,
       });
     }
 
@@ -137,7 +141,7 @@ export class LikesService {
         type: NotificationType.LIKE,
         action: NotificationAction.CREATED,
         title: 'New like',
-        message: 'Someone liked your blog.',
+        message: `${like.user.username} liked your blog.`,
         data: {blogId,likeId: like.id,},
       });
     }

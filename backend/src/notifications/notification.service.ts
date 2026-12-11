@@ -1,5 +1,6 @@
-import { Injectable, BadRequestException, NotFoundException,} from '@nestjs/common';
-import { Prisma, NotificationAction, NotificationType } from '@prisma/client';
+import { Injectable, BadRequestException, Logger, NotFoundException,} from '@nestjs/common';
+import { FriendStatus, NotificationAction, NotificationType, Prisma, ProfileVisibility,
+} from '@prisma/client';
 import { isUUID } from 'class-validator';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -59,6 +60,8 @@ function parseNotificationCursor(value: string): NotificationCursor {
 
 @Injectable()
 export class NotificationService {
+  private readonly logger = new Logger(NotificationService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly eventEmitter: EventEmitter2,
@@ -92,6 +95,71 @@ export class NotificationService {
     });
 
     return notification;
+  }
+
+  async notifyAcceptedFriends(
+    actorId: string,
+    input: Omit<CreateNotificationInput, 'userId' | 'actorId' | 'message'>,
+    messageForActor: (username: string) => string,
+  ) {
+    try {
+      const actor = await this.prisma.user.findUnique({
+        where: { id: actorId },
+        select: {
+          username: true,
+          settings: { select: { profileVisibility: true } },
+        },
+      });
+
+      if (!actor) {
+        throw new Error(`Notification actor ${actorId} was not found`);
+      }
+
+      if (actor.settings?.profileVisibility === ProfileVisibility.PRIVATE) {
+        return;
+      }
+
+      const friendships = await this.prisma.friend.findMany({
+        where: {
+          status: FriendStatus.ACCEPTED,
+          OR: [{ userId: actorId }, { friendId: actorId }],
+        },
+        select: { userId: true, friendId: true },
+      });
+      const recipients = [
+        ...new Set(
+          friendships.map((friendship) =>
+            friendship.userId === actorId ? friendship.friendId : friendship.userId,
+          ),
+        ),
+      ];
+
+      const results = await Promise.allSettled(
+        recipients.map((userId) =>
+          this.createNotification({
+            ...input,
+            userId,
+            actorId,
+            message: messageForActor(actor.username),
+          }),
+        ),
+      );
+      for (const result of results) {
+        if (result.status === 'rejected') {
+          this.logger.error(
+            `Failed to create ${input.type} ${input.action} notification`,
+            result.reason instanceof Error
+              ? result.reason.stack
+              : String(result.reason),
+          );
+        }
+      }
+    } catch (error) {
+      this.logger.error(
+        `Failed to notify friends about ${input.type} ${input.action}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 
   async getNotifications(userId: string, before?: string) {

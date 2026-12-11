@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 
@@ -12,6 +13,7 @@ import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
 export class FriendsService {
+  private readonly logger = new Logger(FriendsService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationService: NotificationService,
@@ -75,11 +77,10 @@ export class FriendsService {
       throw e;
     }
 
-    const sender = await this.prisma.user.findUnique({
+    const sender = await this.prisma.user.findUniqueOrThrow({
       where: { id: senderId },
       select: { username: true },
     });
-    const senderName = sender?.username ?? 'A user';
 
     await this.notificationService.createNotification({
       userId: receiverId,
@@ -87,7 +88,7 @@ export class FriendsService {
       type: NotificationType.FRIEND,
       action: NotificationAction.CREATED,
       title: 'New friend request',
-      message: `${senderName} sent you a friend request.`,
+      message: `${sender.username} sent you a friend request.`,
       data: {
         friendRequestId: request.id,
         senderId,
@@ -123,6 +124,38 @@ export class FriendsService {
     return rows.map((row) => (row.userId === userId ? row.friend : row.user));
   }
 
+
+  private async notifyFriendEvent(
+    recipientId: string,
+    actorId: string,
+    action: NotificationAction,
+    title: string,
+    messageForActor: (username: string) => string,
+    data?: Prisma.InputJsonValue,
+  ) {
+    try {
+      const actor = await this.prisma.user.findUniqueOrThrow({
+        where: { id: actorId },
+        select: { username: true },
+      });
+
+      await this.notificationService.createNotification({
+        userId: recipientId,
+        actorId,
+        type: NotificationType.FRIEND,
+        action,
+        title,
+        message: messageForActor(actor.username),
+        data,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to create ${title.toLowerCase()} notification`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
   async removeFriend(userId: string, otherUserId: string) {
     if (userId === otherUserId) {
       throw new BadRequestException('You cannot remove yourself');
@@ -141,6 +174,15 @@ export class FriendsService {
     if (count === 0) {
       throw new NotFoundException('Friend not found');
     }
+
+
+    await this.notifyFriendEvent(
+      otherUserId,
+      userId,
+      NotificationAction.DELETED,
+      'Friend removed',
+      (username) => `${username} removed you from their friends list.`,
+    );
 
     return { message: 'Friend removed' };
   }
@@ -193,18 +235,17 @@ export class FriendsService {
       data: { status: FriendStatus.ACCEPTED },
     });
 
-    await this.notificationService.createNotification({
-      userId: request.userId,
-      actorId: userId,
-      type: NotificationType.FRIEND,
-      action: NotificationAction.UPDATED,
-      title: 'Friend request accepted',
-      message: 'Your friend request was accepted.',
-      data: {
+    await this.notifyFriendEvent(
+      request.userId,
+      userId,
+      NotificationAction.UPDATED,
+      'Friend request accepted',
+      (username) => `${username} accepted your friend request.`,
+      {
         friendRequestId: requestId,
         friendId: userId,
       },
-    });
+    );
 
     return acceptedRequest;
   }
@@ -227,10 +268,21 @@ export class FriendsService {
     if (request.status !== FriendStatus.PENDING) {
       throw new BadRequestException('This request is not pending');
     }
-
-    return this.prisma.friend.delete({
+    
+    const declinedRequest = await this.prisma.friend.delete({
       where: { id: requestId },
     });
+
+    await this.notifyFriendEvent(
+      request.userId,
+      userId,
+      NotificationAction.DELETED,
+      'Friend request declined',
+      (username) => `${username} declined your friend request.`,
+      { friendRequestId: requestId, senderId: request.userId },
+    );
+
+    return declinedRequest;
   }
 
   async cancelRequest(senderId: string, receiverId: string) {

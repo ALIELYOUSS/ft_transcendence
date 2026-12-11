@@ -1,10 +1,11 @@
 import { Injectable, BadRequestException,NotFoundException,ForbiddenException, Logger,} from '@nestjs/common';
-import { Prisma, ProfileVisibility, FriendStatus } from '@prisma/client';
+import { Prisma, ProfileVisibility, FriendStatus, NotificationType, NotificationAction } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadsService } from '../uploads/uploads.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { ImageAnalysisService } from '../image-analysis/image-analysis.service';
+import { NotificationService } from '../notifications/notification.service';
 
 import { SearchPostsDto } from './dto/search-posts.dto';
 
@@ -16,6 +17,7 @@ export class PostsService {
     private readonly prisma: PrismaService,
     private readonly uploadsService: UploadsService,
     private readonly imageAnalysisService: ImageAnalysisService,
+    private readonly notificationService: NotificationService,
   ) {}
 
   // create a post with multi img
@@ -105,6 +107,13 @@ export class PostsService {
         },
       },
     });
+
+    await this.notificationService.notifyAcceptedFriends(userId, {
+      type: NotificationType.POST,
+      action: NotificationAction.CREATED,
+      title: 'New post',
+      data: { postId: post.id },
+    }, (username) => `${username} shared a new post.`);
 
     return {
       ...createdPost,
@@ -320,6 +329,13 @@ export class PostsService {
       },
     });
 
+    await this.notificationService.notifyAcceptedFriends(userId, {
+      type: NotificationType.POST,
+      action: NotificationAction.UPDATED,
+      title: 'Post updated',
+      data: { postId },
+    }, (username) => `${username} updated a post.`);
+
     return {
       ...updatedPost,
       images: updatedPost.images.map(({ storageKey, ...image }) => ({
@@ -366,6 +382,13 @@ export class PostsService {
       this.prisma.post.delete({ where: { id: postId } }),
     ]);
 
+
+    await this.notificationService.notifyAcceptedFriends(userId, {
+      type: NotificationType.POST,
+      action: NotificationAction.DELETED,
+      title: 'Post deleted',
+    }, (username) => `${username} deleted a post.`);
+    
     return {
       message: 'Post deleted successfully',
     };

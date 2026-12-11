@@ -130,7 +130,7 @@ export class CommentsService {
         type: NotificationType.COMMENT,
         action: NotificationAction.CREATED,
         title: 'New comment',
-        message: 'Someone commented on your post.',
+        message: `${createdComment.user.username} commented on your post.`,
         data: {
           postId,
           commentId: createdComment.id,
@@ -172,7 +172,7 @@ export class CommentsService {
         type: NotificationType.COMMENT,
         action: NotificationAction.CREATED,
         title: 'New comment',
-        message: 'Someone commented on your blog.',
+        message: `${createdComment.user.username} commented on your blog.`,
         data: {
           blogId,
           commentId: createdComment.id,

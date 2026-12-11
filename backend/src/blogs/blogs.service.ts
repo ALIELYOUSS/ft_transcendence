@@ -1,10 +1,11 @@
 import { ForbiddenException, Injectable, BadRequestException, NotFoundException} from '@nestjs/common'
-import { FriendStatus, ProfileVisibility } from '@prisma/client'
+import { FriendStatus, ProfileVisibility , NotificationAction, NotificationType,} from '@prisma/client'
 import { PrismaService} from '../prisma/prisma.service'
 import { CreateBlogDto } from './create-blog.dto'
 import { LikesService } from '../likes/likes.service'
 import { CommentsService } from '../comments/comments.service'
 import { ListCommentsDto } from '../comments/dto/list-comments.dto'
+import { NotificationService } from '../notifications/notification.service'
 
 const blogSelect = { id: true, category: true, title: true, body: true, createdAt: true } as const
 
@@ -14,9 +15,10 @@ export class BlogsService {
         private readonly prisma: PrismaService,
         private readonly likesService: LikesService,
         private readonly commentsService: CommentsService,
+        private readonly notificationService: NotificationService,
     ) {}
 
-    create(userId: string, data: CreateBlogDto) {
+   async create(userId: string, data: CreateBlogDto) {
     
     const category = data.category.trim()
     const title = data.title.trim()
@@ -25,10 +27,18 @@ export class BlogsService {
     if (!category || !title || !body) {
       throw new BadRequestException('Category, title, and body cannot be empty')}
 
-    return this.prisma.blogPost.create({
+    const blog = await this.prisma.blogPost.create({
             data: {category, title, body, userId},
             select: blogSelect,
         })
+        await this.notificationService.notifyAcceptedFriends(userId, {
+            type: NotificationType.POST,
+            action: NotificationAction.CREATED,
+            title: 'New blog',
+            data: { blogId: blog.id },
+        }, (username) => `${username} published a new blog.`)
+
+        return blog
     }
 
     findMine(userId: string) {
@@ -118,6 +128,12 @@ export class BlogsService {
         }
 
         await this.prisma.blogPost.delete({ where: { id: blogId } })
+
+        await this.notificationService.notifyAcceptedFriends(userId, {
+            type: NotificationType.POST,
+            action: NotificationAction.DELETED,
+            title: 'Blog deleted',
+        }, (username) => `${username} deleted a blog.`)
 
         return { message: 'Blog deleted successfully' }
     }
