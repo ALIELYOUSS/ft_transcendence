@@ -14,10 +14,6 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ChatGateway } from '../../chat/chat.gateway';
 import { NotificationService } from '../../notifications/notification.service';
 
-// XO (tic-tac-toe) between two people of the same Slot.
-// Games live only in memory: nothing is written to the database except the
-// invitation notification, which goes through the normal notification system.
-
 export type XoMark = 'X' | 'O';
 type Cell = XoMark | null;
 export type XoStatus = 'WAITING' | 'PLAYING' | 'FINISHED' | 'CANCELLED';
@@ -96,7 +92,6 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
     if (this.cleanupTimer) clearInterval(this.cleanupTimer);
   }
 
-  // ---------- reads ----------
 
   async getSlotMates(slotId: string, userId: string) {
     await this.assertSlotParticipant(slotId, userId);
@@ -120,7 +115,6 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
       .map((game) => this.toView(game, userId));
   }
 
-  // ---------- actions ----------
 
   async create(userId: string, slotId: string, inviteeIds: string[]) {
     const slot = await this.prisma.slot.findUnique({
@@ -141,7 +135,6 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
       throw new ConflictException('Finish your current XO game first');
     }
     if (active && active.status === 'WAITING' && active.hostId === userId) {
-      // Opening a new invitation replaces your previous one.
       this.finish(active, null, 'CANCELLED', 'CANCELLED');
     }
 
@@ -188,8 +181,6 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
             userId: inviteeId,
             actorId: userId,
             type: NotificationType.SLOT,
-            // JOINED makes the existing bell-click route open /slot?slotId=…,
-            // where the XO panel shows the invitation.
             action: NotificationAction.JOINED,
             title: 'XO invitation',
             message: `${hostName} invited you to play XO in "${slot.title}".`,
@@ -214,7 +205,6 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
       throw new ForbiddenException('You were not invited to this game');
     }
     if (game.status !== 'WAITING' || game.opponentId) {
-      // Joining closes as soon as one invited person accepts.
       throw new ConflictException('This game already has a player');
     }
     const active = this.findActiveGameFor(userId);
@@ -329,7 +319,6 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
       return { left: true };
     }
 
-    // Finished or cancelled: just close it for this person.
     game.leftIds.add(userId);
     this.removeFor(game, userId);
     if (this.involvedIds(game).every((id) => game.leftIds.has(id) || !this.isRelevantTo(game, id))) {
@@ -338,7 +327,6 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
     return { left: true };
   }
 
-  // ---------- helpers ----------
 
   private getGame(gameId: string): XoGame {
     const game = this.games.get(gameId);
@@ -379,7 +367,6 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
   private isRelevantTo(game: XoGame, userId: string): boolean {
     if (game.leftIds.has(userId)) return false;
     if (userId === game.hostId || userId === game.opponentId) return true;
-    // Invited people only see open invitations they have not declined.
     return game.status === 'WAITING' && game.invitedIds.includes(userId) && !game.declinedIds.has(userId);
   }
 
@@ -416,8 +403,6 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  // Sends each involved person their own view of the game, over the socket
-  // rooms the chat gateway already keeps per user ("user:<id>").
   private broadcast(game: XoGame) {
     const server = this.chatGateway.server;
     if (!server) return;
@@ -427,14 +412,11 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
       if (this.isRelevantTo(game, userId)) {
         server.to(`user:${userId}`).emit(UPDATE_EVENT, this.toView(game, userId));
       } else {
-        // e.g. someone else accepted first: joining is closed for this person.
         server.to(`user:${userId}`).emit(REMOVED_EVENT, { id: game.id, reason: game.opponentId ? 'TAKEN' : game.endReason });
       }
     }
   }
 
-  // Once joining is closed (accepted, declined, cancelled, expired), the
-  // "invited you to play XO" notifications are removed so no dead invite stays in the bell.
   private clearInvites(game: XoGame, userIds: string[]) {
     if (userIds.length === 0) return;
     this.prisma.notification

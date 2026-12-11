@@ -9,13 +9,11 @@ import { XoService } from './xo.service';
 export class XoController {
   constructor(private readonly xoService: XoService) {}
 
-  // Games and invitations that concern the current user.
   @Get('mine')
   listMine(@CurrentUserId() userId: string) {
     return this.xoService.listMine(userId);
   }
 
-  // People of the Slot the current user can invite.
   @Get('slot/:slotId/mates')
   getMates(@Param('slotId', ParseUUIDPipe) slotId: string, @CurrentUserId() userId: string) {
     return this.xoService.getSlotMates(slotId, userId);

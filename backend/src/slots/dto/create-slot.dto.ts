@@ -24,7 +24,7 @@ export class Place {
 export class CreateSlotDto {
   @ApiProperty()
   @IsString()
-  @MaxLength(70)
+  @MaxLength(50)
   title: string;
 
   @ApiProperty({ type: Place })
@@ -42,7 +42,7 @@ export class CreateSlotDto {
   @ApiProperty()
   @IsInt()
   @Min(1)
-  @Max(1000)
+  @Max(20)
   capacityTarget: number;
 
   @ApiProperty({ example: '2026-11-17T10:00:00.000Z' })
