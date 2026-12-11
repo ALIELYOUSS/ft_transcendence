@@ -103,7 +103,7 @@ export function TopBar() {
   }
 
   return (
-    <header className="flex h-18 shrink-0 items-center gap-3 border-b border-line px-4 sm:gap-5 sm:px-6">
+    <header className="relative z-[1200] flex h-18 shrink-0 items-center gap-3 border-b border-line px-4 sm:gap-5 sm:px-6">
       <Link
         href="/feed"
         aria-label="WeMeet home"

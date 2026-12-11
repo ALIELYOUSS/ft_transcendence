@@ -360,6 +360,7 @@ export class ChatService {
       const chat = await tx.groupChat.findUnique({
         where: { id: chatId },
         select: {
+          directKey: true,
           isActive: true,
           slot: {
             select: {
@@ -403,6 +404,28 @@ export class ChatService {
         throw new ForbiddenException(
           'You are not a participant in this chat',
         );
+      }
+
+      if (chat.directKey) {
+        const otherParticipant = chat.participants.find(
+          (chatParticipant) => chatParticipant.userId !== userId,
+        );
+        const friendship = otherParticipant
+          ? await tx.friend.findFirst({
+              where: {
+                status: FriendStatus.ACCEPTED,
+                OR: [
+                  { userId, friendId: otherParticipant.userId },
+                  { userId: otherParticipant.userId, friendId: userId },
+                ],
+              },
+              select: { id: true },
+            })
+          : null;
+
+        if (!friendship) {
+          throw new ForbiddenException('You can only message friends');
+        }
       }
 
       const attachmentIds = sendMessageDto.attachmentIds ?? [];
@@ -480,8 +503,6 @@ export class ChatService {
       };
     });
 
-    // Broadcast the saved message to every active chat participant.
-    // This works for messages sent through REST and WebSocket.
     this.eventEmitter.emit('chat.message.created', {
       participantIds: result.participantIds,
       message: result.message,
@@ -569,7 +590,6 @@ export class ChatService {
     const hasMore = messages.length > 50;
     const page = messages.slice(0, 50);
 
-    // Return messages oldest-to-newest for normal chat display.
     page.reverse();
 
     const oldestMessage = page[0] ?? null;

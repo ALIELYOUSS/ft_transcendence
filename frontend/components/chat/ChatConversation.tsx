@@ -62,11 +62,10 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingAttachmentIdsRef = useRef<string[]>([]);
+  const chatSettingsRef = useRef<HTMLDivElement>(null);
 
-  // Prevent multiple older-message requests at the same time.
   const loadingOlderRef = useRef(false);
 
-  // Preserve scroll position when older messages are prepended.
   const pendingPrependScrollRef = useRef<{
     scrollHeight: number;
     scrollTop: number;
@@ -83,13 +82,31 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
     setUploadProgress(null);
     pendingAttachmentIdsRef.current = [];
 
-    // Reset pagination when switching chats.
     setNextCursor(null);
     setHasMoreMessages(false);
     setIsLoadingOlder(false);
     loadingOlderRef.current = false;
     pendingPrependScrollRef.current = null;
   }, [chatId]);
+
+  useEffect(() => {
+    if (!showSettings) return;
+
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (
+        chatSettingsRef.current &&
+        !chatSettingsRef.current.contains(event.target as Node)
+      ) {
+        setShowSettings(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", closeOnOutsidePress);
+
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePress);
+    };
+  }, [showSettings]);
 
   const handleFileSelection = (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -134,8 +151,6 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       ...previous,
       ...validFiles.slice(0, remaining),
     ]);
-
-    // Allows the user to select the same file again later.
     e.target.value = "";
   };
 
@@ -264,7 +279,6 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
           merged.set(message.id, message)
         );
 
-        // Preserve existing messages, including new socket messages.
         existing.forEach((message) =>
           merged.set(message.id, message)
         );
@@ -295,7 +309,6 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
     }
   };
 
-  // Socket.IO connection and message handling.
   useEffect(() => {
     if (!currentChat || !currentChat.isActive) return;
 
@@ -342,7 +355,6 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       const uploadedIds = pendingAttachmentIdsRef.current;
       pendingAttachmentIdsRef.current = [];
 
-      // Remove uploaded files that were not attached to a message.
       void Promise.allSettled(
         uploadedIds.map((id) =>
           apiFetch(`/uploads/${id}`, { method: "DELETE" })
@@ -387,7 +399,6 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
     setMessagesByChat,
   ]);
 
-  // Handle scrolling after messages change.
   useLayoutEffect(() => {
     const container = messagesContainerRef.current;
 
@@ -406,7 +417,6 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       return;
     }
 
-    // Keep the existing behavior for initial messages and new messages.
     container.scrollTop = container.scrollHeight;
   }, [messages, chatId]);
 
@@ -437,7 +447,6 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
 
     const trimmedMessage = newMessage.trim();
 
-    // Allow sending a message with attachments and no text.
     if (!trimmedMessage && selectedFiles.length === 0) return;
 
     const socket = getSocket();
@@ -493,14 +502,12 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
         });
       }
 
-      // Send the message and its uploaded attachment IDs.
       socket.emit("sendMessage", {
         chatId,
         content: trimmedMessage || undefined,
         attachmentIds: uploadedIds,
       });
     } catch (err) {
-      // Delete files uploaded before the failure.
       pendingAttachmentIdsRef.current = [];
 
       await Promise.allSettled(
@@ -575,7 +582,16 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
 
         {currentChat.slotId === null && otherParticipant && (
           <div className="relative size-10 shrink-0">
-            <div className="size-full overflow-hidden rounded-full bg-[#f8b50e]/15">
+            <button
+              type="button"
+              onClick={() =>
+                router.push(
+                  `/profile/${encodeURIComponent(otherParticipant.id)}`
+                )
+              }
+              aria-label={`View ${otherParticipant.username}'s profile`}
+              className="size-full overflow-hidden rounded-full border border-gray-200 bg-[#f8b50e]/15"
+            >
               {otherParticipant.avatarUrl ? (
                 <img
                   src={otherParticipant.avatarUrl}
@@ -587,11 +603,11 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                   {otherParticipant.username.charAt(0).toUpperCase()}
                 </div>
               )}
-            </div>
+            </button>
             <span
               role="img"
               aria-label={`${otherParticipant.username} is ${otherParticipant.isOnline ? "online" : "offline"}`}
-              className={`absolute bottom-0 right-0 size-3 rounded-full border-2 border-white ${
+              className={`pointer-events-none absolute bottom-0 right-0 size-3 rounded-full border-2 border-white ${
                 otherParticipant.isOnline ? "bg-green-500" : "bg-gray-400"
               }`}
             />
@@ -604,7 +620,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
           </h2>
         </div>
 
-        <div className="relative ml-auto">
+        <div ref={chatSettingsRef} className="relative ml-auto">
           <button
             onClick={() => setShowSettings((prev) => !prev)}
             className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
@@ -706,7 +722,17 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                   }`}
                 >
                   {!isOwnMessage && (
-                    <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-[#f8b50e]/20">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        sender &&
+                        router.push(
+                          `/profile/${encodeURIComponent(sender.id)}`
+                        )
+                      }
+                      aria-label={`View ${username}'s profile`}
+                      className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-gray-200 bg-[#f8b50e]/20"
+                    >
                       {sender?.avatarUrl ? (
                         <img
                           src={sender.avatarUrl}
@@ -718,7 +744,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                           {username.charAt(0).toUpperCase()}
                         </div>
                       )}
-                    </div>
+                    </button>
                   )}
 
                   <div className="flex max-w-[75%] flex-col gap-1">
@@ -798,7 +824,16 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                   </div>
 
                   {isOwnMessage && (
-                    <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-[#0b0e12]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        router.push(
+                          `/profile/${encodeURIComponent(currentChat.currentUserId)}`
+                        )
+                      }
+                      aria-label="View your profile"
+                      className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-gray-200 bg-[#0b0e12]"
+                    >
                       {currentChat.participants.find(
                         (participant) =>
                           participant.id === currentChat.currentUserId
@@ -818,7 +853,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                           Y
                         </div>
                       )}
-                    </div>
+                  </button>
                   )}
                 </div>
               );
@@ -989,7 +1024,16 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                   key={participant.id}
                   className="flex items-center gap-3 rounded-xl p-2 hover:bg-gray-50"
                 >
-                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[#f8b50e]/15">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      router.push(
+                        `/profile/${encodeURIComponent(participant.id)}`
+                      )
+                    }
+                    aria-label={`View ${participant.username}'s profile`}
+                    className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-gray-200 bg-[#f8b50e]/15"
+                  >
                     {participant.avatarUrl ? (
                       <img
                         src={participant.avatarUrl}
@@ -1001,7 +1045,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                         {participant.username.charAt(0).toUpperCase()}
                       </div>
                     )}
-                  </div>
+                  </button>
 
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-[#0b0e12]">
