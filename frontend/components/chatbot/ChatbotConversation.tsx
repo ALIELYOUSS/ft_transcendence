@@ -548,6 +548,7 @@ export default function ChatbotConversation() {
             <textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
+              maxLength={1000}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
