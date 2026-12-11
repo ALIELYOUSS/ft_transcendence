@@ -96,6 +96,7 @@ export function verifyTwoFactorLogin(code: string) {
 export const GOOGLE_ERRORS: Record<string, string> = {
   google_failed: 'Google sign-in failed. Please try again.',
   google_email_unverified: 'Your Google email address is not verified.',
+  google_email_in_use: 'An account with this email already exists. Sign in with your email and password.',
 };
 
 export async function recognizeImage(file: File): Promise<string> {

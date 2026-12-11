@@ -13,6 +13,7 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { CreateAuthDto } from './dto/create-auth.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
 import { emailMatches, normalizeEmail } from './email';
+import { GoogleEmailInUseException } from './google/google-email-in-use.exception';
 import { GoogleEmailUnverifiedException } from './google/google-email-unverified.exception';
 import { GoogleUser } from './google/google.strategy';
 import { createAccessToken, createRefreshToken, readRefreshToken } from './jwt/tokens';
@@ -218,15 +219,15 @@ export class AuthService {
     let user = await this.prisma.user.findUnique({ where: { googleId: googleUser.googleId } });
 
     if (!user) {
-      user = await this.prisma.user.findFirst({
+      const emailOwner = await this.prisma.user.findFirst({
         where: { email: emailMatches(email) },
-        orderBy: { createdAt: 'asc' },
+        select: { id: true },
       });
-      if (user) {
-        await this.prisma.user.update({
-          where: { id: user.id },
-          data: { googleId: googleUser.googleId },
-        });
+      // Never link Google to an existing account found only by its email: that email
+      // was typed at signup (or in Settings) and never verified, so linking would let
+      // whoever created the account keep a password into the Google user's account.
+      if (emailOwner) {
+        throw new GoogleEmailInUseException();
       }
     }
 
