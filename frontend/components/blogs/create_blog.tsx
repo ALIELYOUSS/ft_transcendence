@@ -42,9 +42,9 @@ export function CreateBlogPost({ onCreateBlogPost }: Props) {
     <form onSubmit={submit} noValidate className="mb-5 grid gap-3 rounded-xl border border-line bg-white p-4">
       <input value={category} onChange={(event) => setCategory(event.target.value)}  aria-label="category" placeholder="Category" maxLength={20} required disabled={saving} className={`${inputClass} h-10`} />
 
-      <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Title" aria-label="title" maxLength={120} required disabled={saving} className={`${inputClass} h-10`}/>
+      <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Title" aria-label="title" maxLength={70} required disabled={saving} className={`${inputClass} h-10`}/>
 
-      <textarea value={body} onChange={(event) => setBody(event.target.value)} placeholder="Write your blog..."  aria-label="body" maxLength={600} required disabled={saving} rows={5} className={`${inputClass} resize-y py-2.5`}/>
+      <textarea value={body} onChange={(event) => setBody(event.target.value)} placeholder="Write your blog..."  aria-label="body" maxLength={170} required disabled={saving} rows={5} className={`${inputClass} resize-y py-2.5`}/>
 
       {error && (<p role="alert" className="flex items-center gap-1.5 text-sm text-danger">
         <CircleAlert className="size-4 shrink-0" aria-hidden/>

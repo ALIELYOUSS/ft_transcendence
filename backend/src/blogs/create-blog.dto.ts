@@ -8,11 +8,11 @@ export class CreateBlogDto{
 
     @IsString()
     @IsNotEmpty()
-    @MaxLength(120)
+    @MaxLength(70)
     title: string
 
     @IsString()
     @IsNotEmpty()
-    @MaxLength(600)
+    @MaxLength(170)
     body: string
 }

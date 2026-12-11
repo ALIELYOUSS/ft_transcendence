@@ -26,6 +26,12 @@ export class BlogsService {
 
     if (!category || !title || !body) {
       throw new BadRequestException('Category, title, and body cannot be empty')}
+    if (category.length > 20)
+      throw new BadRequestException('Category exceeds maximum length')
+    if (title.length > 70)
+        throw new BadRequestException('Title exceeds maximum length')
+    if (body.length > 170)
+        throw new BadRequestException('Body exceeds maximum length')
 
     const blog = await this.prisma.blogPost.create({
             data: {category, title, body, userId},
