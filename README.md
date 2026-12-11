@@ -14,9 +14,9 @@ A user publishes a Slot (for example "Football at Parc de la Ligue Arabe, Saturd
 
 - **Slots**: create, join and leave meetups with capacity limits, safe concurrent booking and automatic expiry ([full documentation](backend/src/slots/README.md))
 - **Calendar and map discovery**: week and agenda views, and Leaflet map pins for every upcoming Slot
-- **Real-time group chat** per Slot, with online presence, file attachments and notifications over Socket.IO
-- **Social feed**: posts with images, AI-generated image tags, likes, nested comment replies
-- **Friends system**: requests, friends list, blocking, online status
+- **Real-time chat**: a group chat per Slot and 1-to-1 chat between friends, with online presence, file attachments and notifications over Socket.IO
+- **Social feed**: posts with images, AI-generated image tags, likes and comments; short blog posts on profiles
+- **Friends system**: requests (send, accept, decline, cancel), unfriend, online status
 - **AI assistant ("Sidekick")**: streaming LLM answers that know the user's context and recommend Slots ranked by interest
 - **Secure accounts**: email and password, Google OAuth 2.0, TOTP two-factor authentication, httpOnly JWT cookies, per-device sessions
 - **Profiles and settings**: avatar, bio, interests, privacy visibility, account and security settings
@@ -118,7 +118,7 @@ sequenceDiagram
 |---|---|---|---|
 | Ali Elyoussoufi | alel-you | *To be confirmed* + Developer | Authentication and authorization, deployment (Docker, Nginx, HTTPS), Prisma setup and database connection, project structure |
 | Ghita Zafer | gzafer | *To be confirmed* + Developer | Real-time chat and presence, notifications, AI assistant, AI Slot ranking, image recognition |
-| Oumaima Houafi | ohouafi | *To be confirmed* + Developer | Social feed (posts, comments, likes), friends and blocking, people discovery, post uploads |
+| Oumaima Houafi | ohouafi | *To be confirmed* + Developer | Social feed (posts, comments, likes), friends, people discovery, post uploads |
 | Marwan Boulahrouf | maboulah | *To be confirmed* + Developer | Slots module (lifecycle, capacity, concurrency, expiry), calendar, map |
 | Salah Eddine Bouaa | sbouaa | *To be confirmed* + Developer | Profiles, settings (account, privacy, profile, security UI), app shell and UI components |
 
@@ -156,12 +156,9 @@ erDiagram
     User ||--o| UserSettings : "has"
     User }o--o{ Interest : "likes"
     User ||--o{ Friend : "sends"
-    User ||--o{ Block : "blocks"
     User ||--o{ Post : "writes"
     Post ||--o{ Comment : "has"
-    Comment ||--o{ Comment : "replies"
     Post ||--o{ Like : "has"
-    Comment ||--o{ CommentLike : "has"
     User ||--o{ Slot : "hosts"
     Slot ||--o{ SlotParticipant : "has"
     User ||--o{ SlotParticipant : "joins"
@@ -256,8 +253,8 @@ Every relation to `User` cascades on delete, so deleting an account removes the 
 | AI assistant | Streaming answers with user context and Slot recommendation cards | gzafer |
 | AI Slot ranking | Gemini scores open Slots against the user's interests | gzafer |
 | Image recognition and tagging | Image descriptions and post tags | gzafer |
-| Social feed | Posts with images, likes, comments and replies | ohouafi |
-| Friends and blocking | Requests, friends list, block and unblock | ohouafi |
+| Social feed | Posts with images, likes and comments | ohouafi |
+| Friends | Requests, accept, decline, cancel, unfriend | ohouafi |
 | People discovery | Search and suggestions | ohouafi |
 | File uploads | Post and avatar images with type and size validation | ohouafi, gzafer |
 | Profiles | Profile page with information and posts | sbouaa |
@@ -317,7 +314,7 @@ The full justification, with diagrams of the lifecycle, the booking transaction 
 - **Challenges:** keeping socket rooms in sync when users leave or chats are deleted; handling model timeouts with fallback models.
 
 ### ohouafi (Oumaima): social feed and friends
-- Posts with images, likes, comments with replies and comment likes; the friends system with requests and blocking; people discovery.
+- Posts with images, likes and comments; the friends system (requests, accept, decline, unfriend); people discovery.
 - **Challenges:** reliable image uploads with real content-type validation and consistent image URLs across the feed.
 
 ### maboulah (Marwan): Slots, calendar and map
