@@ -27,6 +27,7 @@ function setup(hidden: string[] = []) {
         ),
       ),
     },
+    notification: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
     user: {
       findMany: jest.fn(({ where }) =>
         Promise.resolve((where.id.in as string[]).map((id) => ({ id, username: id, avatarUrl: null }))),
@@ -40,7 +41,7 @@ function setup(hidden: string[] = []) {
     { server } as any,
     notifications as any,
   );
-  return { service, emitted, notifications };
+  return { service, emitted, notifications, prisma };
 }
 
 describe('XoService', () => {
@@ -65,6 +66,16 @@ describe('XoService', () => {
     expect(emitted).toContainEqual({ room: 'user:cara', event: 'slotXo:removed', payload: { id: game.id, reason: 'TAKEN' } });
     expect(service.listMine('cara')).toHaveLength(0);
     await expect(service.accept(game.id, 'cara')).rejects.toThrow('already has a player');
+  });
+
+  it('removes the invitation notifications once joining closes', async () => {
+    const { service, prisma } = setup();
+    const game = await service.create('host', SLOT, ['bob', 'cara']);
+    await service.accept(game.id, 'bob');
+
+    expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
+      where: { userId: { in: ['bob', 'cara'] }, data: { path: ['gameId'], equals: game.id } },
+    });
   });
 
   it('enforces turns and detects a win', async () => {

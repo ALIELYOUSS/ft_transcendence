@@ -132,9 +132,8 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
 
   async findAll(currentUserId: string) {
     await this.cleanupExpiredSlots();
-    const hostIds = await this.getVisibleHostIds(currentUserId);
     const slots = await this.prisma.slot.findMany({
-      where: { hostId: { in: hostIds }, endAt: { gt: new Date() } },
+      where: { endAt: { gt: new Date() } },
       orderBy: { startAt: 'asc' },
       include: slotInclude,
     });
@@ -170,7 +169,9 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
 
     const startAt = dto.startAt ? new Date(dto.startAt) : slot.startAt;
     const endAt = dto.endAt ? new Date(dto.endAt) : slot.endAt;
-    this.validateSlotTime(startAt, endAt);
+    // A Slot that already started can still be renamed: the start must be in the
+    // future only when a new start is sent.
+    this.validateSlotTime(startAt, endAt, dto.startAt !== undefined);
 
     const capacityTarget = dto.capacityTarget ?? slot.capacityTarget;
     const attendeeCount = this.getAttendeeCount(slot);
@@ -534,10 +535,8 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
 
   async findAllLocations(currentUserId: string) {
     await this.cleanupExpiredSlots();
-    const hostIds = await this.getVisibleHostIds(currentUserId);
     return this.prisma.slot.findMany({
       where: {
-        hostId: { in: hostIds },
         endAt: { gt: new Date() },
         locationX: { not: null },
         locationY: { not: null },
@@ -571,32 +570,6 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
         },
       })),
     }));
-  }
-
-  private async getVisibleHostIds(currentUserId: string): Promise<string[]> {
-      const users = await this.prisma.user.findMany({
-        select: { id: true },
-      });
-      return users.map((user) => user.id);
-
-    /*const friendships = await this.prisma.friend.findMany({
-      where: {
-        status: FriendStatus.ACCEPTED,
-        OR: [{ userId: currentUserId }, { friendId: currentUserId }],
-      },
-      select: { userId: true, friendId: true },
-    });
-
-    return [
-      ...new Set([
-        currentUserId,
-        ...friendships.map((friendship) =>
-          friendship.userId === currentUserId
-            ? friendship.friendId
-            : friendship.userId,
-        ),
-      ]),
-    ];*/
   }
 
   private getAttendeeCount(slot: SlotWithRelations): number {
@@ -686,14 +659,16 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  private validateSlotTime(startAt: Date, endAt: Date): void {
-     const now = new Date();
+  private validateSlotTime(startAt: Date, endAt: Date, requireFutureStart = true): void {
+    const now = new Date();
     if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime()) || endAt <= startAt) {
       throw new BadRequestException('endAt must be after startAt');
     }
-    if(startAt < now)
-    {
+    if (requireFutureStart && startAt < now) {
       throw new BadRequestException('slot start must be in the future');
+    }
+    if (endAt <= now) {
+      throw new BadRequestException('slot end must be in the future');
     }
   }
 }

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, ParseUUIDPipe, Delete, UseGuards } from '@nestjs/common';
 import { SlotsService } from './slots.service';
 import { CreateSlotDto } from './dto/create-slot.dto';
 import { UpdateSlotDto } from './dto/update-slot.dto';
@@ -28,14 +28,14 @@ export class SlotsController {
 
   @Get(':id')
   @UseGuards(JwtGuard)
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.slotsService.findOne(id);
   }
 
   @Patch(':id')
   @UseGuards(JwtGuard)
   update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateSlotDto,
     @CurrentUserId() userId: string,
   ) {
@@ -44,19 +44,19 @@ export class SlotsController {
 
   @Delete(':id')
   @UseGuards(JwtGuard)
-  remove(@Param('id') id: string, @CurrentUserId() userId: string) {
+  remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() userId: string) {
     return this.slotsService.remove(id, userId);
   }
 
   @Post(':id/join')
   @UseGuards(JwtGuard)
-  join(@Param('id') id: string, @CurrentUserId() userId: string) {
+  join(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() userId: string) {
     return this.slotsService.join(id, userId);
   }
 
   @Post(':id/leave')
   @UseGuards(JwtGuard)
-  leave(@Param('id') id: string, @CurrentUserId() userId: string) {
+  leave(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() userId: string) {
     return this.slotsService.leave(id, userId);
   }
 }

@@ -100,6 +100,7 @@ export function XoPanel() {
   const [mates, setMates] = useState<XoMate[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [isBusy, setIsBusy] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Initial load: my games and the Slots I can play in (joined or hosted, not ended).
@@ -298,17 +299,41 @@ export function XoPanel() {
                 New round
               </button>
             )}
-            <button
-              type="button"
-              className={current.status === "PLAYING" ? "rounded-md border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50" : outlineButton}
-              disabled={isBusy}
-              onClick={() => {
-                if (current.status === "PLAYING" && !window.confirm(`Leave the game? ${opponentName(current)} wins.`)) return;
-                run(() => leaveXoGame(current.id), dropGame(current.id));
-              }}
-            >
-              {current.status === "WAITING" ? "Cancel invitation" : current.status === "PLAYING" ? "Leave game" : "Close"}
-            </button>
+            {current.status === "PLAYING" && confirmLeave ? (
+              <div role="alert" className="flex flex-wrap items-center justify-center gap-2 text-xs">
+                <span>Leave the game? {opponentName(current)} wins.</span>
+                <button type="button" className={outlineButton} disabled={isBusy} onClick={() => setConfirmLeave(false)}>
+                  Stay
+                </button>
+                <button
+                  type="button"
+                  className="rounded-md border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                  disabled={isBusy}
+                  onClick={() => {
+                    setConfirmLeave(false);
+                    run(() => leaveXoGame(current.id), dropGame(current.id));
+                  }}
+                >
+                  Leave
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className={current.status === "PLAYING" ? "rounded-md border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50" : outlineButton}
+                disabled={isBusy}
+                onClick={() => {
+                  // Leaving a running game asks first (in the panel, not a browser popup).
+                  if (current.status === "PLAYING") {
+                    setConfirmLeave(true);
+                    return;
+                  }
+                  run(() => leaveXoGame(current.id), dropGame(current.id));
+                }}
+              >
+                {current.status === "WAITING" ? "Cancel invitation" : current.status === "PLAYING" ? "Leave game" : "Close"}
+              </button>
+            )}
           </div>
         </div>
       ) : slots.length === 0 ? (

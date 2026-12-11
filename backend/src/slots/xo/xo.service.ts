@@ -234,6 +234,7 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
     game.opponentId = userId;
     game.status = 'PLAYING';
     game.updatedAt = Date.now();
+    this.clearInvites(game, game.invitedIds);
     this.broadcast(game);
     return this.toView(game, userId);
   }
@@ -249,6 +250,7 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
 
     game.declinedIds.add(userId);
     game.updatedAt = Date.now();
+    this.clearInvites(game, [userId]);
 
     if (game.invitedIds.every((id) => game.declinedIds.has(id))) {
       this.finish(game, null, 'DECLINED', 'CANCELLED');
@@ -386,6 +388,7 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
   }
 
   private finish(game: XoGame, winner: XoMark | 'DRAW' | null, reason: XoEndReason, status: XoStatus = 'FINISHED') {
+    if (game.status === 'WAITING') this.clearInvites(game, game.invitedIds);
     game.status = status;
     game.winner = winner;
     game.endReason = reason;
@@ -432,6 +435,20 @@ export class XoService implements OnModuleInit, OnModuleDestroy {
         server.to(`user:${userId}`).emit(REMOVED_EVENT, { id: game.id, reason: game.opponentId ? 'TAKEN' : game.endReason });
       }
     }
+  }
+
+  // Once joining is closed (accepted, declined, cancelled, expired), the
+  // "invited you to play XO" notifications are removed so no dead invite stays in the bell.
+  private clearInvites(game: XoGame, userIds: string[]) {
+    if (userIds.length === 0) return;
+    this.prisma.notification
+      .deleteMany({ where: { userId: { in: userIds }, data: { path: ['gameId'], equals: game.id } } })
+      .catch((error: unknown) => {
+        this.logger.error(
+          'Could not remove XO invitation notifications',
+          error instanceof Error ? error.stack : String(error),
+        );
+      });
   }
 
   private removeFor(game: XoGame, userId: string) {
