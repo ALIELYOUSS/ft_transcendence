@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { NotificationAction, NotificationType ,ProfileVisibility,FriendStatus,} from '@prisma/client';
+import { NotificationAction, NotificationType } from '@prisma/client';
 import { NotificationService } from '../notifications/notification.service';
+import { assertCanAccessOwnerContent } from '../common/content-visibility.helper';
 
 
 @Injectable()
@@ -20,6 +21,7 @@ export class LikesService {
       throw new NotFoundException('Post not found');
     }
 
+    await assertCanAccessOwnerContent(this.prisma, post.userId, userId);
 
     const count = await this.prisma.like.count({
       where: { postId },
@@ -45,6 +47,7 @@ export class LikesService {
       throw new NotFoundException('Blog not found');
     }
 
+    await assertCanAccessOwnerContent(this.prisma, blog.userId, userId);
 
     const [count, userLike] = await Promise.all([
       this.prisma.like.count({ where: { blogId } }),
@@ -63,9 +66,9 @@ export class LikesService {
       throw new NotFoundException('Post not found');
     }
 
-    const include = {
-      user: { select: { id: true, username: true, avatarUrl: true } },
-    };
+    await assertCanAccessOwnerContent(this.prisma, post.userId, userId);
+
+    const include = {user: { select: { id: true, username: true, avatarUrl: true } },};
 
     let like;
     let created = true;
@@ -110,6 +113,8 @@ export class LikesService {
     if (!blog) {
       throw new NotFoundException('Blog not found');
     }
+
+    await assertCanAccessOwnerContent(this.prisma, blog.userId, userId);
 
     const include = {
       user: { select: { username: true } },
@@ -160,19 +165,13 @@ export class LikesService {
       throw new NotFoundException('Post not found');
     }
 
-    await this.prisma.like.deleteMany({
-      where: { userId, postId },
-    });
+    await assertCanAccessOwnerContent(this.prisma, post.userId, userId);
 
-    const count = await this.prisma.like.count({
-      where: { postId },
-    });
+    await this.prisma.like.deleteMany({where: { userId, postId },});
 
-    return {
-      message: 'Like removed successfully',
-      isLiked: false,
-      count,
-    };
+    const count = await this.prisma.like.count({where: { postId },});
+
+    return {message: 'Like removed successfully',isLiked: false,count,};
   }
 
   async removeBlogLike(blogId: string, userId: string) {
@@ -184,6 +183,8 @@ export class LikesService {
     if (!blog) {
       throw new NotFoundException('Blog not found');
     }
+
+    await assertCanAccessOwnerContent(this.prisma, blog.userId, userId);
 
     await this.prisma.like.deleteMany({ where: { userId, blogId } });
 

@@ -1,19 +1,15 @@
 "use client";
 
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 
 interface DiscoverSearchProps {
   search: string;
   onSearchChange: (value: string) => void;
-  showExtraFilters: boolean;
-  onToggleExtraFilters: () => void;
 }
 
 export function DiscoverSearch({
   search,
   onSearchChange,
-  showExtraFilters,
-  onToggleExtraFilters,
 }: DiscoverSearchProps) {
   return (
     <div className="space-y-3">
@@ -39,7 +35,7 @@ export function DiscoverSearch({
       </div>
 
       <p className="text-center text-xs text-gray-500">
-        Results are ranked by same city first, nearby within 100 km second, then shared interests.
+         By default, results are ranked by the number of shared interests.
       </p>
     </div>
   );

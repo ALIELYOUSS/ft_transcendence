@@ -40,7 +40,7 @@ export function DiscoverPeopleGrid({
         <Compass className="mx-auto mb-3 h-9 w-9 text-gray-300" />
         <h3 className="text-sm font-bold text-gray-900">No people found</h3>
         <p className="mt-1 text-xs text-gray-500">
-          Try adjusting your filters or make sure your location (&quot;City, Country&quot;) and interests are set in your profile.
+            Try adjusting your search or filters, or make sure your interests are set in your profile.
         </p>
       </div>
     );

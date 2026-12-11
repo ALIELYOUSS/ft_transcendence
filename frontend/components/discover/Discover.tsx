@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Compass, Sparkles } from "lucide-react";
 import { apiFetch, getMe } from "@/lib/auth";
@@ -14,14 +14,12 @@ export function Discover() {
 
   const [users, setUsers] = useState<DiscoverUser[]>([]);
   const [userInterests, setUserInterests] = useState<string[]>([]);
-  const [userCity, setUserCity] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<string>("all");
-  const [showExtraFilters, setShowExtraFilters] = useState(false);
   const [sort, setSort] = useState<"relevance" | "username">("relevance");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -76,7 +74,7 @@ export function Discover() {
           sort,
         });
         if (debouncedSearch) params.set("q", debouncedSearch);
-        if (activeFilter !== "all" && activeFilter !== "nearby") {
+        if (activeFilter !== "all" ) {
           params.set("interests", activeFilter);
         }
 
@@ -104,10 +102,6 @@ export function Discover() {
             .map((u) => u.id)
         );
 
-        const firstSameCity = list.find((u) => u.locationPriority === 0);
-        if (firstSameCity?.location) {
-          setUserCity(firstSameCity.location.split(",")[0].trim());
-        }
       } catch (err) {
         if (active) {
           setError(
@@ -129,15 +123,6 @@ export function Discover() {
 
   // the filter chips are the current user's own interests
   const interestChips = userInterests.slice(0, 5);
-
-  // the backend already searched / filtered by interest,
-  // only "nearby" is still filtered here
-  const filteredUsers = useMemo(() => {
-    if (activeFilter === "nearby") {
-      return users.filter((person) => person.locationPriority <= 1);
-    }
-    return users;
-  }, [users, activeFilter]);
 
   async function handleAddFriend(userId: string) {
     if (sendingUserId || sentRequests.includes(userId)) return;
@@ -166,6 +151,11 @@ export function Discover() {
           setSentRequests((prev) =>
             prev.includes(userId) ? prev : [...prev, userId]
           );
+          setUsers((prev) =>
+            prev.map((u) =>
+              u.id === userId ? { ...u, friendStatus: "PENDING_SENT" } : u
+            )
+          );
           return;
         }
 
@@ -176,6 +166,11 @@ export function Discover() {
 
       setSentRequests((prev) =>
         prev.includes(userId) ? prev : [...prev, userId]
+      );
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === userId ? { ...u, friendStatus: "PENDING_SENT" } : u
+        )
       );
     } catch (err) {
       setError(
@@ -324,11 +319,6 @@ export function Discover() {
     router.push("/chat?userId=" + encodeURIComponent(person.id));
   }
 
-  const nearbyCount = useMemo(
-    () => users.filter((u) => u.locationPriority <= 1).length,
-    [users]
-  );
-
   return (
     <main className="min-h-screen bg-[#FAF9F6] px-4 py-8 text-gray-900 sm:px-6">
       <div className="mx-auto w-full max-w-4xl">
@@ -344,7 +334,7 @@ export function Discover() {
           </h1>
 
           <p className="mx-auto mt-2 max-w-lg text-sm text-gray-500">
-            Connect with local creators and community members who share your interests.
+            Connect with creators and community members who share your interests.
           </p>
         </header>
 
@@ -353,14 +343,11 @@ export function Discover() {
           <DiscoverSearch
             search={search}
             onSearchChange={setSearch}
-            showExtraFilters={showExtraFilters}
-            onToggleExtraFilters={() => setShowExtraFilters((v) => !v)}
           />
 
           <DiscoverFilters
             activeFilter={activeFilter}
             onSelectFilter={setActiveFilter}
-            userCity={userCity}
             interestChips={interestChips}
           />
 
@@ -391,18 +378,10 @@ export function Discover() {
               {userInterests.length > 0
                 ? "Based on your shared interests in " +
                   userInterests.slice(0, 3).join(", ")
-                : "Discover community members near you"}
+                :"Discover community members who share your interests"}
             </p>
           </div>
 
-          {!loading && (
-            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-              • Showing{" "}
-              {nearbyCount > 0
-                ? nearbyCount + " nearby"
-                : filteredUsers.length + " matches"}
-            </span>
-          )}
         </div>
 
         {/* error alert */}
@@ -418,7 +397,7 @@ export function Discover() {
         {/* people list */}
         <DiscoverPeopleGrid
           loading={loading}
-          users={filteredUsers}
+          users={users}
           sentRequests={sentRequests}
           sendingUserId={sendingUserId}
           onAddFriend={handleAddFriend}

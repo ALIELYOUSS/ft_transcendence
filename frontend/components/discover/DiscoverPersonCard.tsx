@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {MapPin, MessageCircle, UserPlus, Users, X,Check,UserMinus,} from "lucide-react";
+import {MessageCircle, UserPlus, Users, X,Check,UserMinus,} from "lucide-react";
 import Link from "next/link";
 
 export interface DiscoverUser {
@@ -9,11 +9,9 @@ export interface DiscoverUser {
   username: string;
   bio: string | null;
   avatarUrl: string | null;
-  location: string;
   interests: string[];
   sharedInterests: string[];
   sharedInterestsCount: number;
-  locationPriority: number;
   friendStatus?: string;
 }
 
@@ -121,17 +119,7 @@ export function DiscoverPersonCard({
               >
                 @{person.username}
               </Link>
-              {person.locationPriority === 0 && (
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                  Same city
-                </span>
-              )}
             </div>
-
-            <p className="mt-0.5 flex items-center gap-1 text-xs text-gray-400">
-              <MapPin className="h-3 w-3 shrink-0" />
-              <span className="truncate">{person.location}</span>
-            </p>
 
             {person.sharedInterests.length > 0 && (
               <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900">

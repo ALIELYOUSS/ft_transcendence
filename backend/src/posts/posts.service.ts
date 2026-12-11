@@ -6,6 +6,7 @@ import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { ImageAnalysisService } from '../image-analysis/image-analysis.service';
 import { NotificationService } from '../notifications/notification.service';
+import { assertCanAccessOwnerContent } from '../common/content-visibility.helper';
 
 import { SearchPostsDto } from './dto/search-posts.dto';
 
@@ -124,6 +125,51 @@ export class PostsService {
     };
   }
 
+  async findOne(postId: string, userId: string) {
+    const post = await this.prisma.post.findUnique({
+      where: { id: postId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            username: true,
+            avatarUrl: true,
+          },
+        },
+        images: {
+          select: {
+            id: true,
+            originalName: true,
+            mimeType: true,
+            size: true,
+            storageKey: true,
+          },
+        },
+        _count: {
+          select: {
+            likes: true,
+            comments: true,
+          },
+        },
+      },
+    });
+
+    if (!post) {
+      throw new NotFoundException('Post not found');
+    }
+
+    await assertCanAccessOwnerContent(this.prisma, post.userId, userId);
+
+    const { images, ...rest } = post;
+    return {
+      ...rest,
+      images: images.map(({ storageKey, ...image }) => ({
+        ...image,
+        fileUrl: `/uploads/${storageKey}`,
+      })),
+    };
+  }
+
   // get posts for usr
   async findAll(query: SearchPostsDto, userId: string) {
     const page = query.page ?? 1;
@@ -131,45 +177,8 @@ export class PostsService {
     const order = query.order ?? 'desc';
 
     if (query.authorId && query.authorId !== userId) {
-      const target = await this.prisma.user.findUnique({
-        where: { id: query.authorId },
-        select: {
-          settings: {
-            select: {
-              profileVisibility: true,
-            },
-          },
-        },
-      });
-
-      if (!target) {
-        throw new NotFoundException('User not found');
-      }
-
-      const visibility =
-        target.settings?.profileVisibility ?? ProfileVisibility.EVERYONE;
-      if (visibility === ProfileVisibility.PRIVATE) {
-        throw new ForbiddenException('You cannot view this profile');
-      }
-
-      if (visibility === ProfileVisibility.FRIENDS) {
-        const acceptedFriend = await this.prisma.friend.findFirst({
-          where: {
-            status: FriendStatus.ACCEPTED,
-            OR: [
-              { userId, friendId: query.authorId },
-              { userId: query.authorId, friendId: userId },
-            ],
-          },
-          select: { id: true },
-        });
-
-        if (!acceptedFriend) {
-          throw new ForbiddenException('You cannot view this profile');
-        }
-      }
+      await assertCanAccessOwnerContent(this.prisma, query.authorId, userId);
     }
-
     const friendRows = await this.prisma.friend.findMany({
       where: {
         status: FriendStatus.ACCEPTED,

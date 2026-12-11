@@ -1,16 +1,7 @@
 import {Controller,Post,Get,Patch,Delete,Param,ParseUUIDPipe,Body,UseGuards,Req,UseInterceptors,UploadedFiles,Query,ValidationPipe,} from '@nestjs/common';
-
-
-import {
-  ApiBearerAuth,
-  ApiConsumes,
-  ApiBody,
-  ApiOperation,
-} from '@nestjs/swagger';
-
+import {ApiBearerAuth,ApiConsumes,ApiBody,ApiOperation,} from '@nestjs/swagger';
 import { Request } from 'express';
 import { FilesInterceptor } from '@nestjs/platform-express';
-
 import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
@@ -77,6 +68,16 @@ export class PostsController {
   ) {
     return this.postsService.findAll(query,request.user.sub);
   
+  }
+
+  // get a single post by id
+  @Get(':id')
+  @ApiOperation({ summary: 'Get a single post by ID' })
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.postsService.findOne(id, request.user.sub);
   }
 
   // update a post

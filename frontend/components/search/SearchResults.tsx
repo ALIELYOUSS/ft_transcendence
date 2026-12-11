@@ -131,6 +131,11 @@ export function SearchResults() {
         setSentRequests((prev) =>
           prev.includes(userId) ? prev : [...prev, userId]
         );
+        setUsers((prev) =>
+        prev.map((u) =>
+            u.id === userId ? { ...u, friendStatus: "PENDING_SENT" } : u
+          )
+        );
       }
     } finally {
       setSendingUserId(null);
@@ -361,9 +366,6 @@ export function SearchResults() {
 
         {q && tab === "people" && (
           <>
-            {!loading && !error && users.length === 0 && (
-              <p className="text-center text-gray-500">No people found.</p>
-            )}
             <DiscoverPeopleGrid
               loading={loading}
               users={users}

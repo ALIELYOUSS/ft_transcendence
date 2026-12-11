@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NotificationAction, NotificationType } from '@prisma/client';
 import { NotificationService } from '../notifications/notification.service';
 import { ListCommentsDto } from './dto/list-comments.dto';
+import { assertCanAccessOwnerContent } from '../common/content-visibility.helper';
 
 @Injectable()
 export class CommentsService {
@@ -23,6 +24,8 @@ export class CommentsService {
     if (!post) {
       throw new NotFoundException('Post not found');
     }
+
+    await assertCanAccessOwnerContent(this.prisma, post.userId, userId);
 
     const where = {
       postId,
@@ -71,6 +74,8 @@ export class CommentsService {
       blogId,
     };
 
+    await assertCanAccessOwnerContent(this.prisma, blog.userId, userId);
+
     const [total, data] = await this.prisma.$transaction([
       this.prisma.comment.count({ where }),
       this.prisma.comment.findMany({
@@ -105,6 +110,7 @@ export class CommentsService {
       throw new NotFoundException('Post not found');
     }
 
+    await assertCanAccessOwnerContent(this.prisma, post.userId, userId);
 
     const createdComment = await this.prisma.comment.create({
       data: {
@@ -154,7 +160,8 @@ export class CommentsService {
     if (!blog) {
       throw new NotFoundException('Blog not found');
     }
-
+    
+    await assertCanAccessOwnerContent(this.prisma, blog.userId, userId);
 
     const createdComment = await this.prisma.comment.create({
       data: {content: content.trim(), blogId, userId,},

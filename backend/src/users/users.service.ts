@@ -1,61 +1,14 @@
-import {Injectable, NotFoundException,} from '@nestjs/common';
+import {Injectable, NotFoundException} from '@nestjs/common';
 import { FriendStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { SearchUsersDto } from './dto/search-users.dto';
 
-const NEARBY_DISTANCE_KM = 100;
 
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private parseLocation(location: string | null) {
-    if (!location) {
-      return null;
-    }
-
-    const parts = location.split(',');
-
-    if (parts.length !== 2) {
-      return null;
-    }
-
-    const city = parts[0].trim().toLowerCase();
-    const country = parts[1].trim().toLowerCase();
-
-    if (!city || !country) {
-      return null;
-    }
-
-    return { city, country };
-  }
-
-  private calculateDistance(
-    lat1: number,
-    lon1: number,
-    lat2: number,
-    lon2: number,
-  ): number {
-    const earthRadius = 6371;
-
-    const toRadians = (degrees: number) => {
-      return (degrees * Math.PI) / 180;
-    };
-
-    const latitudeDifference = toRadians(lat2 - lat1);
-    const longitudeDifference = toRadians(lon2 - lon1);
-
-    const a =
-      Math.sin(latitudeDifference / 2) ** 2 +
-      Math.cos(toRadians(lat1)) *
-        Math.cos(toRadians(lat2)) *
-        Math.sin(longitudeDifference / 2) ** 2;
-
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-    return earthRadius * c;
-  }
 
   async discover(userId: string, query: SearchUsersDto = {}) {
     const page = query.page ?? 1;
@@ -66,25 +19,10 @@ export class UsersService {
     };
     const currentUser = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: {
-        location: true,
-        latitude: true,
-        longitude: true,
-        interests: {
-          select: {
-            name: true,
-          },
-        },
-      },
+      select: {interests: {select: { name: true,},},},
     });
 
-    if (!currentUser) {
-      return empty;
-    }
-
-    const currentLocation = this.parseLocation(currentUser.location);
-
-    if (!currentLocation || currentUser.interests.length === 0) {
+    if (!currentUser ||  currentUser.interests.length === 0) {
       return empty;
     }
 
@@ -103,7 +41,6 @@ export class UsersService {
       },
     });
 
-
     const relationByOtherUserId = new Map<
       string,
       'PENDING_SENT' | 'PENDING_RECEIVED' | 'ACCEPTED'
@@ -121,7 +58,6 @@ export class UsersService {
         );
       }
     }
-
     
     const filterInterests = query.interests?.length
       ? query.interests.filter((name) => interestNames.includes(name))
@@ -133,7 +69,6 @@ export class UsersService {
 
     const where: Prisma.UserWhereInput = {
       id: { not: userId },
-      location: { not: null },
       interests: { some: { name: { in: filterInterests } } },
       ...(query.q && {
         OR: [
@@ -150,47 +85,25 @@ export class UsersService {
         username: true,
         bio: true,
         avatarUrl: true,
-        location: true,
-        latitude: true,
-        longitude: true,
         settings: {
           select: {
             profileVisibility: true,
           },
         },
-        interests: {
-          select: {
-            name: true,
-          },
-        },
+        interests: {select: { name: true,},},
       },
     });
 
     const results = [];
 
     for (const candidate of candidates) {
-      const candidateLocation = this.parseLocation(candidate.location);
       const friendStatus = relationByOtherUserId.get(candidate.id);
 
       const profileVisibility =
         candidate.settings?.profileVisibility ?? 'EVERYONE';
 
-      if (profileVisibility === 'PRIVATE') {
-        continue;
-      }
-
-      if (
-        profileVisibility === 'FRIENDS' &&
-        friendStatus !== 'ACCEPTED'
-      ) {
-        continue;
-      }
-
-      if (!candidateLocation) {
-        continue;
-      }
-
-      if (candidateLocation.country !== currentLocation.country) {
+      if (profileVisibility === 'PRIVATE') continue;
+      if (profileVisibility === 'FRIENDS' && friendStatus !== 'ACCEPTED') {
         continue;
       }
 
@@ -202,57 +115,29 @@ export class UsersService {
         continue;
       }
 
-      let locationPriority = 2;
-
-      if (candidateLocation.city === currentLocation.city) {
-        locationPriority = 0;
-      } else if (
-        currentUser.latitude !== null &&
-        currentUser.longitude !== null &&
-        candidate.latitude !== null &&
-        candidate.longitude !== null
-      ) {
-        const distance = this.calculateDistance(
-          currentUser.latitude,
-          currentUser.longitude,
-          candidate.latitude,
-          candidate.longitude,
-        );
-
-        if (distance <= NEARBY_DISTANCE_KM) {
-          locationPriority = 1;
-        }
-      }
-
       results.push({
         id: candidate.id,
         username: candidate.username,
         bio: candidate.bio,
         avatarUrl: candidate.avatarUrl,
-        location: candidate.location,
         interests: candidate.interests.map((interest) => interest.name),
         sharedInterests,
         sharedInterestsCount: sharedInterests.length,
-        locationPriority,
         friendStatus: friendStatus ?? 'NONE',
       });
     }
 
     const direction = query.order === 'desc' ? -1 : 1;
 
-    if (query.sort === 'username') {
-      results.sort(
-        (a, b) => direction * a.username.localeCompare(b.username),
-      );
-    } else {
-      results.sort((a, b) => {
-        if (a.locationPriority !== b.locationPriority) {
-          return a.locationPriority - b.locationPriority;
-        }
-
-        return b.sharedInterestsCount - a.sharedInterestsCount;
-      });
-    }
+     if (query.sort === 'username') {
+    results.sort((a, b) => direction * a.username.localeCompare(b.username));
+  } else {
+    results.sort(
+      (a, b) =>
+        b.sharedInterestsCount - a.sharedInterestsCount ||
+        a.username.localeCompare(b.username),
+    );
+  }
 
     const total = results.length;
     const data = results.slice((page - 1) * limit, page * limit);

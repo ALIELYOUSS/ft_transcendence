@@ -771,6 +771,7 @@ export const PostCard: React.FC<PostCardProps> = ({
                   }
                 }}
                 placeholder="Write a comment..."
+                maxLength={1000}
                 className="flex-1 text-sm border border-gray-200 rounded-full px-4 py-2 outline-none focus:border-amber-400"
               />
 
