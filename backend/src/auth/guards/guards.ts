@@ -38,7 +38,9 @@ function getLoggedInUserId(context: ExecutionContext): string {
 
 @Injectable()
 export class JwtGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<LoggedInRequest>();
 
     const token = findAccessToken(request);
@@ -49,6 +51,13 @@ export class JwtGuard implements CanActivate {
     const userId = readUserIdFromAccessToken(token);
     if (!userId) {
       throw new UnauthorizedException('Invalid access token');
+    }
+
+    // An access token stays valid for 15 minutes. If the account was deleted in the meantime,
+    // refuse it here with 401 instead of letting every route fail later with a 500.
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!user) {
+      throw new UnauthorizedException('This account no longer exists');
     }
 
     request.user = { sub: userId };
