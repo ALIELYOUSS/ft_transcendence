@@ -62,7 +62,7 @@ export function AccountMenu() {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-1000 mt-3 w-72 overflow-hidden rounded-2xl border border-line bg-white shadow-xl">
+        <div className="absolute right-0 z-2000 mt-3 w-72 overflow-hidden rounded-2xl border border-line bg-white shadow-xl">
           <div className="border-b border-line p-5">
             <div className="flex items-center gap-3">
               <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-active ">
