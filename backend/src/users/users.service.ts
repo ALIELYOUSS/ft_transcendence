@@ -174,8 +174,8 @@ export class UsersService {
           select: {
             posts: true,
             hostedSlots: true,
-            friends: true,
-            friendOf: true,
+            friends: { where: { status: FriendStatus.ACCEPTED } },
+            friendOf: { where: { status: FriendStatus.ACCEPTED } },
           },
         },
       },
