@@ -3,12 +3,20 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Camera, Play, User, X } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
+import Link from "next/link";
+import { getMyProfile } from "@/lib/profile";
 
 interface CreatePostProps {
   onCreatePost: (
     post: { caption: string; images: File[] },
     onProgress: (percent: number) => void
   ) => void | Promise<void>;
+}
+
+interface CurrentUserInfo {
+  id: string;
+  username: string;
+  avatarUrl: string | null;
 }
 
 export const CreatePost: React.FC<CreatePostProps> = ({
@@ -20,8 +28,28 @@ export const CreatePost: React.FC<CreatePostProps> = ({
   const [previews, setPreviews] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [progress, setProgress] = useState(0);
-
+  const [me, setMe] = useState<CurrentUserInfo | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    getMyProfile()
+      .then((profile) => {
+        if (active) {
+          setMe({
+            id: profile.id,
+            username: profile.username,
+            avatarUrl: profile.avatarUrl,
+          });
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!images) {
@@ -36,6 +64,16 @@ export const CreatePost: React.FC<CreatePostProps> = ({
       URL.revokeObjectURL(url);
     };
   }, [images]);
+
+  const initials = me
+    ? me.username
+        .split(/[\s._-]+/)
+        .filter(Boolean)
+        .map((w) => w[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+    : "";
 
   const handlePhotoClick = () => {
     fileInputRef.current?.click();
@@ -67,7 +105,6 @@ export const CreatePost: React.FC<CreatePostProps> = ({
     try {
       setIsSubmitting(true);
       setProgress(0);
-
       //passing setProgress so the upload can update the bar
       await onCreatePost(
         {
@@ -99,9 +136,27 @@ export const CreatePost: React.FC<CreatePostProps> = ({
   return (
     <div className="w-full bg-white rounded-2xl p-4 shadow-sm border border-stone-100 flex flex-col gap-3">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-[#6B3F00] flex items-center justify-center shrink-0">
-          <User className="w-5 h-5 text-white stroke-[2.5]" />
-        </div>
+        {me ? (
+          <Link
+            href={`/profile/${me.id}`}
+            aria-label="Go to your profile"
+            title={`@${me.username}`}
+            className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-active"
+          >            
+            {me.avatarUrl ? (
+              <img
+                src={me.avatarUrl}
+                alt={`${me.username}'s avatar`}
+                className="size-full object-cover"              
+              />
+            ) : (
+              <span className="text-sm font-semibold">{initials}</span>            )}
+          </Link>
+        ) : (
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-active">
+            <User className="size-5 stroke-[2.5]" />
+          </div>
+        )}
 
         <textarea
           value={caption}

@@ -297,7 +297,7 @@ export const PostCard: React.FC<PostCardProps> = ({
 
   
 
-  // Create a comment in the database.
+  // create a comment in the database.
   const handleAddComment = async () => {
     const content = newComment.trim();
 
@@ -339,10 +339,6 @@ export const PostCard: React.FC<PostCardProps> = ({
       setCommentSubmitting(false);
     }
   };
-
-
-
-
 
   const handleEdit = () => {
     setEditedCaption(currentCaption);
@@ -409,7 +405,7 @@ export const PostCard: React.FC<PostCardProps> = ({
           <Link
             href={`/profile/${userId}`}
             aria-label={`View ${username}'s profile`}
-            className="w-10 h-10 rounded-full overflow-hidden bg-amber-100 flex items-center justify-center shrink-0"
+            className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-active"
           >
             {avatarUrl ? (
               <img
@@ -418,8 +414,8 @@ export const PostCard: React.FC<PostCardProps> = ({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <span className="text-sm font-bold text-amber-800">
-                {username
+              <span className="text-sm font-semibold">                
+              {username
                   .split(" ")
                   .map((w) => w[0])
                   .join("")
