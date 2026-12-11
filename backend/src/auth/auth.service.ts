@@ -64,6 +64,12 @@ function usernameFromGoogle(googleUser: GoogleUser & { email: string }): string 
   return cleaned.length >= 3 ? cleaned : 'user';
 }
 
+// Usernames are compared without case, so "Ali" and "ali" cannot both exist
+// (two profiles that look the same would make impersonation easy).
+function usernameMatches(username: string) {
+  return { equals: username, mode: 'insensitive' as const };
+}
+
 function handlePrismaError(error: unknown): never {
   if (isUniqueConstraintError(error)) {
     throw new ConflictException('That username or email is already taken');
@@ -161,8 +167,8 @@ export class AuthService {
       throw new ConflictException('Email is already registered');
     }
 
-    const usernameTaken = await this.prisma.user.findUnique({
-      where: { username: data.username },
+    const usernameTaken = await this.prisma.user.findFirst({
+      where: { username: usernameMatches(data.username) },
       select: { id: true },
     });
     if (usernameTaken) {
@@ -251,6 +257,13 @@ export class AuthService {
     ];
 
     for (const username of candidates) {
+      const usernameTaken = await this.prisma.user.findFirst({
+        where: { username: usernameMatches(username) },
+        select: { id: true },
+      });
+      if (usernameTaken) {
+        continue;
+      }
       try {
         return await this.prisma.user.create({
           data: { username, email: googleUser.email, googleId: googleUser.googleId },
@@ -292,6 +305,16 @@ export class AuthService {
   }
 
   async update(id: string, data: UpdateAuthDto) {
+    if (data.username) {
+      const usernameTaken = await this.prisma.user.findFirst({
+        where: { username: usernameMatches(data.username), id: { not: id } },
+        select: { id: true },
+      });
+      if (usernameTaken) {
+        throw new ConflictException('Username is already taken');
+      }
+    }
+
     try {
       return await this.prisma.user.update({
         where: { id },
