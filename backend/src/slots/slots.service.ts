@@ -118,7 +118,6 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
     });
     await this.chatService.openChat(slot.id);
 
-    // Create: the host's friends hear about the new Slot.
     await this.notifyHostFriends(currentUserId, {
       type: NotificationType.SLOT,
       action: NotificationAction.CREATED,
@@ -169,8 +168,6 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
 
     const startAt = dto.startAt ? new Date(dto.startAt) : slot.startAt;
     const endAt = dto.endAt ? new Date(dto.endAt) : slot.endAt;
-    // A Slot that already started can still be renamed: the start must be in the
-    // future only when a new start is sent.
     this.validateSlotTime(startAt, endAt, dto.startAt !== undefined);
 
     const capacityTarget = dto.capacityTarget ?? slot.capacityTarget;
@@ -201,7 +198,6 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
       include: slotInclude,
     });
 
-    // Update: everyone who joined is told the plan changed.
     await this.notifySlotUsers(
       updatedSlot.participants.map((participant) => participant.userId),
       {
@@ -269,9 +265,6 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
         this.chatGateway.removeUserFromRoom(participant.userId, deletedChat.id);
       }
     }
-
-    // Delete: old notifications pointing to this Slot are removed (their link is dead),
-    // then everyone who joined is told it was cancelled. No slotId: there is nothing to open.
     await this.removeSlotNotifications(id);
     await this.notifySlotUsers(
       deletedSlot.participants.map((participant) => participant.userId),
@@ -464,11 +457,6 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
     return leaveResult.slot;
   }
 
-  // ----- notifications -----
-  // Rule: every create, update or delete of a Slot notifies the people it concerns,
-  // never the person who did it. A failed notification never makes the action fail.
-  // Each one goes through the shared NotificationService.createNotification.
-
   private async notifySlotUsers(userIds: string[], input: SlotNotification) {
     const recipients = [...new Set(userIds)].filter((id) => id !== input.actorId);
     const results = await Promise.allSettled(
@@ -484,7 +472,6 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // New Slot: the host's friends are told, unless the host's profile is private.
   private async notifyHostFriends(hostId: string, input: Omit<SlotNotification, 'actorId'>) {
     try {
       const host = await this.prisma.user.findUnique({
@@ -509,7 +496,6 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // Deleted Slot: old notifications linking to it are removed (their link is dead).
   private async removeSlotNotifications(slotId: string) {
     try {
       await this.prisma.notification.deleteMany({
