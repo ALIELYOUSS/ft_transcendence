@@ -1,6 +1,6 @@
 "use client"
 
-import { MapPin, SlidersHorizontal, UserMinus, UserPlus } from "lucide-react"
+import { MapPin, SlidersHorizontal, UserMinus, UserPlus, MessageCircle} from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
 import { buttonStyles } from "@/components/ui/Button"
@@ -283,16 +283,27 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
 
         <div className="flex flex-col gap-3 sm:ml-auto">
           {publicProfile && !publicProfile.isSelf ? (
-            <button
-              type="button"
-              onClick={updateFriendship}
-              disabled={updatingFriendship}
-              className={`${buttonStyles("primary")} disabled:cursor-not-allowed disabled:opacity-60`}
-            >
-              {friendStatus === "NONE" && <UserPlus className="size-4" aria-hidden />}
-              {friendStatus === "ACCEPTED" && <UserMinus className="size-4" aria-hidden />}
-              {updatingFriendship ? "Processing..." : friendStatusLabels[friendStatus]}
-            </button>
+            <>
+              {friendStatus === "ACCEPTED" && (
+                <Link
+                  href={`/chat?userId=${encodeURIComponent(publicProfile.id)}`}
+                  className={buttonStyles("outline")}
+                >
+                  <MessageCircle className="size-4" aria-hidden />
+                  Message
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={updateFriendship}
+                disabled={updatingFriendship}
+                className={`${buttonStyles("primary")} disabled:cursor-not-allowed disabled:opacity-60`}
+              >
+                {friendStatus === "NONE" && <UserPlus className="size-4" aria-hidden />}
+                {friendStatus === "ACCEPTED" && <UserMinus className="size-4" aria-hidden />}
+                {updatingFriendship ? "Processing..." : friendStatusLabels[friendStatus]}
+              </button>
+            </>
           ) : (
             <Link href="/settings/profile" className={buttonStyles("primary")}>
               <SlidersHorizontal className="size-4" aria-hidden /> Edit Profile

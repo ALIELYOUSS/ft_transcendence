@@ -1,4 +1,3 @@
-
 "use client";
 
 import { createContext, useContext, useState } from "react";
@@ -7,7 +6,7 @@ import type { Message } from "./chatTypes";
 
 export type ChatSummary = {
   id: string;
-  slotId: string;
+  slotId: string | null;
   createdAt: string;
   title: string;
   isActive: boolean;
@@ -73,4 +72,5 @@ export function useChat() {
 
   return context;
 }
+
 

@@ -8,6 +8,7 @@ import { CHATBOT_ID } from "../../../components/chat/chatTypes";
 import { getSocket } from "../../../lib/socket";
 import { useNotifications } from "@/components/notifications/NotificationContext";
 import { apiFetch } from "@/lib/api";
+import { useToast } from "@/components/ui/Toast";
 
 function getUserId(payload: unknown): string | null {
   if (typeof payload === "string") return payload;
@@ -38,6 +39,7 @@ export default function ChatLayout({
   const [error, setError] = useState<string | null>(null);
 
   const onlineUserIds = useRef<Set<string>>(new Set());
+  const notify = useToast();
 
   const {
     unreadByChat,
@@ -73,6 +75,44 @@ export default function ChatLayout({
         );
 
         setMessagesByChat({});
+
+        const requestedUserId = new URLSearchParams(window.location.search).get("userId");
+        if (requestedUserId) {
+          try {
+            const directResponse = await apiFetch(
+              `/chat/direct/${encodeURIComponent(requestedUserId)}`,
+              {
+                method: "POST",
+                credentials: "include",
+              },
+            );
+
+            if (!directResponse.ok) {
+              throw new Error("Could not open a direct chat with this user.");
+            }
+
+            const directChat: ChatSummary = await directResponse.json();
+            const chatWithOnlineStatus = {
+              ...directChat,
+              participants: directChat.participants.map((participant) => ({
+                ...participant,
+                isOnline: onlineUserIds.current.has(participant.id),
+              })),
+            };
+
+            setChats((previousChats) => [
+              chatWithOnlineStatus,
+              ...previousChats.filter((chat) => chat.id !== directChat.id),
+            ]);
+            setSelectedChat(directChat.id);
+          } catch (err) {
+            notify(
+              err instanceof Error
+                ? err.message
+                : "Could not open a direct chat.",
+            );
+          }
+        }
       } catch (err) {
         setError(
           err instanceof Error
@@ -85,7 +125,7 @@ export default function ChatLayout({
     };
 
     fetchChats();
-  }, []);
+  }, [notify]);
 
   useEffect(() => {
     const socket = getSocket();

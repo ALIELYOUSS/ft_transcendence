@@ -413,6 +413,9 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
   if (!currentChat) return null;
 
   const isClosed = !currentChat.isActive;
+  const otherParticipant = currentChat.participants.find(
+    (participant) => participant.id !== currentChat.currentUserId,
+  );
 
   const handleGoToSlot = () => {
     if (!currentChat.slotId) {
@@ -570,6 +573,31 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
           <ArrowLeft size={20} />
         </button>
 
+        {currentChat.slotId === null && otherParticipant && (
+          <div className="relative size-10 shrink-0">
+            <div className="size-full overflow-hidden rounded-full bg-[#f8b50e]/15">
+              {otherParticipant.avatarUrl ? (
+                <img
+                  src={otherParticipant.avatarUrl}
+                  alt=""
+                  className="size-full object-cover"
+                />
+              ) : (
+                <div className="flex size-full items-center justify-center font-semibold text-[#0b0e12]">
+                  {otherParticipant.username.charAt(0).toUpperCase()}
+                </div>
+              )}
+            </div>
+            <span
+              role="img"
+              aria-label={`${otherParticipant.username} is ${otherParticipant.isOnline ? "online" : "offline"}`}
+              className={`absolute bottom-0 right-0 size-3 rounded-full border-2 border-white ${
+                otherParticipant.isOnline ? "bg-green-500" : "bg-gray-400"
+              }`}
+            />
+          </div>
+        )}
+
         <div className="flex min-w-0 flex-col gap-2">
           <h2 className="text-xl font-semibold tracking-tight text-[#0b0e12]">
             {currentChat.title}
@@ -587,16 +615,18 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
 
           {showSettings && (
             <div className="absolute right-0 top-12 z-50 w-56 overflow-hidden rounded-xl border border-gray-200 bg-white py-2 shadow-lg">
-              <button
-                onClick={() => {
-                  setShowParticipants(true);
-                  setShowSettings(false);
-                }}
-                className="flex w-full items-center gap-3 px-4 py-3 text-sm text-gray-700 transition hover:bg-gray-50"
-              >
-                <Users size={18} />
-                See all participants
-              </button>
+              {currentChat.slotId !== null && (
+                <button
+                  onClick={() => {
+                    setShowParticipants(true);
+                    setShowSettings(false);
+                  }}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-sm text-gray-700 transition hover:bg-gray-50"
+                >
+                  <Users size={18} />
+                  See all participants
+                </button>
+              )}
 
               <button
                 onClick={() => {
@@ -606,21 +636,24 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                 className="flex w-full items-center gap-3 px-4 py-3 text-sm text-red-600 transition hover:bg-red-50"
               >
                 <MessageSquareOff size={18} />
-                Delete chat
+                {currentChat.slotId === null ? "Clear chat" : "Delete chat"}
               </button>
 
-              <div className="my-1 border-t border-gray-100" />
-
-              <button
-                onClick={() => {
-                  setShowLeaveMessage(true);
-                  setShowSettings(false);
-                }}
-                className="flex w-full items-center gap-3 px-4 py-3 text-sm text-red-600 transition hover:bg-red-50"
-              >
-                <LogOut size={18} />
-                Leave chat
-              </button>
+              {currentChat.slotId !== null && (
+                <>
+                  <div className="my-1 border-t border-gray-100" />
+                  <button
+                    onClick={() => {
+                      setShowLeaveMessage(true);
+                      setShowSettings(false);
+                    }}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-sm text-red-600 transition hover:bg-red-50"
+                  >
+                    <LogOut size={18} />
+                    Leave chat
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, ForbiddenException, ConflictException, Logger, BadRequestException, } from '@nestjs/common';
 import { isUUID } from 'class-validator';
-import { NotificationAction, NotificationType } from '@prisma/client';
+import { FriendStatus, NotificationAction, NotificationType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { SendMessageDto } from './dto/send-messgae.dto.js';
@@ -92,6 +92,112 @@ export class ChatService {
         participants: true,
       },
     });
+  }
+
+  async openDirectChat(userId: string, otherUserId: string) {
+    if (userId === otherUserId) {
+      throw new BadRequestException('You cannot start a chat with yourself');
+    }
+
+    const friendship = await this.prisma.friend.findFirst({
+      where: {
+        status: FriendStatus.ACCEPTED,
+        OR: [
+          { userId, friendId: otherUserId },
+          { userId: otherUserId, friendId: userId },
+        ],
+      },
+      select: { id: true },
+    });
+
+    if (!friendship) {
+      throw new ForbiddenException('You can only message friends');
+    }
+
+    const directKey = [userId, otherUserId].sort().join(':');
+    const existingChat = await this.prisma.groupChat.upsert({
+      where: { directKey },
+      create: {
+        directKey,
+        participants: {
+          create: [{ userId }, { userId: otherUserId }],
+        },
+      },
+      update: { isActive: true },
+      select: { id: true },
+    });
+
+    await Promise.all(
+      [userId, otherUserId].map((participantId) =>
+        this.prisma.groupChatParticipant.upsert({
+          where: {
+            chatId_userId: {
+              chatId: existingChat.id,
+              userId: participantId,
+            },
+          },
+          create: {
+            chatId: existingChat.id,
+            userId: participantId,
+          },
+          update: { isDeleted: false },
+        }),
+      ),
+    );
+
+    const chat = await this.prisma.groupChat.findUniqueOrThrow({
+      where: { id: existingChat.id },
+      include: {
+        participants: {
+          where: { isDeleted: false },
+          select: {
+            userId: true,
+            clearedAt: true,
+            user: {
+              select: {
+                id: true,
+                username: true,
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+        messages: {
+          take: 1,
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            senderId: true,
+            content: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+
+    const currentParticipant = chat.participants.find(
+      (participant) => participant.userId === userId,
+    );
+    const otherParticipant = chat.participants.find(
+      (participant) => participant.userId !== userId,
+    );
+    const lastMessage = chat.messages[0] ?? null;
+
+    return {
+      id: chat.id,
+      slotId: chat.slotId,
+      createdAt: chat.createdAt,
+      currentUserId: userId,
+      title: otherParticipant?.user.username ?? 'Direct message',
+      isActive: chat.isActive,
+      participants: chat.participants.map((participant) => participant.user),
+      lastMessage:
+        lastMessage &&
+        lastMessage.createdAt >
+          (currentParticipant?.clearedAt ?? new Date(0))
+          ? lastMessage
+          : null,
+    };
   }
 
   async addParticipant(slotId: string, userId: string) {
@@ -266,6 +372,11 @@ export class ChatService {
             },
             select: {
               userId: true,
+              user: {
+                select: {
+                  username: true,
+                },
+              },
             },
           },
         },
@@ -361,7 +472,11 @@ export class ChatService {
         message,
         participantIds,
         recipientIds,
-        chatTitle: chat.slot.title,
+        chatTitle:
+          chat.slot?.title ??
+          chat.participants.find((participant) => participant.userId !== userId)
+            ?.user.username ??
+          'your conversation',
       };
     });
 
@@ -511,7 +626,11 @@ export class ChatService {
     return {
       id: chat.id,
       currentUserId: userId,
-      title: chat.slot.title,
+      title:
+        chat.slot?.title ??
+        chat.participants.find((participant) => participant.user.id !== userId)
+          ?.user.username ??
+        'Direct message',
       isActive: chat.isActive,
       participants: chat.participants.map((p) => p.user),
     };
@@ -579,7 +698,11 @@ export class ChatService {
           slotId: chat.slotId,
           createdAt: chat.createdAt,
           currentUserId: userId,
-          title: chat.slot.title,
+          title:
+            chat.slot?.title ??
+            chat.participants.find((participant) => participant.userId !== userId)
+              ?.user.username ??
+            'Direct message',
           isActive: chat.isActive,
           participants: chat.participants.map(
             (participant) => participant.user,

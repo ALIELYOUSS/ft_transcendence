@@ -257,9 +257,9 @@ export function SearchResults() {
     }
 
   function handleOpenChat(person: DiscoverUser) {
-    router.push("/chat?user=" + encodeURIComponent(person.username));
+    router.push("/chat?userId=" + encodeURIComponent(person.id));
   }
-
+  
   function handleDeletePost(postId: string) {
     setPosts((prev) => prev.filter((item) => item.id !== postId));
   }

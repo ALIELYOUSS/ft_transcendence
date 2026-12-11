@@ -41,6 +41,14 @@ export class ChatController {
         return this.chatService.getUserChats(userId);
     }
 
+    @Post('direct/:userId')
+    openDirectChat(
+        @Param('userId', ParseUUIDPipe) otherUserId: string,
+        @CurrentUserId() userId: string,
+    ) {
+        return this.chatService.openDirectChat(userId, otherUserId);
+    }
+
     @Delete(':chatId')
     deleteChat(
         @Param('chatId', ParseUUIDPipe) chatId: string,

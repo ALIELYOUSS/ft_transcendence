@@ -321,7 +321,7 @@ export function Discover() {
   }
 
   function handleOpenChat(person: DiscoverUser) {
-    router.push("/chat?user=" + encodeURIComponent(person.username));
+    router.push("/chat?userId=" + encodeURIComponent(person.id));
   }
 
   const nearbyCount = useMemo(
