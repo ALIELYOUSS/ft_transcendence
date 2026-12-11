@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useSearchParams } from "next/navigation"
 import { ProfilePosts } from "./ProfilePosts"
 import { ProfileBlogs } from "./ProfileBlogs"
 import { getMe } from "@/lib/auth"
@@ -16,6 +17,7 @@ type ProfileUser = {
 }
 
 export function ProfileContent({ profile }: { profile?: PublicProfileData } = {}) {
+  const searchParams = useSearchParams()
   const [activeTab, setActiveTab] = useState<ProfileTab>("posts")
   const [user, setUser] = useState<ProfileUser | null>(null)
 
@@ -26,6 +28,13 @@ export function ProfileContent({ profile }: { profile?: PublicProfileData } = {}
     profile && !profile.canViewContent && !profile.isSelf
       ? profile
       : null
+
+  useEffect(() => {
+    if (searchParams.has("blog")) {
+      setActiveTab("blogs")
+    }
+  }, [searchParams])
+
 
   useEffect(() => {
     let active = true

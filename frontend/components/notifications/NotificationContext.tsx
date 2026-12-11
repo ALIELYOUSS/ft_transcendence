@@ -16,7 +16,10 @@ export type AppNotification = {
   data: {
     chatId?: string;
     slotId?: string;
+    gameId?: string;
+    kind?: string;
     postId?: string;
+    blogId?: string;
   } | null;
   isRead: boolean;
   createdAt: string;

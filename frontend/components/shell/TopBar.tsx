@@ -76,6 +76,11 @@ export function TopBar() {
     ) {
       destination = `/feed?post=${encodeURIComponent(notification.data.postId)}`
     } else if (
+      (notification.type === "LIKE" || notification.type === "COMMENT") &&
+      notification.data?.blogId
+    ) {
+      destination = `/profile?blog=${encodeURIComponent(notification.data.blogId)}`
+    } else if (
       notification.type === "FRIEND" &&
       notification.action === "CREATED"
     ) {
@@ -83,9 +88,11 @@ export function TopBar() {
       if (senderId) destination = `/profile/${encodeURIComponent(senderId)}`
     } else if (
       notification.type === "SLOT" &&
-      notification.action === "JOINED" &&
-      notification.data?.slotId
+      notification.data?.kind === "xo-invite" &&
+      notification.data.gameId
     ) {
+      destination = `/slot?gameId=${encodeURIComponent(notification.data.gameId)}`
+    } else if (notification.type === "SLOT" && notification.data?.slotId) {
       destination = `/slot?slotId=${encodeURIComponent(notification.data.slotId)}`
     }
 

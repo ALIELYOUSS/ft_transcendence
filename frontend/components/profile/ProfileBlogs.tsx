@@ -4,6 +4,7 @@ import { useState , useEffect} from "react"
 import { CircleAlert } from "lucide-react"
 import { getMyBlogs, getUserBlogs, type BlogPost} from "@/lib/blogs"
 import { ProfileBlogViewer } from "./ProfileBlogViewer"
+import { useSearchParams } from 'next/navigation';
 
 type Props = {
   userId: string
@@ -19,6 +20,7 @@ export function ProfileBlogs(props: Props) {
 }
 
 function BlogList({userId, isOwner, author}: Props) {
+  const searchParams = useSearchParams()
   const [blogs, setBlogs] = useState<BlogPost[]>([])
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
@@ -54,6 +56,23 @@ function BlogList({userId, isOwner, author}: Props) {
   return () => { active = false}
   }, [userId, isOwner])
 
+
+  useEffect(() => {
+    const blogId = searchParams.get("blog")
+    if (!blogId) return
+
+    const found = blogs.findIndex((blog) => blog.id === blogId)
+    if (found >= 0) setOpenIndex(found)
+  }, [blogs, searchParams])
+
+  function closeViewer() {
+    setOpenIndex(null)
+    const url = new URL(window.location.href)
+    if (url.searchParams.has("blog")) {
+      url.searchParams.delete("blog")
+      window.history.replaceState(window.history.state, "", url)
+    }
+  }
 
   if (loading)
       return (<p className="text-sm text-ink-muted"> Loading Blogs.... </p>)
@@ -101,7 +120,7 @@ function BlogList({userId, isOwner, author}: Props) {
           index={openIndex}
           author={author}
           isOwner={isOwner}
-          onClose={() => setOpenIndex(null)}
+          onClose={closeViewer}
           onNavigate={setOpenIndex}
           onDelete={handleDelete}
         />

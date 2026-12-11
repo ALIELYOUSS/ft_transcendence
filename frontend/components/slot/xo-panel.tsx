@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { Gamepad2 } from "lucide-react";
 import { connectSocket } from "@/lib/socket";
@@ -93,6 +93,8 @@ export function XoPanel() {
   const notify = useToast();
   const searchParams = useSearchParams();
   const requestedSlotId = searchParams.get("slotId");
+  const requestedGameId = searchParams.get("gameId");
+  const invitationRefs = useRef(new Map<string, HTMLLIElement>());
 
   const [games, setGames] = useState<XoGame[]>([]);
   const [slots, setSlots] = useState<CalendarEvent[]>([]);
@@ -174,6 +176,16 @@ export function XoPanel() {
   }, [slotId]);
 
   const invitations = useMemo(() => games.filter((game) => game.myRole === "invited"), [games]);
+  useEffect(() => {
+    if (!requestedGameId) return;
+
+    const invitation = invitationRefs.current.get(requestedGameId);
+    if (!invitation) return;
+
+    invitation.scrollIntoView({ behavior: "smooth", block: "center" });
+    invitation.focus({ preventScroll: true });
+  }, [invitations, requestedGameId]);
+
   // The game I play or host; a live one wins over an old finished one.
   const current = useMemo(() => {
     const mine = games.filter((game) => game.myRole === "host" || game.myRole === "opponent");
@@ -230,7 +242,14 @@ export function XoPanel() {
           {invitations.map((game) => (
             <li
               key={game.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#efb92d] bg-[rgb(239_185_45/0.06)] px-3 py-2.5"
+              ref={(element) => {
+                if (element) invitationRefs.current.set(game.id, element);
+                else invitationRefs.current.delete(game.id);
+              }}
+              tabIndex={game.id === requestedGameId ? -1 : undefined}
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#efb92d] bg-[rgb(239_185_45/0.06)] px-3 py-2.5 ${
+                game.id === requestedGameId ? "ring-2 ring-[#d99a00] ring-offset-2" : ""
+              }`}
             >
               <p className="min-w-0 text-xs">
                 <span className="font-semibold">{game.host.username}</span> invited you to play XO

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { Suspense, useEffect, useState } from "react"
 import { CircleAlert } from "lucide-react"
 import { ProfileContent } from "./ProfileContent"
 import { ProfileHeader } from "./ProfileHeader"
@@ -56,7 +56,9 @@ export function PublicProfile({ userId }: { userId: string }) {
         profile={profile}
         onFriendshipChanged={refreshPublicProfile}
       />
-      <ProfileContent profile={profile} />
+      <Suspense fallback={<p className="text-sm text-ink-muted">Loading profile content...</p>}>
+        <ProfileContent profile={profile} />
+      </Suspense>
     </div>
   )
 }
