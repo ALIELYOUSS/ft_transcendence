@@ -321,8 +321,9 @@ export class AuthService {
         data: {
           username: data.username,
           bio: data.bio,
-          avatarUrl: data.avatarUrl,
-          interests: data.interests ? { set: [], connectOrCreate: linkInterests(data.interests) } : undefined,
+          interests: data.interests
+            ? { set: [], connectOrCreate: linkInterests(data.interests.map((name) => name.trim())) }
+            : undefined,
         },
         select: publicUserFields,
       });
