@@ -252,8 +252,7 @@ export const DiscoverPeople: React.FC = () => {
         </div>
       ) : users.length === 0 ? (
         <p className="py-4 text-center text-xs text-gray-500">
-          No suggestions right now. Make sure your city/country and interests are set in your profile.
-        </p>
+          No suggestions right now. Make sure your interests are set in your profile.        </p>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
           {users.map((user) => {
@@ -291,8 +290,6 @@ export const DiscoverPeople: React.FC = () => {
                       <User className="h-5 w-5 text-[var(--color-role-amber)]" />
                     )}
                   </div>
-
-                  <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-[var(--color-role-amber)]" />
                 </Link>
 
                 <Link
