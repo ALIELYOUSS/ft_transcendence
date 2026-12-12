@@ -28,8 +28,8 @@ export class SlotsController {
 
   @Get(':id')
   @UseGuards(JwtGuard)
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.slotsService.findOne(id);
+  findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() userId: string) {
+    return this.slotsService.findOne(id, userId);
   }
 
   @Patch(':id')

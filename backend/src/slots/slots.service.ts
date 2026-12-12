@@ -129,10 +129,36 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
     return this.toSlotRecord(slot, true);
   }
 
+  // A Slot is visible to its host, to people who already joined it,
+  // and to the host's accepted friends. Nobody else sees it.
+  private async visibleTo(userId: string): Promise<Prisma.SlotWhereInput> {
+    const friendships = await this.prisma.friend.findMany({
+      where: {
+        status: FriendStatus.ACCEPTED,
+        OR: [{ userId }, { friendId: userId }],
+      },
+      select: { userId: true, friendId: true },
+    });
+    const friendIds = friendships.map((row) =>
+      row.userId === userId ? row.friendId : row.userId,
+    );
+
+    return {
+      OR: [
+        { hostId: userId },
+        { participants: { some: { userId } } },
+        { hostId: { in: friendIds } },
+      ],
+    };
+  }
+
   async findAll(currentUserId: string) {
     await this.cleanupExpiredSlots();
     const slots = await this.prisma.slot.findMany({
-      where: { endAt: { gt: new Date() } },
+      where: {
+        endAt: { gt: new Date() },
+        ...(await this.visibleTo(currentUserId)),
+      },
       orderBy: { startAt: 'asc' },
       include: slotInclude,
     });
@@ -148,8 +174,8 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  findOne(id: string) {
-    return this.findSlot(id);
+  findOne(id: string, userId: string) {
+    return this.findSlot(id, userId);
   }
 
   async update(id: string, userId: string, dto: UpdateSlotDto) {
@@ -283,14 +309,15 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
 
   async join(id: string, userId: string) {
     this.validateUser(userId);
+    const visible = await this.visibleTo(userId);
 
     let joinResult: { slot: SlotRecord; joined: boolean } | undefined;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         joinResult = await this.prisma.$transaction(
           async (transaction) => {
-            const slot = await transaction.slot.findUnique({
-              where: { id },
+            const slot = await transaction.slot.findFirst({
+              where: { id, ...visible },
               include: slotInclude,
             });
             if (!slot) throw new NotFoundException('Slot not found');
@@ -509,10 +536,10 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async findSlot(id: string): Promise<SlotRecord> {
+  async findSlot(id: string, userId: string): Promise<SlotRecord> {
     await this.cleanupExpiredSlots();
     const slot = await this.prisma.slot.findFirst({
-      where: { id, endAt: { gt: new Date() } },
+      where: { id, endAt: { gt: new Date() }, ...(await this.visibleTo(userId)) },
       include: slotInclude,
     });
     if (!slot) throw new NotFoundException('Slot not found');
@@ -524,6 +551,7 @@ export class SlotsService implements OnModuleInit, OnModuleDestroy {
     return this.prisma.slot.findMany({
       where: {
         endAt: { gt: new Date() },
+        ...(await this.visibleTo(currentUserId)),
         locationX: { not: null },
         locationY: { not: null },
       },
