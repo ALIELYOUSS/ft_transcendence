@@ -1,16 +1,14 @@
+
 import React from "react";
 import { User } from "lucide-react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-
-
-
 
 interface CommentProps {
   username: string;
   text: string;
   userId?: string;
   avatarUrl?: string | null;
+  createdAt?: string;
 }
 
 export const Comment: React.FC<CommentProps> = ({
@@ -18,9 +16,8 @@ export const Comment: React.FC<CommentProps> = ({
   text,
   userId,
   avatarUrl,
+  createdAt
 }) => {
-  const router = useRouter();
-
   const initials = username
     .split(" ")
     .map((w) => w[0])
@@ -28,66 +25,58 @@ export const Comment: React.FC<CommentProps> = ({
     .slice(0, 2)
     .toUpperCase();
 
-  const openProfile = () => {
-    if (userId) {
-      router.push(`/profile/${userId}`);
-    }
-  };
+  const avatar = (
+    <>
+      {avatarUrl ? (
+        <img
+          src={avatarUrl}
+          alt=""
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <span className="text-xs font-semibold text-gray-900">
+          {initials || <User className="size-4" />}
+        </span>
+      )}
+    </>
+  );
 
   return (
-    <div className="py-2">
-      <div className="flex items-start gap-3">
+    <div className="flex items-start gap-2">
+      {userId ? (
+        <Link
+          href={`/profile/${userId}`}
+          aria-label={`View ${username}'s profile`}
+          className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-active"
+        >
+          {avatar}
+        </Link>
+      ) : (
+        <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-active">
+          {avatar}
+        </div>
+      )}
+
+      <div className="min-w-0 flex-1 rounded-xl bg-[#F8F7F4] px-3 py-2">
         {userId ? (
-          <Link
-            href={`/profile/${userId}`}
-            aria-label={`View ${username}'s profile`}
-            className="w-8 h-8 rounded-full overflow-hidden bg-[#6B3F00] flex items-center justify-center shrink-0"
-          >
-            {avatarUrl ? (
-              <img
-                src={avatarUrl}
-                alt={`${username}'s avatar`}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <span className="text-xs font-bold text-white">
-                {initials || <User className="w-4 h-4" />}
-              </span>
-            )}
+          <Link href={`/profile/${userId}`} className="text-xs font-bold text-gray-900 hover:text-amber-700">
+            {username}
           </Link>
         ) : (
-          <div className="w-8 h-8 rounded-full overflow-hidden bg-[#6B3F00] flex items-center justify-center shrink-0">
-            {avatarUrl ? (
-              <img
-                src={avatarUrl}
-                alt={`${username}'s avatar`}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <span className="text-xs font-bold text-white">
-                {initials || <User className="w-4 h-4" />}
-              </span>
-            )}
-          </div>
+          <p className="text-xs font-bold text-gray-900">{username}</p>
         )}
 
-        <div className="flex-1 min-w-0">
-          <p className="text-xs text-gray-800 leading-relaxed break-words [overflow-wrap:anywhere]">
-            {userId ? (
-              <Link
-                href={`/profile/${userId}`}
-                className="font-bold text-gray-900 mr-2 hover:text-amber-700"
-              >
-                {username}
-              </Link>
-            ) : (
-              <span className="font-bold text-gray-900 mr-2">
-                {username}
-              </span>
-            )}
-            {text}
+        <p className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-700">
+          {text}
+        </p>
+        {createdAt && (
+          <p className="mt-1 text-[10px] text-gray-400">
+            {new Date(createdAt).toLocaleString(undefined, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
           </p>
-        </div>
+        )}
       </div>
     </div>
   );

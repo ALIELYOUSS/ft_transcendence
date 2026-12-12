@@ -8,8 +8,9 @@ import { PostCard } from "./post_card";
 import { apiFetch, getMe } from "@/lib/auth";
 import { apiUpload } from "@/lib/upload";
 import { CreateBlogPost } from "@/components/blogs/create_blog";
-import { createBlog, type CreateBlogInput } from "@/lib/blogs";
+import { createBlog, type CreateBlogInput, getGlobalBlogs, type BlogFeedPost } from "@/lib/blogs";
 import { useToast } from "@/components/ui/Toast";
+import { BlogCard } from "@/components/blogs/BlogCard";
 
 type FeedTab = "posts" | "blogs";
 
@@ -48,6 +49,12 @@ export function Feed() {
 
   const [activeTab, setActiveTab] = useState<FeedTab>("posts");
   const notify = useToast();
+
+  const [blogs, setBlogs] = useState<BlogFeedPost[]>([]);
+  const [blogsLoading, setBlogsLoading] = useState(true);
+  const [blogsPage, setBlogsPage] = useState(1);
+  const [blogsTotalPages, setBlogsTotalPages] = useState(1);
+  const [blogsLoadingMore, setBlogsLoadingMore] = useState(false);
 
   // Currently selected tag filter.
   const [selectedTag, setSelectedTag] = useState("");
@@ -152,6 +159,9 @@ export function Feed() {
     if (currentPage < totalPages && !loadingMore) {
       fetchPosts(currentPage + 1, true);
     }
+    if (!selectedTag && blogsPage < blogsTotalPages && !blogsLoadingMore) {
+      fetchBlogs(blogsPage + 1, true);
+    }
   };
 
   const handleCreatePost = async (
@@ -184,16 +194,64 @@ export function Feed() {
     ]);
   };
 
-  const handleCreateBlogPost = async (data: CreateBlogInput) => {
-    await createBlog(data);
-    notify("Blog published successfully");
-  };
+  const fetchBlogs = async (page: number, loadMore = false) => {
+  try {
+    if (loadMore) {
+      setBlogsLoadingMore(true);
+    } else {
+      setBlogsLoading(true);
+    }
+
+    const result = await getGlobalBlogs(page, 10, "desc");
+
+    if (loadMore) {
+      setBlogs((previous) => [...previous, ...result.data]);
+    } else {
+      setBlogs(result.data);
+    }
+
+    setBlogsPage(result.meta.page);
+    setBlogsTotalPages(result.meta.totalPages);
+  } catch (error) {
+    console.error("Error fetching blogs:", error);
+  } finally {
+    setBlogsLoading(false);
+    setBlogsLoadingMore(false);
+  }}
+
+  useEffect(() => {
+    fetchBlogs(1);
+  }, []);
 
   const handleDeletePost = (postId: string) => {
     setPosts((previousPosts) =>
       previousPosts.filter((item) => item.id !== postId)
     );
   };
+
+  const handleCreateBlogPost = async (data: CreateBlogInput) => {
+    await createBlog(data);
+    notify("Blog published successfully");
+
+    await fetchBlogs(1);
+    setActiveTab("posts");
+  };
+
+  const feedItems = [
+    ...posts.map((post) => ({
+      type: "post" as const,
+      data: post,
+    })),
+    ...blogs.map((blog) => ({
+      type: "blog" as const,
+      data: blog,
+    })),] 
+    .filter((item) => item.type === "post" || !selectedTag)
+    .sort(
+      (a, b) =>
+        new Date(b.data.createdAt).getTime() -
+        new Date(a.data.createdAt).getTime()
+  );
 
   return (
     <main className="min-h-screen bg-[#F8F9FA] text-gray-900 pt-6 pb-16 flex justify-center px-4 sm:px-6">
@@ -236,69 +294,65 @@ export function Feed() {
           </div>
         )}
 
-        {loading && (
-          <p className="text-center text-gray-500">Loading posts...</p>
-        )}
+        {(loading || blogsLoading) && (
+         <p className="text-center text-gray-500">Loading feed...</p>)}
 
         {error && <p className="text-center text-red-500">{error}</p>}
 
-        {!loading &&
-          !error &&
-          posts.length === 0 && (
+        {!loading && !blogsLoading && !error && feedItems.length === 0 && (
             <p className="text-center text-gray-500">
-              {selectedTag
-                ? `No posts found with the tag #${selectedTag}.`
-                : "No posts yet."}
+              {selectedTag ? `No posts found with the tag #${selectedTag}.` : "No posts or blogs yet."}
             </p>
           )}
 
-        {!loading &&
-          !error &&
-          posts.map((post) => (
-            <div
-              key={post.id}
-              id={`post-${post.id}`}
-              className={
-                sharedPostId === post.id
-                  ? "ring-2 ring-amber-400 rounded-2xl"
-                  : ""
-              }
-            >
-              <PostCard
-                postId={post.id}
-                caption={post.content ?? ""}
-                imageUrl={post.imageUrl}
-                images={post.images?.map((image) => image.fileUrl) ?? []}
-                tags={post.tags ?? []}
-                username={post.user.username}
-                userId={post.user.id}
-                avatarUrl={post.user.avatarUrl}
-                createdAt={post.createdAt}
-                initialLikes={post._count?.likes ?? 0}
-                initialComments={post._count?.comments ?? 0}
-                isOwner={post.user.id === currentUserId}
-                onDelete={handleDeletePost}
-                onTagClick={handleTagClick}
-              />
-            </div>
-          ))}
+        {!loading && !error && feedItems.map((item) => {
+            if (item.type === "blog") {
+              return (
+                <BlogCard
+                  key={`blog-${item.data.id}`}
+                  post={item.data}
+                  isOwner={item.data.user.id === currentUserId}
+                  onDelete={(blogId) =>
+                    setBlogs((previous) =>
+                      previous.filter((blog) => blog.id !== blogId)
+                    )
+                  }
+                />
+              );
+            }
+          
+            const post = item.data;
+          
+            return (
+              <div key={`post-${post.id}`} id={`post-${post.id}`}
+                className={ sharedPostId === post.id ? "ring-2 ring-amber-400 rounded-2xl" : "" }>
+                <PostCard
+                  postId={post.id}
+                  caption={post.content ?? ""}
+                  imageUrl={post.imageUrl}
+                  images={post.images?.map((image) => image.fileUrl) ?? []}
+                  tags={post.tags ?? []}
+                  username={post.user.username}
+                  userId={post.user.id}
+                  avatarUrl={post.user.avatarUrl}
+                  createdAt={post.createdAt}
+                  initialLikes={post._count?.likes ?? 0}
+                  initialComments={post._count?.comments ?? 0}
+                  isOwner={post.user.id === currentUserId}
+                  onDelete={handleDeletePost}
+                  onTagClick={handleTagClick}
+                />
+              </div>
+            );
+          })}
 
-        {!loading && posts.length > 0 && currentPage < totalPages && (
-          <button
-            onClick={handleLoadMore}
-            disabled={loadingMore}
-            className="w-full py-3 rounded-xl bg-[#f8b50e] border border-[#f8b50e] text-[#0b0e12] font-semibold hover:bg-[#e5a500] disabled:opacity-50 flex items-center justify-center gap-2 transition-colors"
-          >
-            {loadingMore ? (
-              <>
-                <span className="w-5 h-5 border-2 border-black/20 border-t-[#0b0e12] rounded-full animate-spin" />
-                Loading...
-              </>
-            ) : (
-              "Load More"
-            )}
+          {!loading && !blogsLoading && (currentPage < totalPages ||
+          (!selectedTag && blogsPage < blogsTotalPages)) && (
+          <button onClick={handleLoadMore} disabled={loadingMore || blogsLoadingMore}
+            className="w-full py-3 rounded-xl bg-[#f8b50e] border border-[#f8b50e] text-[#0b0e12] font-semibold hover:bg-[#e5a500] disabled:opacity-50 flex items-center justify-center gap-2 transition-colors">
+            {loadingMore || blogsLoadingMore ? "Loading..." : "Load More"}
           </button>
-        )}
+          )}
         </>
       )}
 

@@ -13,12 +13,14 @@ interface CommentData {
   username: string;
   avatarUrl: string | null;
   text: string;
+  createdAt: string
   
 }
 
 interface BackendComment {
   id: string;
   content: string;
+  createdAt: string,
   user: {
     id: string;
     username: string;
@@ -241,6 +243,7 @@ export const PostCard: React.FC<PostCardProps> = ({
       username: comment.user.username,
       avatarUrl: comment.user.avatarUrl,
       text: comment.content,
+      createdAt: comment.createdAt,
     }));
 
     if (loadMore) {
@@ -327,6 +330,7 @@ export const PostCard: React.FC<PostCardProps> = ({
           username: data.user.username,
           avatarUrl: data.user.avatarUrl,
           text: data.content,
+          createdAt: data.createdAt,
         },
       ]);
 
@@ -734,6 +738,7 @@ export const PostCard: React.FC<PostCardProps> = ({
                   userId={comment.userId}
                   username={comment.username}
                   avatarUrl={comment.avatarUrl}
+                  createdAt={comment.createdAt}
                   text={comment.text}
                 />
               </div>
