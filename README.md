@@ -352,5 +352,5 @@ The full justification, with diagrams of the lifecycle, the booking transaction 
 ## Known limitations
 
 - Without a certificate in `nginx/certs`, the TLS certificate is self-signed, so the browser shows a warning the first time. The connection is still encrypted.
-- The AI features need a valid `GEMINI_API_KEY`; without it the backend does not start.
+- Without `GEMINI_API_KEY`, the AI assistant, Slot ranking and image tags are disabled (they answer 503); the rest of the app works.
 - Slot visibility currently includes every user's Slots; limiting it to friends is prepared in the code but disabled.
