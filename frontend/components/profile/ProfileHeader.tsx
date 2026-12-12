@@ -9,6 +9,8 @@ import { CircleAlert } from "lucide-react"
 import { apiFetch } from "@/lib/auth"
 import { useToast } from "@/components/ui/Toast"
 import { getMyProfile, type ProfileData, type ProfileFriendStatus, type PublicProfileData } from "@/lib/profile"
+import { useOnlineUsers } from "@/lib/useOnlineUsers"
+import { OnlineIndicator } from "@/components/ui/OnlineIndicator"
 
 type Props = {
   profile?: PublicProfileData
@@ -54,6 +56,7 @@ async function ensureResponseOk(response: Response, fallback: string): Promise<u
 
 export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: Props = {}) {
   const notify = useToast()
+  const onlineUserIds = useOnlineUsers()
   const [ownProfile, setOwnProfile] = useState<ProfileData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -215,7 +218,7 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
 
       <div className="relative flex flex-wrap items-start gap-6 sm:gap-8">
         <div className="relative shrink-0">
-          <div className="size-24 rounded-full bg-brand p-0.75">
+          <div className="relative size-24 rounded-full bg-brand p-0.75">
             <div className="relative size-full overflow-hidden rounded-full bg-active">
               {profile.avatarUrl ? (
                 <Image src={profile.avatarUrl} alt={name} unoptimized fill sizes="96px" className="object-cover" />
@@ -223,6 +226,11 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
                 <span className="flex size-full items-center justify-center text-2xl font-semibold">{initials}</span>
               )}
             </div>
+            <OnlineIndicator
+              username={profile.username}
+              isOnline={onlineUserIds.has(profile.id)}
+              size="large"
+            />
           </div>
         </div>
 
