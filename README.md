@@ -120,7 +120,7 @@ sequenceDiagram
 | Ghita Zafer | gzafer | Developer | Real-time chat and presence, notifications, AI assistant, AI Slot ranking, image recognition |
 | Oumaima Houafi | ohouafi | Project Manager + Developer | Social feed (posts, comments, likes), friends, people discovery, post uploads |
 | Marwan Boulahrouf | maboulah | Product Owner + Developer | Slots module (lifecycle, capacity, concurrency, expiry), calendar, map, XO game, translations (en/fr/de) |
-| Salah Eddine Bouaa | sbouaa | Developer | Profiles, settings (account, privacy, profile, security UI), app shell and UI components |
+| Salah Eddine Bouaa | sbouaa | Developer | Profiles, blogs, settings (account, privacy, profile, security UI), app shell and UI components |
 
 - **Product Owner (maboulah):** defines the product vision around Slots, decides which features come first and checks that finished work matches what users need.
 - **Project Manager (ohouafi):** organizes the work and the meetings, follows progress and deadlines, and keeps the team unblocked.
@@ -261,6 +261,7 @@ Every relation to `User` cascades on delete, so deleting an account removes the 
 | People discovery | Search and suggestions | ohouafi |
 | File uploads | Post and avatar images with type and size validation | ohouafi, gzafer |
 | Profiles | Profile page with information and posts | sbouaa |
+| Blogs | Blog posts with title and body, global blog feed, profile blog tab, likes and comments shared with posts | sbouaa |
 | Settings | Account, privacy, profile and security pages | sbouaa, alel-you |
 | App shell | Sidebar, top bar and shared UI components | sbouaa |
 
@@ -330,6 +331,7 @@ The full justification, with diagrams of the lifecycle, the booking transaction 
 
 ### sbouaa (Salah): profiles, settings and UI
 - Profile pages, settings (account, privacy, profile, security), the shared app shell (sidebar and top bar) and reusable UI components.
+- Blogs: backend module (create, list, global feed, per-user list, delete, length limits on fields) that reuses the post likes and comments, plus the reusable blog card and the blog tab on profiles.
 - **Challenges:** responsive layouts for the profile and post viewer on every screen size.
 
 ## Resources
