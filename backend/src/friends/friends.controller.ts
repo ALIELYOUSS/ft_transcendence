@@ -1,5 +1,4 @@
 import {Controller,Post,Get,Patch,Delete,Param,UseGuards,ParseUUIDPipe,} from '@nestjs/common';
-
 import { FriendsService } from './friends.service';
 import { JwtGuard } from '../auth/guards/guards';
 import { CurrentUserId } from '../auth/decorators/current-user-id.decorator';

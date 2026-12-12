@@ -418,7 +418,7 @@ export function Discover() {
               type="button"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1}
-              className="rounded-xl border border-gray-200 bg-white px-4 py-1.5 font-semibold text-gray-700 transition hover:border-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-xl border border-gray-200 bg-white px-4 py-1.5 font-semibold text-gray-700 transition hover:border-amber-300 disabled:!cursor-default disabled:opacity-40 disabled:hover:border-gray-200"
             >
               {t("discover.previous")}
             </button>
@@ -429,7 +429,7 @@ export function Discover() {
               type="button"
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages}
-              className="rounded-xl border border-gray-200 bg-white px-4 py-1.5 font-semibold text-gray-700 transition hover:border-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-xl border border-gray-200 bg-white px-4 py-1.5 font-semibold text-gray-700 transition hover:border-amber-300 disabled:!cursor-default disabled:opacity-40 disabled:hover:border-gray-200"
             >
               {t("discover.next")}
             </button>

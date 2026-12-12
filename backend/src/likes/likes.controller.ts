@@ -1,5 +1,4 @@
 import { Controller,Get, Post, Delete, Param,ParseUUIDPipe, UseGuards, Req, } from '@nestjs/common';
-import { ApiBearerAuth } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { LikesService } from './likes.service';
 import { JwtGuard } from '../auth/guards/guards';
@@ -13,7 +12,6 @@ interface AuthenticatedRequest extends Request {
 
 @Controller('posts/:postId/likes')
 @UseGuards(JwtGuard)
-@ApiBearerAuth()
 export class LikesController {
   constructor(private readonly likesService: LikesService) {}
 

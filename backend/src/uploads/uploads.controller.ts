@@ -1,6 +1,5 @@
 import { Controller,Post,Delete,Get,UseInterceptors, UploadedFile, Body, UseGuards, Req, Res, Param, ParseUUIDPipe,} from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import {ApiBody,ApiConsumes,ApiOperation,ApiBearerAuth,} from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { JwtGuard } from '../auth/guards/guards';
 import { UploadsService } from './uploads.service';
@@ -12,8 +11,6 @@ interface AuthenticatedRequest extends Request {
   };
 }
 
-
-@ApiBearerAuth()
 @Controller('uploads')
 @UseGuards(JwtGuard, ThrottlerGuard)
 @Throttle({ default: { limit: 10, ttl: 60000 } })
@@ -21,24 +18,6 @@ export class UploadsController {
   constructor(private readonly uploadsService: UploadsService) {}
 
   @Post('image')
-  @ApiOperation({ summary: 'Upload a post or avatar image' })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        file: {
-          type: 'string',
-          format: 'binary',
-        },
-        type: {
-          type: 'string',
-          enum: ['posts', 'avatars'],
-        },
-      },
-      required: ['file', 'type'],
-    },
-  })
   @UseInterceptors(
     FileInterceptor('file', {
       limits: {
@@ -59,20 +38,6 @@ export class UploadsController {
   }
 
   @Post('chat/:chatId/attachment')
-  @ApiOperation({ summary: 'Upload a chat image or document' })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        file: {
-          type: 'string',
-          format: 'binary',
-        },
-      },
-      required: ['file'],
-    },
-  })
   @UseInterceptors(
     FileInterceptor('file', {
       limits: {
@@ -93,7 +58,6 @@ export class UploadsController {
   }
 
   @Get(':id/download')
-  @ApiOperation({ summary: 'Download or preview a chat file (members only)' })
   async download(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() request: AuthenticatedRequest,
@@ -113,7 +77,6 @@ export class UploadsController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete an uploaded file' })
   deleteFile(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() request: AuthenticatedRequest,
