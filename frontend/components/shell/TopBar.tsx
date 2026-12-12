@@ -131,7 +131,7 @@ export function TopBar() {
   }
 
   return (
-    <header className="relative z-[1200] flex h-18 shrink-0 items-center gap-3 border-b border-line px-4 sm:gap-5 sm:px-6">
+    <header className="relative flex h-18 shrink-0 items-center gap-3 border-b border-line px-4 sm:gap-5 sm:px-6">
       <Link
         href="/feed"
         aria-label="WeMeet home"
@@ -165,7 +165,7 @@ export function TopBar() {
       </form>
 
       <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-4">
-        <div className="relative">
+        <div className="static sm:relative">
           <button
             type="button"
             aria-label={
@@ -197,7 +197,7 @@ export function TopBar() {
                 onClick={() => setIsNotificationsOpen(false)}
               />
 
-              <div className="absolute right-0 top-full z-50 mt-3 flex w-[min(380px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-[#e8e4d8] bg-white shadow-xl">
+              <div className="absolute left-3 right-3 top-full z-[1500] mt-3 flex w-auto flex-col overflow-hidden rounded-2xl border border-[#e8e4d8] bg-white shadow-xl sm:left-auto sm:right-0 sm:w-[min(380px,calc(100vw-24px))]">
                 <div className="flex items-center justify-between border-b border-[#eeeae0] px-4 py-4">
                   <div>
                     <h2 className="font-semibold text-[#29251e]">
