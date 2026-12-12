@@ -13,6 +13,6 @@ export class CreateBlogDto{
 
     @IsString()
     @IsNotEmpty()
-    @MaxLength(700)
+    @MaxLength(1000)
     body: string
 }

@@ -30,7 +30,7 @@ export class BlogsService {
       throw new BadRequestException('Category exceeds maximum length')
     if (title.length > 100)
         throw new BadRequestException('Title exceeds maximum length')
-    if (body.length > 700)
+    if (body.length > 1000)
         throw new BadRequestException('Body exceeds maximum length')
 
     const blog = await this.prisma.blogPost.create({

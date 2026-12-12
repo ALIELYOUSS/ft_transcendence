@@ -337,31 +337,30 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
           </div>
           
           <footer className="shrink-0 border-t border-line bg-[#fffdf9]">
-            <div className="flex items-center gap-3 px-4 py-2">
+            <div className="flex items-center gap-3 px-4 pt-3">
               <button
                 type="button"
                 onClick={() => void toggleLike()}
                 disabled={!likes || likeBusy || deleting}
                 aria-label={likes?.isLiked ? "Unlike blog" : "Like blog"}
                 aria-pressed={likes?.isLiked ?? false}
-                className="flex items-center gap-1.5 text-ink hover:text-danger disabled:opacity-50">
-                <Heart className={`size-5 ${likes?.isLiked ? "fill-amber-400 text-amber-500" : ""}`} aria-hidden/>
+                className="rounded focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50">
+                <Heart className={`size-6 ${likes?.isLiked ? "fill-amber-400 text-amber-500" : ""}`} aria-hidden/>
               </button>
 
-              <span className="text-sm font-semibold text-ink">
-                {(likes?.count ?? 0).toLocaleString("en-US")}
-                {" "}
-                {likes?.count === 1 ? "like" : "likes"}
-              </span>
-
-              <span className="ml-2 flex items-center gap-1.5 text-sm text-ink-muted">
-                <MessageCircle className="size-5" aria-hidden />
-                {commentsTotal} comments
-              </span>
+              <button type="button" aria-label="Write a comment"
+                  onClick={() => inputRef.current?.focus()}
+                  className="rounded focus-visible:outline-2 focus-visible:outline-brand">
+                  <MessageCircle className="size-6" aria-hidden />
+              </button> 
             </div>
+            
+              <p className="px-4 pt-2 text-[13px] font-semibold">
+                {(likes?.count ?? 0).toLocaleString("en-US")}{" "}
+                {likes?.count === 1 ? "like" : "likes"}
+              </p>
 
-
-            <form onSubmit={submitComment} className="flex items-center gap-2 border-t border-line px-3 py-2 sm:px-4">
+            <form onSubmit={submitComment} className="flex items-center gap-2 border-t border-line px-4 py-2">
               <input ref={inputRef} value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} maxLength={1000} aria-label="Add a comment" placeholder="Add a comment..."
                 disabled={commentsLoading || commentSubmitting || deleting}
                 className="min-w-0 flex-1 bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle"/>

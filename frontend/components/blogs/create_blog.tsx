@@ -44,7 +44,7 @@ export function CreateBlogPost({ onCreateBlogPost }: Props) {
 
       <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Title" aria-label="title" maxLength={100} required disabled={saving} className={`${inputClass} h-10`}/>
 
-      <textarea value={body} onChange={(event) => setBody(event.target.value)} placeholder="Write your blog..."  aria-label="body" maxLength={700} required disabled={saving} rows={5} className={`${inputClass} resize-y py-2.5`}/>
+      <textarea value={body} onChange={(event) => setBody(event.target.value)} placeholder="Write your blog..."  aria-label="body" maxLength={1000} required disabled={saving} rows={5} className={`${inputClass} resize-y py-2.5`}/>
 
       {error && (<p role="alert" className="flex items-center gap-1.5 text-sm text-danger">
         <CircleAlert className="size-4 shrink-0" aria-hidden/>
