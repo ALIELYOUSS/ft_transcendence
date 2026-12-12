@@ -11,6 +11,8 @@ import { useToast } from "@/components/ui/Toast"
 import { getMyProfile, type ProfileData, type ProfileFriendStatus, type PublicProfileData } from "@/lib/profile"
 import { useOnlineUsers } from "@/lib/useOnlineUsers"
 import { OnlineIndicator } from "@/components/ui/OnlineIndicator"
+import { useT } from "@/lib/i18n/client"
+import { translateOr } from "@/lib/i18n/config"
 
 type Props = {
   profile?: PublicProfileData
@@ -55,6 +57,7 @@ async function ensureResponseOk(response: Response, fallback: string): Promise<u
 }
 
 export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: Props = {}) {
+  const t = useT()
   const notify = useToast()
   const onlineUserIds = useOnlineUsers()
   const [ownProfile, setOwnProfile] = useState<ProfileData | null>(null)
@@ -84,7 +87,7 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
             setOwnProfile(data)
       }catch(error){
         if (active)
-          setError(error instanceof Error ? error.message : "Could not load profile")
+          setError(error instanceof Error ? error.message : t("profile.loadFailed"))
       }finally{
         if (active)
             setLoading(false)
@@ -100,13 +103,13 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
   const profile = publicProfile ?? ownProfile
 
   if (!publicProfile && loading) {
-    return <p className="text-sm text-ink-muted">loading profile...</p>}
+    return <p className="text-sm text-ink-muted">{t("profile.loading")}</p>}
 
   if ((!publicProfile && error) || !profile) {
     return (
       <p role="alert" className="flex items-center gap-1.5 text-sm text-danger">
         <CircleAlert className="size-4 shrink-0" aria-hidden />
-        {error || "Could not load profile"}
+        {error || t("profile.loadFailed")}
       </p>
     )
   }
@@ -125,12 +128,12 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
     : []
   const stats = detailedProfile
     ? [
-        { value: detailedProfile._count.posts, label: "Posts" },
+        { value: detailedProfile._count.posts, label: t("profile.posts") },
         {
           value: detailedProfile._count.friends + detailedProfile._count.friendOf,
-          label: "Friends",
+          label: t("people.friends"),
         },
-        { value: detailedProfile._count.hostedSlots, label: "Meetups Hosted" },
+        { value: detailedProfile._count.hostedSlots, label: t("profile.hosted") },
       ]
     : []
 
@@ -147,21 +150,21 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
         const response = await apiFetch(`/friends/requests/${publicProfile.id}`, {
           method: "POST",
         })
-        await ensureResponseOk(response, "Could not send friend request")
+        await ensureResponseOk(response, t("discover.requestFailed"))
         nextStatus = "PENDING_SENT"
-        successMessage = "Friend request sent"
+        successMessage = t("profile.requestSent")
       } else if (friendStatus === "PENDING_SENT") {
         const response = await apiFetch(`/friends/requests/sent/${publicProfile.id}`, {
           method: "DELETE",
         })
-        await ensureResponseOk(response, "Could not cancel friend request")
+        await ensureResponseOk(response, t("discover.cancelFailed"))
         nextStatus = "NONE"
-        successMessage = "Friend request cancelled"
+        successMessage = t("profile.requestCancelled")
       } else if (friendStatus === "PENDING_RECEIVED") {
         const listResponse = await apiFetch("/friends/requests/incoming")
         const incoming = await ensureResponseOk(
           listResponse,
-          "Could not load incoming friend requests",
+          t("people.requestsLoadFailed"),
         )
 
         if (!isIncomingFriendRequestList(incoming)) {
@@ -170,22 +173,22 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
 
         const request = incoming.find((item) => item.user.id === publicProfile.id)
         if (!request) {
-          throw new Error("Friend request not found")
+          throw new Error(t("people.requestNotFound"))
         }
 
         const response = await apiFetch(`/friends/requests/${request.id}/accept`, {
           method: "PATCH",
         })
-        await ensureResponseOk(response, "Could not accept friend request")
+        await ensureResponseOk(response, t("people.acceptFailed"))
         nextStatus = "ACCEPTED"
-        successMessage = "Friend request accepted"
+        successMessage = t("profile.requestAccepted")
       } else {
         const response = await apiFetch(`/friends/${publicProfile.id}`, {
           method: "DELETE",
         })
-        await ensureResponseOk(response, "Could not remove friend")
+        await ensureResponseOk(response, t("people.removeFailed"))
         nextStatus = "NONE"
-        successMessage = "Friend removed"
+        successMessage = t("profile.friendRemoved")
       }
 
       setFriendStatus(nextStatus)
@@ -205,10 +208,10 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
   }
 
   const friendStatusLabels: Record<ProfileFriendStatus, string> = {
-    NONE: "Send",
-    PENDING_SENT: "Cancel",
-    PENDING_RECEIVED: "Accept",
-    ACCEPTED: "Unfriend",
+    NONE: t("profile.addFriend"),
+    PENDING_SENT: t("common.cancel"),
+    PENDING_RECEIVED: t("people.accept"),
+    ACCEPTED: t("people.unfriend"),
   }
 
   return (
@@ -242,7 +245,7 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
             <ul className="mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-1">
               {stats.map(({ value, label }) => (
                 <li key={label} className="flex items-baseline gap-1.5">
-                  <strong className="text-lg font-semibold">{value.toLocaleString("en-US")}</strong>
+                  <strong className="text-lg font-semibold">{value.toLocaleString(t("meta.locale"))}</strong>
                   <span className="text-xs text-ink-muted">{label}</span>
                 </li>
               ))}
@@ -277,11 +280,11 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
 
           {detailedProfile && (
             <div className="mt-5">
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">Interests &amp; passions</p>
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">{t("profile.interests")}</p>
               <div className="flex flex-wrap gap-2">
                 {interests.map((interest) => (
                   <span key={interest} className="rounded-full border border-brand/40 bg-[#fff8df] px-3 py-1.5 text-xs font-medium text-[#6f5100]">
-                    {interest}
+                    {translateOr(t, `interests.items.${interest}`, interest)}
                   </span>
                 ))}
               </div>
@@ -298,7 +301,7 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
                   className={buttonStyles("outline")}
                 >
                   <MessageCircle className="size-4" aria-hidden />
-                  Message
+                  {t("profile.message")}
                 </Link>
               )}
               <button
@@ -309,7 +312,7 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
               >
                 {friendStatus === "NONE" && <UserPlus className="size-4" aria-hidden />}
                 {friendStatus === "ACCEPTED" && <UserMinus className="size-4" aria-hidden />}
-                {updatingFriendship ? "Processing..." : friendStatusLabels[friendStatus]}
+                {updatingFriendship ? t("people.processing") : friendStatusLabels[friendStatus]}
               </button>
             </>
           ) : (

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Check, Compass, LoaderCircle, UserPlus , X } from "lucide-react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/auth";
+import { useT } from "@/lib/i18n/client";
 
 
 type FriendStatus =
@@ -20,6 +21,7 @@ interface DiscoverApiUser {
 }
 
 export const DiscoverPeople: React.FC = () => {
+  const t = useT();
   const [users, setUsers] = useState<DiscoverApiUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -85,7 +87,7 @@ export const DiscoverPeople: React.FC = () => {
       throw new Error(
         Array.isArray(data.message)
           ? data.message[0]
-          : data.message || "Could not send request."
+          : data.message || t("people.requestFailed")
       );
     }
 
@@ -98,7 +100,7 @@ export const DiscoverPeople: React.FC = () => {
     );
   } catch (err) {
     setError(
-      err instanceof Error ? err.message : "Could not send request."
+      err instanceof Error ? err.message : t("people.requestFailed")
     );
   } finally {
     setSendingId(null);
@@ -121,7 +123,7 @@ export const DiscoverPeople: React.FC = () => {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        throw new Error(data.message || "Could not cancel request.");
+        throw new Error(data.message || t("people.cancelFailed"));
       }
 
       setUsers((previousUsers) =>
@@ -133,7 +135,7 @@ export const DiscoverPeople: React.FC = () => {
       );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not cancel request."
+        err instanceof Error ? err.message : t("people.cancelFailed")
       );
     } finally {
       setSendingId(null);
@@ -150,7 +152,7 @@ export const DiscoverPeople: React.FC = () => {
       const list = await apiFetch("/friends/requests/incoming");
 
       if (!list.ok) {
-        throw new Error("Could not load requests.");
+        throw new Error(t("people.requestsLoadFailed"));
       }
 
       const incoming: { id: string; user: { id: string } }[] =
@@ -159,7 +161,7 @@ export const DiscoverPeople: React.FC = () => {
       const request = incoming.find((r) => r.user.id === userId);
 
       if (!request) {
-        throw new Error("Request not found.");
+        throw new Error(t("people.requestNotFound"));
       }
 
       const response = await apiFetch(
@@ -170,7 +172,7 @@ export const DiscoverPeople: React.FC = () => {
       );
 
       if (!response.ok) {
-        throw new Error("Could not accept request.");
+        throw new Error(t("people.acceptFailed"));
       }
 
       setUsers((previousUsers) =>
@@ -182,7 +184,7 @@ export const DiscoverPeople: React.FC = () => {
       );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not accept request."
+        err instanceof Error ? err.message : t("people.acceptFailed")
       );
     } finally {
       setSendingId(null);
@@ -202,7 +204,7 @@ export const DiscoverPeople: React.FC = () => {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        throw new Error(data.message || "Could not remove friend.");
+        throw new Error(data.message || t("people.removeFailed"));
       }
 
       setUsers((previousUsers) =>
@@ -214,7 +216,7 @@ export const DiscoverPeople: React.FC = () => {
       );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not remove friend."
+        err instanceof Error ? err.message : t("people.removeFailed")
       );
     } finally {
       setSendingId(null);
@@ -228,7 +230,7 @@ export const DiscoverPeople: React.FC = () => {
         <div className="flex items-center gap-2">
           <Compass className="h-[18px] w-[18px] text-[var(--color-role-amber)]" />
           <h2 className="text-sm font-bold text-gray-900">
-            Discover People
+            {t("people.title")}
           </h2>
         </div>
 
@@ -236,7 +238,7 @@ export const DiscoverPeople: React.FC = () => {
           href="/discover"
           className="text-xs font-bold text-[var(--color-role-amber)] transition hover:brightness-125"
         >
-          See All
+          {t("people.seeAll")}
         </Link>
       </div>
 
@@ -252,16 +254,17 @@ export const DiscoverPeople: React.FC = () => {
         </div>
       ) : users.length === 0 ? (
         <p className="py-4 text-center text-xs text-gray-500">
-          No suggestions right now.        </p>
+          {t("people.emptyShort")}
+        </p>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
           {users.map((user) => {
           const isSending = sendingId === user.id;
           const statusLabels: Record<FriendStatus, string> = {
-            NONE: "+ Add",
-            PENDING_SENT: "Sent",
-            PENDING_RECEIVED: "Requested you",
-            ACCEPTED: "Friends",
+            NONE: t("people.add"),
+            PENDING_SENT: t("people.sent"),
+            PENDING_RECEIVED: t("people.requestedYou"),
+            ACCEPTED: t("people.friends"),
           };
 
           const canAdd = user.friendStatus === "NONE";
@@ -276,7 +279,7 @@ export const DiscoverPeople: React.FC = () => {
               >
                 <Link
                   href={`/profile/${user.id}`}
-                  aria-label={`View ${user.username}'s profile`}
+                  aria-label={t("people.viewProfile", { name: user.username })}
                   className="mb-2 flex size-10 items-center justify-center overflow-hidden rounded-full bg-active"
                 >
                   {user.avatarUrl ? (
@@ -339,11 +342,11 @@ export const DiscoverPeople: React.FC = () => {
                 )}
 
                 {isSending
-                  ? "Processing..."
+                  ? t("people.processing")
                   : canCancel
-                    ? "Cancel"
+                    ? t("common.cancel")
                     : canAccept
-                      ? "Accept"
+                      ? t("people.accept")
                       : statusLabels[user.friendStatus]}
               </button>
               {/* friend unfriend menu */}
@@ -358,7 +361,7 @@ export const DiscoverPeople: React.FC = () => {
                     }}
                     className="mt-1 flex w-full items-center justify-center gap-1 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-100"
                   >
-                    Unfriend
+                    {t("people.unfriend")}
                   </button>
                 )}
               </div>

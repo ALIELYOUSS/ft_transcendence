@@ -8,6 +8,7 @@ import { getMe } from "@/lib/auth"
 import { getUserPosts, type ApiPost } from "@/lib/posts"
 import { CircleAlert } from "lucide-react"
 import type { PublicProfileData } from "@/lib/profile"
+import { useT } from "@/lib/i18n/client"
 
 type ProfileTab = "posts" | "blogs"
 type ProfileUser = {
@@ -17,6 +18,7 @@ type ProfileUser = {
 }
 
 export function ProfileContent({ profile }: { profile?: PublicProfileData } = {}) {
+  const t = useT()
   const searchParams = useSearchParams()
   const [activeTab, setActiveTab] = useState<ProfileTab>("posts")
   const [user, setUser] = useState<ProfileUser | null>(null)
@@ -51,7 +53,7 @@ export function ProfileContent({ profile }: { profile?: PublicProfileData } = {}
       try {
         const current = profile ?? await getMe()
         if (!current) {
-          throw new Error("Could not load your profile")
+          throw new Error(t("profile.loadOwnFailed"))
         }
         if (!active) {
           return
@@ -79,7 +81,7 @@ export function ProfileContent({ profile }: { profile?: PublicProfileData } = {}
   const isOwner = profile?.isSelf ?? true
 
   return (
-    <section aria-label="Profile content">
+    <section aria-label={t("profile.content")}>
       <div className="mb-4 flex items-center rounded-xl border border-line bg-white p-1 shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
         <button
           type="button"
@@ -88,7 +90,7 @@ export function ProfileContent({ profile }: { profile?: PublicProfileData } = {}
           onClick={() => setActiveTab("posts")}
           className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
             activeTab === "posts" ? "bg-[#fff2c2] text-ink" : "text-ink-muted hover:bg-[#fff3b0]"
-          }`}>Posts</button>
+          }`}>{t("profile.posts")}</button>
         <button
           type="button"
           role="tab"
@@ -97,15 +99,15 @@ export function ProfileContent({ profile }: { profile?: PublicProfileData } = {}
           className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
             activeTab === "blogs" ? "bg-[#fff2c2] text-ink" : "text-ink-muted hover:bg-[#fff3b0]"
           }`}
-        >Blogs</button>
+        >{t("profile.blogs")}</button>
       </div>
 
       {restrictedProfile ? (
         <p className="py-10 text-center text-sm text-ink-muted">
-          {activeTab === "posts" ? "No posts yet." : "No blogs yet."}
+          {activeTab === "posts" ? t("profile.noPosts") : t("profile.noBlogs")}
         </p>
       ) : activeTab === "posts" ? (
-      postsLoading ? (<p className="text-sm text-ink-muted">loading posts...</p>) : postsError ? (<p role="alert" className="flex items text-sm items-center gap-1.5 text-danger">
+      postsLoading ? (<p className="text-sm text-ink-muted">{t("profile.loadingPosts")}</p>) : postsError ? (<p role="alert" className="flex items text-sm items-center gap-1.5 text-danger">
         <CircleAlert className="size-4 shrink-0" aria-hidden/>{postsError}</p>)
         : user ? (
         <ProfilePosts
@@ -122,10 +124,10 @@ export function ProfileContent({ profile }: { profile?: PublicProfileData } = {}
           author={{ username: user.username, avatarUrl: user.avatarUrl }}
         />
       ) : postsLoading ? (
-          <p className="text-sm text-ink-muted">loading profile...</p>
+          <p className="text-sm text-ink-muted">{t("profile.loading")}</p>
       ) : (
         <p role="alert" className="flex items-center text-sm gap-1.5 text-danger">
-          <CircleAlert className="size-4 shrink-0" aria-hidden/>Could not load your profile</p>
+          <CircleAlert className="size-4 shrink-0" aria-hidden/>{t("profile.loadOwnFailed")}</p>
       )}
     </section>
   )

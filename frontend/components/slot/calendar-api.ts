@@ -1,4 +1,5 @@
 import { apiFetch } from "../../lib/api";
+import { tNow } from "@/lib/i18n/config";
 import { hasSlotEnded } from "./calendar-utils";
 import type { CalendarEvent, Place } from "./calendar-utils";
 
@@ -25,17 +26,18 @@ type SlotsResponse = {
   slots: ApiSlot[];
 };
 
+// Server message -> translation key (locales/*.json, slot.errors).
 const userFacingApiErrors: Record<string, string> = {
-  "slot is closed": "This slot is no longer accepting bookings.",
-  "slot has already started": "This slot has already started, so it can no longer be joined.",
-  "slot has ended": "This slot has ended and is no longer available.",
-  "slot is full": "This slot is full.",
-  "slot not found": "This slot is no longer available.",
+  "slot is closed": "slot.errors.closed",
+  "slot has already started": "slot.errors.started",
+  "slot has ended": "slot.errors.ended",
+  "slot is full": "slot.errors.full",
+  "slot not found": "slot.errors.notFound",
   "the host cannot leave their own slot":
-    "Hosts cannot leave their own slot. You can edit or delete it instead.",
+    "slot.errors.hostCannotLeave",
   "slot is being updated; please try again":
-    "This slot is being updated. Please try again in a moment.",
-  "endat must be after startat": "The end time must be after the start time.",
+    "slot.errors.busy",
+  "endat must be after startat": "slot.errors.endBeforeStart",
 };
 
 function getServerMessage(payload: unknown): string | undefined {
@@ -66,7 +68,9 @@ async function getApiError(response: Response, fallback: string): Promise<Error>
   if (!serverMessage) return new Error(fallback);
 
   return new Error(
-    userFacingApiErrors[serverMessage.toLowerCase()] ?? fallback,
+    userFacingApiErrors[serverMessage.toLowerCase()]
+      ? tNow(userFacingApiErrors[serverMessage.toLowerCase()])
+      : fallback,
   );
 }
 
@@ -74,7 +78,7 @@ async function requestSlots() {
   const response = await apiFetch("/slots", { cache: "no-store" });
 
   if (!response.ok) {
-    throw await getApiError(response, "We could not load the slots. Please try again.");
+    throw await getApiError(response, tNow("slot.errors.loadFailed"));
   }
 
   return response.json() as Promise<SlotsResponse>;
@@ -127,7 +131,7 @@ export async function saveCalendarSlot(
   isEditing: boolean,
 ): Promise<void> {
   if (!event.location) {
-    throw new Error("Select a location before saving the slot");
+    throw new Error(tNow("slot.errors.locationRequired"));
   }
 
   const response = await apiFetch(
@@ -151,8 +155,8 @@ export async function saveCalendarSlot(
     throw await getApiError(
       response,
       isEditing
-        ? "We could not save your changes. Please try again."
-        : "We could not create the slot. Please try again.",
+        ? tNow("slot.errors.saveFailed")
+        : tNow("slot.errors.createFailed"),
     );
   }
 }
@@ -163,7 +167,7 @@ export async function deleteCalendarSlot(id: string): Promise<void> {
   });
 
   if (!response.ok) {
-    throw await getApiError(response, "We could not delete the slot. Please try again.");
+    throw await getApiError(response, tNow("slot.errors.deleteFailed"));
   }
 }
 
@@ -180,8 +184,8 @@ async function updateSlotParticipation(
     throw await getApiError(
       response,
       action === "join"
-        ? "We could not join this slot. Please try again."
-        : "We could not leave this slot. Please try again.",
+        ? tNow("slot.errors.joinFailed")
+        : tNow("slot.errors.leaveFailed"),
     );
   }
 

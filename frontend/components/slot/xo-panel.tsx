@@ -21,6 +21,8 @@ import {
   type XoGame,
   type XoMate,
 } from "./xo-api";
+import { useT } from "@/lib/i18n/client";
+import { tNow, type Translate } from "@/lib/i18n/config";
 
 const primaryButton =
   "rounded-md bg-[#efb92d] px-3 py-2 text-xs font-semibold text-[#282313] hover:bg-[#e7ad1d] disabled:cursor-not-allowed disabled:opacity-50";
@@ -33,44 +35,45 @@ function upsert(games: XoGame[], game: XoGame) {
 }
 
 function errorText(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong with the XO game.";
+  return error instanceof Error ? error.message : tNow("xo.error");
 }
 
-function statusText(game: XoGame) {
+function statusText(game: XoGame, t: Translate) {
   const other = game.myMark === "X" ? game.opponent : game.host;
-  const otherName = other?.username ?? "your opponent";
+  const otherName = other?.username ?? t("xo.yourOpponent");
 
   if (game.status === "WAITING") {
     const pending = game.invited.filter((person) => !person.declined).map((person) => person.username);
-    return `Waiting for ${pending.join(", ") || "an answer"}… the first to accept plays.`;
+    return t("xo.waiting", { names: pending.join(", ") || t("xo.anAnswer") });
   }
   if (game.status === "PLAYING") {
-    return game.turn === game.myMark ? "Your turn" : `${otherName}'s turn`;
+    return game.turn === game.myMark ? t("xo.yourTurn") : t("xo.theirTurn", { name: otherName });
   }
   if (game.status === "FINISHED") {
-    if (game.winner === "DRAW") return "Draw!";
+    if (game.winner === "DRAW") return t("xo.draw");
     if (game.endReason === "LEFT") {
-      return game.winner === game.myMark ? `${otherName} left the game. You win!` : "You left the game.";
+      return game.winner === game.myMark ? t("xo.otherLeft", { name: otherName }) : t("xo.youLeft");
     }
-    return game.winner === game.myMark ? "You won! 🎉" : `${otherName} won this round.`;
+    return game.winner === game.myMark ? t("xo.youWon") : t("xo.theyWon", { name: otherName });
   }
-  if (game.endReason === "DECLINED") return "Everyone declined your invitation.";
-  if (game.endReason === "EXPIRED") return "This game expired.";
-  return "This invitation was cancelled.";
+  if (game.endReason === "DECLINED") return t("xo.declined");
+  if (game.endReason === "EXPIRED") return t("xo.expired");
+  return t("xo.cancelled");
 }
 
 function XoBoard({ game, disabled, onPlay }: { game: XoGame; disabled: boolean; onPlay: (index: number) => void }) {
+  const t = useT();
   const canPlay = game.status === "PLAYING" && game.turn === game.myMark && !disabled;
 
   return (
-    <div className="mx-auto grid w-full max-w-[264px] grid-cols-3 gap-2" role="grid" aria-label="XO board">
+    <div className="mx-auto grid w-full max-w-[264px] grid-cols-3 gap-2" role="grid" aria-label={t("xo.board")}>
       {game.board.map((cell, index) => {
         const inWinLine = game.winLine?.includes(index) ?? false;
         return (
           <button
             key={index}
             type="button"
-            aria-label={cell ? `Square ${index + 1}: ${cell}` : `Play square ${index + 1}`}
+            aria-label={cell ? t("xo.square", { number: index + 1, mark: cell }) : t("xo.playSquare", { number: index + 1 })}
             disabled={!canPlay || cell !== null}
             onClick={() => onPlay(index)}
             className={`grid aspect-square place-items-center rounded-lg border text-4xl font-bold transition-colors ${
@@ -90,6 +93,7 @@ function XoBoard({ game, disabled, onPlay }: { game: XoGame; disabled: boolean; 
 }
 
 export function XoPanel() {
+  const t = useT();
   const notify = useToast();
   const searchParams = useSearchParams();
   const requestedSlotId = searchParams.get("slotId");
@@ -137,14 +141,14 @@ export function XoPanel() {
     const onUpdate = (game: XoGame) => {
       setGames((previous) => {
         if (game.myRole === "invited" && !previous.some((item) => item.id === game.id)) {
-          notify(`${game.host.username} invited you to play XO`);
+          notify(t("xo.invitedToast", { name: game.host.username }));
         }
         return upsert(previous, game);
       });
     };
     const onRemoved = ({ id, reason }: { id: string; reason?: string }) => {
       setGames((previous) => previous.filter((item) => item.id !== id));
-      if (reason === "TAKEN") notify("Someone else already joined that XO game");
+      if (reason === "TAKEN") notify(t("xo.taken"));
     };
 
     socket.on(XO_UPDATE_EVENT, onUpdate);
@@ -214,7 +218,7 @@ export function XoPanel() {
   const dropGame = (id: string) => () => setGames((previous) => previous.filter((game) => game.id !== id));
 
   const opponentName = (game: XoGame) =>
-    (game.myMark === "X" ? game.opponent?.username : game.host.username) ?? "Opponent";
+    (game.myMark === "X" ? game.opponent?.username : game.host.username) ?? t("xo.opponent");
 
   return (
     <section
@@ -226,8 +230,8 @@ export function XoPanel() {
           <Gamepad2 size={18} />
         </span>
         <div className="min-w-0">
-          <h2 id="xo-title" className="text-sm font-semibold">XO with your Slot mates</h2>
-          <p className="text-[11px] text-[#767d8d]">Invite people from a Slot you joined. The first to accept plays.</p>
+          <h2 id="xo-title" className="text-sm font-semibold">{t("xo.title")}</h2>
+          <p className="text-[11px] text-[#767d8d]">{t("xo.subtitle")}</p>
         </div>
       </div>
 
@@ -252,7 +256,7 @@ export function XoPanel() {
               }`}
             >
               <p className="min-w-0 text-xs">
-                <span className="font-semibold">{game.host.username}</span> invited you to play XO
+                <span className="font-semibold">{game.host.username}</span> {t("xo.invitedYou")}
                 <span className="text-[#767d8d]"> · {game.slotTitle}</span>
               </p>
               <div className="flex gap-2">
@@ -262,7 +266,7 @@ export function XoPanel() {
                   disabled={isBusy}
                   onClick={() => run(() => declineXoGame(game.id), dropGame(game.id))}
                 >
-                  Decline
+                  {t("xo.decline")}
                 </button>
                 <button
                   type="button"
@@ -270,7 +274,7 @@ export function XoPanel() {
                   disabled={isBusy || current?.status === "PLAYING"}
                   onClick={() => run(() => acceptXoGame(game.id), keepGame)}
                 >
-                  Accept
+                  {t("people.accept")}
                 </button>
               </div>
             </li>
@@ -283,7 +287,7 @@ export function XoPanel() {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <p>
               <span className="font-semibold text-[#d99a00]">X</span> {current.host.username}
-              <span className="mx-2 text-[#767d8d]">vs</span>
+              <span className="mx-2 text-[#767d8d]">{t("xo.vs")}</span>
               <span className="font-semibold text-[#3c64c8]">O</span>{" "}
               {current.opponent?.username ?? "…"}
             </p>
@@ -296,7 +300,7 @@ export function XoPanel() {
               current.status === "PLAYING" && current.turn === current.myMark ? "text-[#a87300]" : ""
             }`}
           >
-            {statusText(current)}
+            {statusText(current, t)}
           </p>
 
           {current.status !== "WAITING" && current.status !== "CANCELLED" && (
@@ -315,14 +319,14 @@ export function XoPanel() {
                 disabled={isBusy}
                 onClick={() => run(() => startXoRematch(current.id), keepGame)}
               >
-                New round
+                {t("xo.newRound")}
               </button>
             )}
             {current.status === "PLAYING" && confirmLeave ? (
               <div role="alert" className="flex flex-wrap items-center justify-center gap-2 text-xs">
-                <span>Leave the game? {opponentName(current)} wins.</span>
+                <span>{t("xo.leaveConfirm", { name: opponentName(current) })}</span>
                 <button type="button" className={outlineButton} disabled={isBusy} onClick={() => setConfirmLeave(false)}>
-                  Stay
+                  {t("xo.stay")}
                 </button>
                 <button
                   type="button"
@@ -333,7 +337,7 @@ export function XoPanel() {
                     run(() => leaveXoGame(current.id), dropGame(current.id));
                   }}
                 >
-                  Leave
+                  {t("xo.leave")}
                 </button>
               </div>
             ) : (
@@ -350,19 +354,19 @@ export function XoPanel() {
                   run(() => leaveXoGame(current.id), dropGame(current.id));
                 }}
               >
-                {current.status === "WAITING" ? "Cancel invitation" : current.status === "PLAYING" ? "Leave game" : "Close"}
+                {current.status === "WAITING" ? t("xo.cancelInvitation") : current.status === "PLAYING" ? t("xo.leaveGame") : t("common.close")}
               </button>
             )}
           </div>
         </div>
       ) : slots.length === 0 ? (
         <p className="rounded-md bg-[#f8f8f6] px-3 py-3 text-xs text-[#767d8d]">
-          Join or create a Slot first, then you can invite its members to a game.
+          {t("xo.noSlot")}
         </p>
       ) : (
         <div className="space-y-3 rounded-md bg-[#f8f8f6] p-3">
           <label className="block text-xs font-semibold">
-            Slot
+            {t("xo.slot")}
             <select
               value={slotId}
               onChange={(event) => setSlotId(event.target.value)}
@@ -377,9 +381,9 @@ export function XoPanel() {
           </label>
 
           <fieldset>
-            <legend className="mb-1 text-xs font-semibold">Invite</legend>
+            <legend className="mb-1 text-xs font-semibold">{t("xo.invite")}</legend>
             {mates.length === 0 ? (
-              <p className="text-xs text-[#767d8d]">Nobody else joined this Slot yet.</p>
+              <p className="text-xs text-[#767d8d]">{t("xo.nobody")}</p>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {mates.map((mate) => {
@@ -402,7 +406,7 @@ export function XoPanel() {
                         }
                       />
                       {mate.username}
-                      {mate.busy && <span className="text-[10px] text-[#767d8d]">in a game</span>}
+                      {mate.busy && <span className="text-[10px] text-[#767d8d]">{t("xo.inGame")}</span>}
                     </label>
                   );
                 })}
@@ -417,7 +421,7 @@ export function XoPanel() {
               disabled={isBusy || !slotId || selected.length === 0}
               onClick={() => run(() => createXoGame(slotId, selected), keepGame)}
             >
-              {isBusy ? "Sending…" : `Invite to XO${selected.length > 1 ? ` (${selected.length})` : ""}`}
+              {isBusy ? t("xo.sending") : selected.length > 1 ? t("xo.inviteMany", { count: selected.length }) : t("xo.inviteOne")}
             </button>
           </div>
         </div>

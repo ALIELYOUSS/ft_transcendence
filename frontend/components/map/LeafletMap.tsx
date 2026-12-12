@@ -5,6 +5,7 @@ import { divIcon, type DivIcon, type LeafletEventHandlerFnMap } from "leaflet";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import { apiFetch } from "../../lib/api";
 import type { MapSlot } from "./Map";
+import { useT } from "@/lib/i18n/client";
 
 type MapProps = {
   onSlotSelect: (slot: MapSlot | null) => void;
@@ -63,6 +64,7 @@ function FitSlotsInView({ positions }: { positions: [number, number][] }) {
 }
 
 const LeafletMap = memo(function LeafletMap({ onSlotSelect }: MapProps) {
+  const t = useT();
   const [slots, setSlots] = useState<MapSlot[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -111,7 +113,7 @@ const LeafletMap = memo(function LeafletMap({ onSlotSelect }: MapProps) {
     apiFetch("/slots/locations")
       .then(async (response) => {
         if (!response.ok) {
-          throw new Error("We could not load map slots.");
+          throw new Error(t("map.loadFailed"));
         }
         return (await response.json()) as SlotsResponse;
       })
@@ -120,7 +122,7 @@ const LeafletMap = memo(function LeafletMap({ onSlotSelect }: MapProps) {
           typeof data.currentUserId !== "string" ||
           !Array.isArray(data.slots)
         ) {
-          throw new Error("The map slots response is invalid.");
+          throw new Error(t("map.loadFailed"));
         }
 
         if (!active) return;
@@ -144,7 +146,7 @@ const LeafletMap = memo(function LeafletMap({ onSlotSelect }: MapProps) {
           setError(
             loadError instanceof Error
               ? loadError.message
-              : "We could not load map slots.",
+              : t("map.loadFailed"),
           );
         }
       });
@@ -199,7 +201,7 @@ const LeafletMap = memo(function LeafletMap({ onSlotSelect }: MapProps) {
                 className="mt-2 text-sm font-semibold text-[#293044] underline"
                 onClick={() => onSlotSelect(slot)}
               >
-                View slot
+                {t("map.viewSlot")}
               </button>
             </Popup>
           </Marker>

@@ -3,6 +3,7 @@
 import { format } from "date-fns";
 import { dateKey, displayTime, findEventColor, isPastSlot } from "./calendar-utils";
 import type { CalendarEvent } from "./calendar-utils";
+import { useDateLocale, useT } from "@/lib/i18n/client";
 
 type AgendaCalendarViewProps = {
   days: Date[];
@@ -13,6 +14,8 @@ type AgendaCalendarViewProps = {
 };
 
 export function AgendaCalendarView({ days, events, currentUserId, getAttendeeCount, onEventSelect }: AgendaCalendarViewProps) {
+  const t = useT();
+  const dateLocale = useDateLocale();
   return (
     <div className="divide-y divide-[#edf0f5]">
       {days.map((day) => {
@@ -20,7 +23,7 @@ export function AgendaCalendarView({ days, events, currentUserId, getAttendeeCou
         const dayEvents = events.filter((event) => event.date === dayKey).sort((a, b) => a.start.localeCompare(b.start));
         return (
           <div key={dayKey} className="grid gap-2 px-3 py-3 sm:grid-cols-[130px_1fr]">
-            <strong className="text-xs">{format(day, "EEEE, MMM d")}</strong>
+            <strong className="text-xs">{format(day, "EEEE, MMM d", { locale: dateLocale })}</strong>
             <div className="space-y-1">
               {dayEvents.map((event) => {
                 const color = findEventColor(event, currentUserId);
@@ -31,7 +34,7 @@ export function AgendaCalendarView({ days, events, currentUserId, getAttendeeCou
                     key={event.id}
                     type="button"
                     onClick={() => onEventSelect(event)}
-                    aria-label={`${event.title}, ${displayTime(event.start)} to ${displayTime(event.end)}${hasStarted ? ", already started; joining is unavailable" : ""}`}
+                    aria-label={t(hasStarted ? "slot.calendar.eventLabelStarted" : "slot.calendar.eventLabel", { title: event.title, start: displayTime(event.start), end: displayTime(event.end) })}
                     className={`flex w-full cursor-pointer items-center gap-3 rounded border px-2 py-1.5 text-left hover:brightness-95 ${color.event}`}
                   >
                     <span className="text-[10px]">{displayTime(event.start)} - {displayTime(event.end)}</span>
@@ -47,7 +50,7 @@ export function AgendaCalendarView({ days, events, currentUserId, getAttendeeCou
                 );
               })}
               {dayEvents.length === 0 && (
-                <p className="text-[11px] text-[#82899a]">No slots</p>
+                <p className="text-[11px] text-[#82899a]">{t("slot.calendar.noSlots")}</p>
               )}
             </div>
           </div>

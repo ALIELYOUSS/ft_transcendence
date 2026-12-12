@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import { tNow } from "@/lib/i18n/config";
 
 export type XoMark = "X" | "O";
 export type XoStatus = "WAITING" | "PLAYING" | "FINISHED" | "CANCELLED";
@@ -47,7 +48,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
         ? message
         : Array.isArray(message)
           ? message.join(". ")
-          : "Something went wrong with the XO game."
+          : tNow("xo.error")
     );
   }
   return payload as T;

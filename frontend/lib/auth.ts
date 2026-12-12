@@ -93,10 +93,11 @@ export function verifyTwoFactorLogin(code: string) {
   return api<{ user: User }>('/2fa/login', { method: 'POST', body: JSON.stringify({ code }) });
 }
 
+// Error code from the Google callback -> translation key (locales/*.json).
 export const GOOGLE_ERRORS: Record<string, string> = {
-  google_failed: 'Google sign-in failed. Please try again.',
-  google_email_unverified: 'Your Google email address is not verified.',
-  google_email_in_use: 'An account with this email already exists. Sign in with your email and password.',
+  google_failed: 'auth.googleFailed',
+  google_email_unverified: 'auth.googleUnverified',
+  google_email_in_use: 'auth.googleEmailInUse',
 };
 
 export async function recognizeImage(file: File): Promise<string> {

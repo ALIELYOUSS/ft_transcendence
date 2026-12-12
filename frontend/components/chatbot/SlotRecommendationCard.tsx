@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { joinCalendarSlot } from "../slot/calendar-api";
+import { useT } from "@/lib/i18n/client";
 
 export type RecommendedSlot = {
   id: string;
@@ -18,6 +19,7 @@ type Props = {
 };
 
 export default function SlotRecommendationCard({ slot }: Props) {
+  const t = useT();
   const [isJoining, setIsJoining] = useState(false);
   const [isJoined, setIsJoined] = useState(false);
   const [spotsLeft, setSpotsLeft] = useState(slot.spotsLeft);
@@ -43,7 +45,7 @@ export default function SlotRecommendationCard({ slot }: Props) {
       setError(
         err instanceof Error
           ? err.message
-          : "Couldn't join this meetup. Please try again."
+          : t("chatbot.joinFailed")
       );
     } finally {
       setIsJoining(false);
@@ -64,18 +66,18 @@ export default function SlotRecommendationCard({ slot }: Props) {
           </p>
 
           <p className="mt-1 text-xs text-gray-500">
-            Hosted by {slot.host}
+            {t("chatbot.hostedBy", { host: slot.host })}
           </p>
 
           {typeof spotsLeft === "number" && (
             <p className="mt-2 text-xs font-medium text-gray-600">
-              {spotsLeft} {spotsLeft === 1 ? "spot" : "spots"} left
+              {t(spotsLeft === 1 ? "chatbot.spotLeft" : "chatbot.spotsLeft", { count: spotsLeft })}
             </p>
           )}
         </div>
 
         <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
-          Meetup
+          {t("chatbot.meetup")}
         </span>
       </div>
 
@@ -93,12 +95,12 @@ export default function SlotRecommendationCard({ slot }: Props) {
           }`}
         >
           {isJoining
-            ? "Joining..."
+            ? t("chatbot.joining")
             : isJoined
-              ? "Joined ✓"
+              ? t("chatbot.joined")
               : slot.joinable
-                ? "Join meetup"
-                : "Unavailable"}
+                ? t("chatbot.join")
+                : t("chatbot.unavailable")}
         </button>
 
         {error && (

@@ -10,6 +10,8 @@ import {
 } from "./calendar-api";
 import { displayTime, hasSlotEnded, isPastSlot } from "./calendar-utils";
 import type { CalendarEvent } from "./calendar-utils";
+import { useDateLocale, useT } from "@/lib/i18n/client";
+import { translateOr, tNow } from "@/lib/i18n/config";
 
 type BookingDialogProps = {
   slotId: string;
@@ -24,7 +26,7 @@ async function loadBookingEvent(slotId: string) {
   const event = events.find((slot) => slot.id === slotId);
 
   if (!event) {
-    throw new Error("The selected slot could not be found.");
+    throw new Error(tNow("slot.errors.selectedNotFound"));
   }
 
   return { event, currentUserId };
@@ -37,6 +39,8 @@ export function BookingDialog({
   presentation = "dialog",
   onEdit,
 }: BookingDialogProps) {
+  const t = useT();
+  const dateLocale = useDateLocale();
   const [event, setEvent] = useState<CalendarEvent | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -68,7 +72,7 @@ export function BookingDialog({
           setError(
             loadError instanceof Error
               ? loadError.message
-              : "Failed to load slot details."
+              : t("slot.errors.detailsFailed")
           );
         }
       })
@@ -96,13 +100,13 @@ export function BookingDialog({
       try {
         await onBookingChange?.();
       } catch {
-        setError("Your booking was updated, but the calendar could not refresh.");
+        setError(t("slot.errors.refreshFailed"));
       }
     } catch (bookingError) {
       setError(
         bookingError instanceof Error
           ? bookingError.message
-          : "Failed to update the slot booking."
+          : t("slot.errors.bookingFailed")
       );
     } finally {
       setIsSaving(false);
@@ -115,7 +119,7 @@ export function BookingDialog({
   const isClosed = event?.status === "CLOSED";
   const isBooked = event?.isJoined ?? false;
   const isMine = event?.user.id === currentUserId;
-  const title = event?.title ?? (isLoading ? "Loading slot..." : "Slot details");
+  const title = event?.title ?? (isLoading ? t("slot.booking.loading") : t("slot.booking.details"));
   const displayTitle =
     title.length > 30 ? `${title.trim().split(/\s+/)[0]}…` : title;
 
@@ -124,7 +128,7 @@ export function BookingDialog({
         <div className="mb-4 flex min-w-0 items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <p className="mb-1 text-[9px] font-bold uppercase tracking-wide text-[#a87300]">
-              {isMine ? "Your slot" : "Join a friend's slot"}
+              {isMine ? t("slot.booking.yours") : t("slot.booking.joinFriend")}
             </p>
             <h2
               id="join-slot-title"
@@ -136,7 +140,7 @@ export function BookingDialog({
           </div>
           <button
             type="button"
-            aria-label="Close join details"
+            aria-label={t("slot.booking.close")}
             onClick={onClose}
             disabled={isSaving}
             className="grid size-7 shrink-0 place-items-center rounded text-[#767d8d] hover:bg-[#f3f4f6] disabled:opacity-50"
@@ -161,40 +165,40 @@ export function BookingDialog({
                 role="status"
                 className="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
               >
-                This slot&apos;s time has passed. It is no longer available.
+                {t("slot.booking.ended")}
               </p>
             ) : isPast ? (
               <p
                 role="status"
                 className="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
               >
-                This slot has already started. Joining is no longer available.
+                {t("slot.booking.started")}
               </p>
             ) : null}
             <dl className="grid min-w-0 grid-cols-[minmax(0,5rem)_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-md bg-[#f8f8f6] p-3 text-xs">
-              <dt className="text-[#767d8d]">Host</dt>
-              <dd className="min-w-0 break-words font-medium">{event.user.name ?? "Friend"}</dd>
-              <dt className="text-[#767d8d]">Purpose</dt>
-              <dd className="min-w-0 break-words font-medium">{event.category}</dd>
-              <dt className="text-[#767d8d]">Date</dt>
+              <dt className="text-[#767d8d]">{t("slot.booking.host")}</dt>
+              <dd className="min-w-0 break-words font-medium">{event.user.name ?? t("slot.booking.friend")}</dd>
+              <dt className="text-[#767d8d]">{t("slot.booking.purpose")}</dt>
+              <dd className="min-w-0 break-words font-medium">{translateOr(t, `slot.categories.${event.category}`, event.category)}</dd>
+              <dt className="text-[#767d8d]">{t("slot.booking.date")}</dt>
               <dd className="min-w-0 break-words font-medium">
-                {format(new Date(`${event.date}T00:00:00`), "EEE, MMM d, yyyy")}
+                {format(new Date(`${event.date}T00:00:00`), "EEE, MMM d, yyyy", { locale: dateLocale })}
               </dd>
-              <dt className="text-[#767d8d]">Time</dt>
+              <dt className="text-[#767d8d]">{t("slot.booking.time")}</dt>
               <dd className="min-w-0 break-words font-medium">
                 {displayTime(event.start)} – {displayTime(event.end)}
               </dd>
-              <dt className="text-[#767d8d]">Location</dt>
+              <dt className="text-[#767d8d]">{t("slot.booking.location")}</dt>
               <dd className="min-w-0 break-words font-medium">
-                {event.location?.name || "Not specified"}
+                {event.location?.name || t("slot.booking.notSpecified")}
               </dd>
             </dl>
 
             <div className="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-md border border-[#ece5dc] px-3 py-2.5">
               <div className="min-w-0">
-                <p className="text-xs font-semibold">Attendees</p>
+                <p className="text-xs font-semibold">{t("slot.booking.attendees")}</p>
                 <p className="mt-0.5 break-words text-[10px] text-[#767d8d]">
-                  The host set this slot&apos;s capacity.
+                  {t("slot.booking.capacityInfo")}
                 </p>
               </div>
               <p className="shrink-0 text-sm font-bold">
@@ -211,7 +215,7 @@ export function BookingDialog({
             disabled={isSaving}
             className="rounded-md border border-[#dfe3ed] px-3 py-2 text-xs font-medium hover:bg-[#f6f7fb] disabled:opacity-50"
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           {event &&
             (isMine ? (
@@ -222,7 +226,7 @@ export function BookingDialog({
                 disabled={!onEdit || isSaving}
                 className="rounded-md bg-[#efb92d] px-3 py-2 text-xs font-semibold text-[#282313] hover:bg-[#e7ad1d] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Edit slot
+                {t("slot.booking.edit")}
               </button>
               ) : null
             ) : hasEnded ? null : isBooked ? (
@@ -232,7 +236,7 @@ export function BookingDialog({
                 disabled={isSaving}
                 className="rounded-md border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
               >
-                {isSaving ? "Updating..." : "Leave slot"}
+                {isSaving ? t("slot.booking.updating") : t("slot.booking.leave")}
               </button>
             ) : (
               <button
@@ -242,14 +246,14 @@ export function BookingDialog({
                 className="rounded-md bg-[#efb92d] px-3 py-2 text-xs font-semibold text-[#282313] hover:bg-[#e7ad1d] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isSaving
-                  ? "Updating..."
+                  ? t("slot.booking.updating")
                   : isClosed
-                    ? "Slot closed"
+                    ? t("slot.booking.closed")
                     : isPast
-                      ? "Already started"
+                      ? t("slot.booking.alreadyStarted")
                     : isFull
-                      ? "Slot full"
-                      : "Join slot"}
+                      ? t("slot.booking.full")
+                      : t("slot.booking.join")}
               </button>
             ))}
         </div>

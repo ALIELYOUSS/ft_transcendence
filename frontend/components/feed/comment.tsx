@@ -11,6 +11,8 @@ interface CommentProps {
   createdAt?: string;
 }
 
+import { useT } from "@/lib/i18n/client";
+
 export const Comment: React.FC<CommentProps> = ({
   username,
   text,
@@ -18,6 +20,7 @@ export const Comment: React.FC<CommentProps> = ({
   avatarUrl,
   createdAt
 }) => {
+  const t = useT();
   const initials = username
     .split(" ")
     .map((w) => w[0])
@@ -46,7 +49,7 @@ export const Comment: React.FC<CommentProps> = ({
       {userId ? (
         <Link
           href={`/profile/${userId}`}
-          aria-label={`View ${username}'s profile`}
+          aria-label={t("people.viewProfile", { name: username })}
           className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-active"
         >
           {avatar}
@@ -71,7 +74,7 @@ export const Comment: React.FC<CommentProps> = ({
         </p>
         {createdAt && (
           <p className="mt-1 text-[10px] text-gray-400">
-            {new Date(createdAt).toLocaleString(undefined, {
+            {new Date(createdAt).toLocaleString(t("meta.locale"), {
               dateStyle: "medium",
               timeStyle: "short",
             })}

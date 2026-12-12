@@ -5,9 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { DiscoverPeopleGrid } from "@/components/discover/DiscoverPeopleGrid";
 import type { DiscoverUser } from "@/components/discover/DiscoverPersonCard";
 import { apiFetch} from "@/lib/auth";
+import { useT } from "@/lib/i18n/client";
 
 
 export function SearchResults() {
+  const t = useT();
   const router = useRouter();
   const searchParams = useSearchParams();
   const q = (searchParams.get("q") ?? "").trim().slice(0, 100);
@@ -55,7 +57,7 @@ export function SearchResults() {
         const response = await apiFetch("/users/discover?" + params.toString());
 
         if (!response.ok) {
-          throw new Error("Search failed (" + response.status + ")");
+          throw new Error(t("search.failed"));
         }
 
         const result = await response.json();
@@ -141,7 +143,7 @@ export function SearchResults() {
       const list = await apiFetch("/friends/requests/incoming");
 
       if (!list.ok) {
-        throw new Error("Could not load incoming requests.");
+        throw new Error(t("people.requestsLoadFailed"));
       }
 
       const incoming: { id: string; user: { id: string } }[] =
@@ -150,7 +152,7 @@ export function SearchResults() {
       const request = incoming.find((r) => r.user.id === userId);
 
       if (!request) {
-        throw new Error("Friend request not found.");
+        throw new Error(t("people.requestNotFound"));
       }
 
       const response = await apiFetch(
@@ -164,7 +166,7 @@ export function SearchResults() {
         throw new Error(
           Array.isArray(data.message)
             ? data.message[0]
-            : data.message || "Could not accept friend request."
+            : data.message || t("people.acceptFailed")
         );
       }
 
@@ -181,7 +183,7 @@ export function SearchResults() {
       setError(
         err instanceof Error
           ? err.message
-          : "Could not accept friend request."
+          : t("people.acceptFailed")
       );
     } finally {
       setSendingUserId(null);
@@ -205,7 +207,7 @@ export function SearchResults() {
           throw new Error(
             Array.isArray(data.message)
               ? data.message[0]
-              : data.message || "Could not remove friend."
+              : data.message || t("people.removeFailed")
           );
         }
 
@@ -220,7 +222,7 @@ export function SearchResults() {
         setSentRequests((prev) => prev.filter((id) => id !== userId));
       } catch (err) {
         setError(
-          err instanceof Error ? err.message : "Could not remove friend."
+          err instanceof Error ? err.message : t("people.removeFailed")
         );
       } finally {
         setSendingUserId(null);
@@ -236,11 +238,11 @@ export function SearchResults() {
     <main className="min-h-screen bg-[#F8F9FA] px-4 pb-16 pt-6 text-gray-900 sm:px-6">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
         <header>
-          <h1 className="text-2xl font-extrabold tracking-tight">Search</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">{t("common.search")}</h1>
           <p className="mt-1 text-sm text-gray-500">
             {q
-              ? total + " results for \u201C" + q + "\u201D"
-              : "Type something in the search bar to find people."}
+              ? t(total === 1 ? "search.result" : "search.results", { count: total, query: q })
+              : t("search.hint")}
           </p>
         </header>
 
@@ -260,7 +262,7 @@ export function SearchResults() {
 
         {q && !loading && totalPages > 1 && (
           <nav
-            aria-label="Pagination"
+            aria-label={t("discover.pagination")}
             className="mt-2 flex items-center justify-center gap-3 text-sm"
           >
             <button
@@ -269,10 +271,10 @@ export function SearchResults() {
               disabled={page <= 1}
               className="rounded-xl border border-gray-200 bg-white px-4 py-1.5 font-semibold text-gray-700 transition hover:border-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Previous
+              {t("discover.previous")}
             </button>
             <span className="text-xs text-gray-500">
-              Page {page} of {totalPages}
+              {t("discover.page", { page, totalPages })}
             </span>
             <button
               type="button"
@@ -280,7 +282,7 @@ export function SearchResults() {
               disabled={page >= totalPages}
               className="rounded-xl border border-gray-200 bg-white px-4 py-1.5 font-semibold text-gray-700 transition hover:border-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Next
+              {t("discover.next")}
             </button>
           </nav>
         )}

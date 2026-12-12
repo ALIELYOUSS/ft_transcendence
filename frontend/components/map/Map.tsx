@@ -2,6 +2,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useT } from "@/lib/i18n/client";
 
 export type MapSlot = {
   id: string;
@@ -25,15 +26,20 @@ type MapProps = {
   onSlotSelect: (slot: MapSlot | null) => void;
 };
 
+function MapLoading() {
+  const t = useT();
+  return (
+    <div className="h-[400px] w-full flex items-center justify-center">
+      {t("map.loading")}
+    </div>
+  );
+}
+
 const LeafletMap = dynamic<MapProps>(
   () => import("./LeafletMap"),
   {
     ssr: false,
-    loading: () => (
-      <div className="h-[400px] w-full flex items-center justify-center">
-        Loading map...
-      </div>
-    ),
+    loading: () => <MapLoading />,
   }
 );
 

@@ -1,5 +1,8 @@
 "use client";
 
+import { useT } from "@/lib/i18n/client";
+import { translateOr } from "@/lib/i18n/config"
+
 
 interface DiscoverFiltersProps {
   activeFilter: string;
@@ -12,6 +15,7 @@ export function DiscoverFilters({
   onSelectFilter,
   interestChips,
 }: DiscoverFiltersProps) {
+  const t = useT();
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
       <button
@@ -23,7 +27,7 @@ export function DiscoverFilters({
             : "border border-gray-200 bg-white text-gray-600 hover:border-amber-300 hover:text-gray-900"
         }`}
       >
-        All
+        {t("discover.all")}
       </button>
       {interestChips.map((chip) => (
         <button
@@ -36,7 +40,7 @@ export function DiscoverFilters({
               : "border border-gray-200 bg-white text-gray-600 hover:border-amber-300 hover:text-gray-900"
           }`}
         >
-          {chip}
+          {translateOr(t, `interests.items.${chip}`, chip)}
         </button>
       ))}
     </div>

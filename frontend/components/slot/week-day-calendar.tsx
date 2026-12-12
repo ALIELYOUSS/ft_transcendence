@@ -14,10 +14,13 @@ import { WeekCalendarView } from "./week-calendar-view";
 import { SlotDialog } from "./slot-dialog";
 import { BookingDialog } from "./booking-dialog";
 import type { FormEventHandler } from "react";
+import { useDateLocale, useT } from "@/lib/i18n/client";
 
 const EMPTY_USER_ID = "";
 
 export function WeekDayCalendar() {
+  const t = useT();
+  const dateLocale = useDateLocale();
   const searchParams = useSearchParams();
   const requestedSlotId = searchParams.get("slotId");
   const [selectedDate, setSelectedDate] = useState(() => new Date());
@@ -70,7 +73,7 @@ export function WeekDayCalendar() {
               setBookingEvent(requestedEvent);
             }
           } else {
-            setError("The requested slot could not be found in your calendar.");
+            setError(t("slot.errors.requestedNotFound"));
           }
         }
       })
@@ -79,7 +82,7 @@ export function WeekDayCalendar() {
           setError(
             loadError instanceof Error
               ? loadError.message
-              : "Could not load slots"
+              : t("slot.errors.loadFailed")
           );
         }
       })
@@ -99,7 +102,7 @@ export function WeekDayCalendar() {
 
   const weekStart = startOfWeek(selectedDate);
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
-  const periodLabel = `${format(days[0], "MMM d")} – ${format(days[6], "MMM d, yyyy")}`;
+  const periodLabel = `${format(days[0], "MMM d", { locale: dateLocale })} – ${format(days[6], "MMM d, yyyy", { locale: dateLocale })}`;
   const attendeeCount = (event: CalendarEvent) => countAttendees(event);
   const currentTime = new Date(now);
   const expiredEvents = events.filter((event) => hasSlotEnded(event, currentTime));
@@ -142,7 +145,7 @@ export function WeekDayCalendar() {
       await refreshSlots();
       setSlotDraft(null);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Could not save slot");
+      setError(saveError instanceof Error ? saveError.message : t("slot.errors.saveFailed"));
     } finally {
       setIsSaving(false);
     }
@@ -158,7 +161,7 @@ export function WeekDayCalendar() {
       await refreshSlots();
       setSlotDraft(null);
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "Could not delete slot");
+      setError(deleteError instanceof Error ? deleteError.message : t("slot.errors.deleteFailed"));
     } finally {
       setIsSaving(false);
     }
@@ -167,7 +170,7 @@ export function WeekDayCalendar() {
   return (
     <>
       {error && !slotDraft && <p role="alert" className="mb-3 rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
-      {isLoading && <p role="status" className="mb-3 text-xs text-[#767d8d]">Loading slots...</p>}
+      {isLoading && <p role="status" className="mb-3 text-xs text-[#767d8d]">{t("slot.calendar.loading")}</p>}
       <CalendarHeader
         selectedDate={selectedDate}
         periodLabel={periodLabel}

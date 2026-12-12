@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/Toast"
 import { Button } from "@/components/ui/Button"
 import { Comment } from "@/components/feed/comment"
 import { createBlogComment, deleteBlog, getBlogComments, getBlogLikes, setBlogLike, type BlogComment, type BlogLikes, type BlogPost} from "@/lib/blogs"
+import { useT } from "@/lib/i18n/client"
 
 const COMMENTS_PAGE_SIZE = 20
 
@@ -33,6 +34,7 @@ function Avatar({ name, src, className }: { name: string; src?: string | null; c
 }
 
 export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNavigate, onDelete }: Props) {
+  const t = useT()
   const post = posts[index]
   const createdAt = new Date(post.createdAt)
   const notify = useToast()
@@ -213,7 +215,7 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
     setDeleting(true)
     try {
       await deleteBlog(post.id)
-      notify("Blog deleted")
+      notify(t("blog.deleted"))
       onDelete(post.id)
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not delete blog")
@@ -233,12 +235,12 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
         if (event.target === event.currentTarget && !confirmDelete && !deleting) onClose()
       }}
     >
-      <button type="button" aria-label="Close" disabled={confirmDelete || deleting} onClick={onClose} className="absolute top-4 right-4 z-20 flex size-10 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60 disabled:opacity-50">
+      <button type="button" aria-label={t("common.close")} disabled={confirmDelete || deleting} onClick={onClose} className="absolute top-4 right-4 z-20 flex size-10 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60 disabled:opacity-50">
         <X className="size-5" aria-hidden />
       </button>
       {[
-        { visible: index > 0, label: "Previous blog post", next: index - 1, Icon: ChevronLeft, position: "left-3 sm:left-6" },
-        { visible: index < posts.length - 1, label: "Next blog post", next: index + 1, Icon: ChevronRight, position: "right-3 sm:right-6" },
+        { visible: index > 0, label: t("profile.previousBlog"), next: index - 1, Icon: ChevronLeft, position: "left-3 sm:left-6" },
+        { visible: index < posts.length - 1, label: t("profile.nextBlog"), next: index + 1, Icon: ChevronRight, position: "right-3 sm:right-6" },
       ].map(({ visible, label, next, Icon, position }) => visible && (
         <button key={label} type="button" aria-label={label} disabled={confirmDelete || deleting} onClick={() => onNavigate(next)} 
           className={`absolute top-1/2 z-20 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink shadow-md hover:bg-canvas disabled:opacity-50 sm:flex ${position}`}>
@@ -253,12 +255,12 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-ink">{author.username}</p>
               <time dateTime={post.createdAt} className="mt-1 block text-xs text-subtle">
-                {createdAt.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
+                {createdAt.toLocaleString(t("meta.locale"), { dateStyle: "medium", timeStyle: "short" })}
               </time>
             </div>
           </div>
           {isOwner && <div ref={menuRef} className="relative">
-            <button type="button" aria-label="More options" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint">
+            <button type="button" aria-label={t("feed.moreOptions")} aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint">
               <Ellipsis className="size-5" aria-hidden />
             </button>
             {menuOpen && (
@@ -301,7 +303,7 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
             
             {commentsLoading && (
               <p className="mt-4 text-center text-xs text-ink-muted">
-                Loading comments...
+                {t("feed.loadingComments")}
               </p>
             )}
 
@@ -328,10 +330,10 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
                 className="mt-4 w-full text-center text-xs font-semibold text-gold disabled:opacity-40"
               >
                 {commentsError
-                  ? "Retry"
+                  ? t("common.retry")
                   : commentsLoadingMore
-                    ? "Loading..."
-                    : "Load more comments"}
+                    ? t("common.loading")
+                    : t("profile.loadMoreComments")}
               </button>
             )}
           </div>
@@ -342,13 +344,13 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
                 type="button"
                 onClick={() => void toggleLike()}
                 disabled={!likes || likeBusy || deleting}
-                aria-label={likes?.isLiked ? "Unlike blog" : "Like blog"}
+                aria-label={likes?.isLiked ? t("blog.unlike") : t("blog.like")}
                 aria-pressed={likes?.isLiked ?? false}
                 className="rounded focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50">
                 <Heart className={`size-6 ${likes?.isLiked ? "fill-amber-400 text-amber-500" : ""}`} aria-hidden/>
               </button>
 
-              <button type="button" aria-label="Write a comment"
+              <button type="button" aria-label={t("profile.writeComment")}
                   onClick={() => inputRef.current?.focus()}
                   className="rounded focus-visible:outline-2 focus-visible:outline-brand">
                   <MessageCircle className="size-6" aria-hidden />
@@ -356,12 +358,11 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
             </div>
             
               <p className="px-4 pt-2 text-[13px] font-semibold">
-                {(likes?.count ?? 0).toLocaleString("en-US")}{" "}
-                {likes?.count === 1 ? "like" : "likes"}
+                {t(likes?.count === 1 ? "feed.likeCount" : "feed.likesCount", { count: (likes?.count ?? 0).toLocaleString(t("meta.locale")) })}
               </p>
 
             <form onSubmit={submitComment} className="flex items-center gap-2 border-t border-line px-4 py-2">
-              <input ref={inputRef} value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} maxLength={1000} aria-label="Add a comment" placeholder="Add a comment..."
+              <input ref={inputRef} value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} maxLength={1000} aria-label={t("profile.addComment")} placeholder="Add a comment..."
                 disabled={commentsLoading || commentSubmitting || deleting}
                 className="min-w-0 flex-1 bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle"/>
               <Button
@@ -369,7 +370,7 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
                 variant="primary"
                 disabled={!commentDraft.trim() || commentsLoading || commentSubmitting || deleting}
               >
-                {commentSubmitting ? "Posting..." : "Post"}
+                {commentSubmitting ? t("feed.posting") : t("feed.post")}
               </Button>
             </form>
           </footer>
@@ -378,14 +379,14 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
       {confirmDelete && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/40 p-4" role="alertdialog" aria-modal="true" aria-labelledby="delete-blog-title">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-            <h2 id="delete-blog-title" className="text-lg font-semibold text-ink">Delete this blog?</h2>
-            <p className="mt-2 text-sm text-ink-muted">This action cannot be undone.</p>
+            <h2 id="delete-blog-title" className="text-lg font-semibold text-ink">{t("profile.deleteBlogTitle")}</h2>
+            <p className="mt-2 text-sm text-ink-muted">{t("profile.cannotUndo")}</p>
             <div className="mt-6 flex justify-end gap-3">
               <button type="button" disabled={deleting} onClick={() => setConfirmDelete(false)} className="rounded-lg border border-line px-4 py-2 text-sm font-semibold disabled:opacity-50">
-                Cancel
+                {t("common.cancel")}
               </button>
               <button type="button" disabled={deleting} onClick={() => void confirmAndDelete()} className="rounded-lg bg-danger px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-                {deleting ? "Deleting..." : "Delete"}
+                {deleting ? t("feed.deleting") : t("common.delete")}
               </button>
             </div>
           </div>

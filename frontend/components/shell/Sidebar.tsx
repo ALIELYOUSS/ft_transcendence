@@ -12,14 +12,15 @@ import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useNotifications } from "@/components/notifications/NotificationContext"
+import { useT } from "@/lib/i18n/client"
 
 const items = [
-  { href: "/feed", label: "Feed", icon: Layers },
-  { href: "/map", label: "Explore", icon: Compass },
-  { href: "/slot", label: "Calendar", icon: CalendarClock },
-  { href: "/chat", label: "Messages", icon: MessagesSquare },
-  { href: "/profile", label: "Profile", icon: CircleUser },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/feed", label: "nav.feed", icon: Layers },
+  { href: "/map", label: "nav.explore", icon: Compass },
+  { href: "/slot", label: "nav.calendar", icon: CalendarClock },
+  { href: "/chat", label: "nav.messages", icon: MessagesSquare },
+  { href: "/profile", label: "nav.profile", icon: CircleUser },
+  { href: "/settings", label: "nav.settings", icon: Settings },
 ]
 
 const HOME = "/feed"
@@ -31,8 +32,10 @@ function isActive(pathname: string, href: string) {
 export function AppSidebar() {
   const pathname = usePathname()
   const { unreadChatCount } = useNotifications()
+  const t = useT()
 
-  const links = items.map(({ href, label, icon: Icon }) => {
+  const links = items.map(({ href, label: labelKey, icon: Icon }) => {
+    const label = t(labelKey)
     const active = isActive(pathname, href)
     const hasUnreadMessages = href === "/chat" && unreadChatCount > 0
 
@@ -42,7 +45,7 @@ export function AppSidebar() {
         href={href}
         aria-label={
           hasUnreadMessages
-            ? `${label}, ${unreadChatCount} unread messages`
+            ? t("nav.unreadMessages", { label, count: unreadChatCount })
             : label
         }
         title={label}
@@ -69,14 +72,14 @@ export function AppSidebar() {
       <aside className="sticky top-2 hidden h-[calc(100dvh-1rem)] w-19 shrink-0 flex-col items-center justify-between py-4 md:flex">
         <Link
           href={HOME}
-          aria-label="WeMeet home"
+          aria-label={t("shell.home")}
           className="flex size-11 items-center justify-center rounded-xl border border-white/10 bg-[#171b21]"
         >
           <Image src="/logo.png" alt="" width={28} height={28} />
         </Link>
 
         <nav
-          aria-label="Main navigation"
+          aria-label={t("nav.main")}
           className="flex flex-col items-center gap-4"
         >
           {links}
@@ -86,7 +89,7 @@ export function AppSidebar() {
       </aside>
 
       <nav
-        aria-label="Main navigation"
+        aria-label={t("nav.main")}
         className="fixed inset-x-2 bottom-2 z-40 flex h-16 items-center justify-around rounded-2xl bg-night px-2 md:hidden"
       >
         {links}

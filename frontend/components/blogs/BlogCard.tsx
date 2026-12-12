@@ -7,6 +7,7 @@ import { Heart, MessageCircle, MoreHorizontal, Trash2, X, Loader2} from "lucide-
 import { useToast } from "@/components/ui/Toast";
 import { getBlogLikes, setBlogLike, getBlogComments, createBlogComment, deleteBlog, type BlogFeedPost, type BlogComment } from "@/lib/blogs";
 import { Comment } from "@/components/feed/comment";
+import { useT } from "@/lib/i18n/client";
 
 const COMMENTS_PAGE_SIZE = 10;
 
@@ -17,6 +18,7 @@ interface BlogCardProps {
 }
 
 export const BlogCard: React.FC<BlogCardProps> = ({ post, isOwner, onDelete}) => {
+  const t = useT();
   const notify = useToast();
 
   const [likes, setLikes] = useState({
@@ -107,7 +109,7 @@ export const BlogCard: React.FC<BlogCardProps> = ({ post, isOwner, onDelete}) =>
       setCommentsTotalPages(result.meta.totalPages)
     } catch (error) {
       console.error("Error fetching blog comments:", error)
-      setCommentsError("Could not load comments. Please try again.")
+      setCommentsError(t("blog.commentsLoadFailed"))
     } finally {
       setCommentsLoading(false)
       setLoadingMoreComments(false)
@@ -151,7 +153,7 @@ export const BlogCard: React.FC<BlogCardProps> = ({ post, isOwner, onDelete}) =>
       notify(
         error instanceof Error
           ? error.message
-          : "Could not update like."
+          : t("feed.likeFailed")
       );
     } finally {
       setLikesLoading(false)
@@ -174,7 +176,7 @@ export const BlogCard: React.FC<BlogCardProps> = ({ post, isOwner, onDelete}) =>
       setNewComment("")
     } catch (error) {
       console.error("Error creating blog comment:", error)
-      setCommentsError(error instanceof Error ? error.message : "Could not post your comment")
+      setCommentsError(error instanceof Error ? error.message : t("blog.commentFailed"))
     } finally {
       setCommentSubmitting(false)
     }
@@ -188,13 +190,13 @@ export const BlogCard: React.FC<BlogCardProps> = ({ post, isOwner, onDelete}) =>
     try {
       await deleteBlog(post.id)
 
-      notify("Blog deleted")
+      notify(t("blog.deleted"))
       onDelete?.(post.id)
       setShowDeleteConfirm(false)
     } catch (error) {
       console.error("Error deleting blog:", error)
 
-      notify(error instanceof Error ? error.message : "Could not delete this blog")
+      notify(error instanceof Error ? error.message : t("blog.deleteFailed"))
       setDeleting(false);
     }
   }
@@ -206,7 +208,7 @@ export const BlogCard: React.FC<BlogCardProps> = ({ post, isOwner, onDelete}) =>
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href={`/profile/${post.user.id}`}
-            aria-label={`View ${post.user.username}'s profile`}
+            aria-label={t("people.viewProfile", { name: post.user.username })}
             className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-active"
           >
             {post.user.avatarUrl ? (
@@ -234,7 +236,7 @@ export const BlogCard: React.FC<BlogCardProps> = ({ post, isOwner, onDelete}) =>
 
         {isOwner && (
           <div className="relative">
-            <button type="button" onClick={() => setShowMenu((previous) => !previous)} aria-label="More options" aria-expanded={showMenu} className="rounded-full p-2 hover:bg-gray-100">
+            <button type="button" onClick={() => setShowMenu((previous) => !previous)} aria-label={t("feed.moreOptions")} aria-expanded={showMenu} className="rounded-full p-2 hover:bg-gray-100">
               <MoreHorizontal className="size-5" />
             </button>
 
@@ -245,7 +247,7 @@ export const BlogCard: React.FC<BlogCardProps> = ({ post, isOwner, onDelete}) =>
                   onClick={() => { setShowMenu(false); setShowDeleteConfirm(true); }}
                   className="flex w-full items-center gap-3 px-4 py-2 text-sm text-red-500 hover:bg-red-50"
                 >
-                  <Trash2 className="size-4" />Delete blog
+                  <Trash2 className="size-4" />{t("blog.delete")}
                 </button>
               </div>
             )}
@@ -262,30 +264,30 @@ export const BlogCard: React.FC<BlogCardProps> = ({ post, isOwner, onDelete}) =>
       </div>
 
       <div className="flex items-center gap-5 px-4 pt-2">
-        <button type="button" onClick={handleLike} disabled={likesLoading} aria-label={likes.isLiked ? "Unlike blog" : "Like blog"} aria-pressed={likes.isLiked}
+        <button type="button" onClick={handleLike} disabled={likesLoading} aria-label={likes.isLiked ? t("blog.unlike") : t("blog.like")} aria-pressed={likes.isLiked}
           className={`transition-colors ${
             likes.isLiked ? "text-amber-500" : "text-gray-700 hover:text-amber-500" } disabled:opacity-50`} >
           <Heart className="size-6" fill={likes.isLiked ? "currentColor" : "none"} />
         </button>
 
-        <button type="button" onClick={handleToggleComments} aria-label="Show comments" aria-expanded={showComments} className="text-gray-700 hover:text-blue-600">
+        <button type="button" onClick={handleToggleComments} aria-label={t("feed.showComments")} aria-expanded={showComments} className="text-gray-700 hover:text-blue-600">
           <MessageCircle className="size-6" />
         </button>
       </div>
 
       <div className="px-4 pt-2">
-        <p className="text-xs font-bold text-gray-900"> {likes.count.toLocaleString()}{" "} {likes.count === 1 ? "like" : "likes"} </p>
+        <p className="text-xs font-bold text-gray-900"> {t(likes.count === 1 ? "feed.likeCount" : "feed.likesCount", { count: likes.count.toLocaleString(t("meta.locale")) })} </p>
       </div>
 
       <div className="px-4 pb-4 pt-3">
         <button type="button" onClick={handleToggleComments} className="text-xs text-gray-500 hover:text-gray-800" >
-          {showComments ? "Hide comments" : `View all ${commentCount} ${ commentCount === 1 ? "comment" : "comments"}`}
+          {showComments ? t("feed.hideComments") : t(commentCount === 1 ? "feed.viewComment" : "feed.viewComments", { count: commentCount })}
         </button>
 
         {showComments && (
           <div className="mt-3 space-y-3">
             {commentsLoading && (
-              <p className="text-sm text-gray-500"> Loading comments...</p>
+              <p className="text-sm text-gray-500">{t("feed.loadingComments")}</p>
             )}
 
             {commentsError && (
@@ -295,7 +297,7 @@ export const BlogCard: React.FC<BlogCardProps> = ({ post, isOwner, onDelete}) =>
             {!commentsLoading &&
               comments.length === 0 &&
               !commentsError && (
-                <p className="text-sm text-gray-500">No comments yet. Start the conversation</p>
+                <p className="text-sm text-gray-500">{t("profile.noComments")}</p>
               )}
 
             {comments.map((comment) => (
@@ -310,7 +312,7 @@ export const BlogCard: React.FC<BlogCardProps> = ({ post, isOwner, onDelete}) =>
             ))}
 
             {commentsError && (
-              <button type="button" onClick={() => void fetchComments(1)} className="text-xs font-semibold text-amber-700 hover:underline">Retry</button>)}
+              <button type="button" onClick={() => void fetchComments(1)} className="text-xs font-semibold text-amber-700 hover:underline">{t("common.retry")}</button>)}
 
             {!commentsLoading &&
               !commentsError &&
@@ -320,21 +322,21 @@ export const BlogCard: React.FC<BlogCardProps> = ({ post, isOwner, onDelete}) =>
                   {loadingMoreComments ? (
                     <>
                       <Loader2 className="size-4 animate-spin" />
-                      Loading...
+                      {t("common.loading")}
                     </>
                   ) : (
-                    "Load More"
+                    t("feed.loadMore")
                   )}
                 </button>
               )}
 
             <form onSubmit={(event) => {   event.preventDefault();   void handleAddComment(); }} className="flex items-center gap-2 pt-2" >
-              <input type="text" value={newComment} onChange={(event) => setNewComment(event.target.value)} placeholder="Write a comment..." maxLength={1000}
+              <input type="text" value={newComment} onChange={(event) => setNewComment(event.target.value)} placeholder={t("feed.commentPlaceholder")} maxLength={1000}
                 className="min-w-0 flex-1 rounded-full border border-gray-200 px-4 py-2 text-sm outline-none focus:border-amber-400" />
 
               <button type="submit" disabled={!newComment.trim() || commentSubmitting}
                 className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-black transition hover:bg-amber-600 disabled:opacity-50">
-                {commentSubmitting ? "Posting..." : "Post"}
+                {commentSubmitting ? t("feed.posting") : t("feed.post")}
               </button>
             </form>
           </div>
@@ -345,26 +347,25 @@ export const BlogCard: React.FC<BlogCardProps> = ({ post, isOwner, onDelete}) =>
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div role="alertdialog" aria-modal="true" aria-labelledby="delete-blog-title" className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl" >
             <div className="flex items-center justify-between">
-              <h3 id="delete-blog-title" className="text-lg font-bold"> Delete blog?</h3>
+              <h3 id="delete-blog-title" className="text-lg font-bold">{t("blog.deleteTitle")}</h3>
 
-              <button type="button" onClick={() => setShowDeleteConfirm(false)} disabled={deleting} aria-label="Close" className="text-gray-500 hover:text-gray-900 disabled:opacity-50">
+              <button type="button" onClick={() => setShowDeleteConfirm(false)} disabled={deleting} aria-label={t("common.close")} className="text-gray-500 hover:text-gray-900 disabled:opacity-50">
                 <X className="size-5" />
               </button>
             </div>
 
             <p className="mt-2 text-sm text-gray-500">
-              Are you sure you want to delete this blog? This action
-              cannot be undone.
+              {t("blog.deleteConfirm")}
             </p>
 
             <div className="mt-5 flex gap-3">
               <button type="button" onClick={() => setShowDeleteConfirm(false)} disabled={deleting}
-                className="flex-1 rounded-xl bg-gray-100 p-3 text-sm font-semibold disabled:opacity-50" > Cancel
+                className="flex-1 rounded-xl bg-gray-100 p-3 text-sm font-semibold disabled:opacity-50" > {t("common.cancel")}
               </button>
 
               <button type="button" onClick={() => void handleDelete()} disabled={deleting}
                 className="flex-1 rounded-xl bg-red-500 p-3 text-sm font-semibold text-white disabled:opacity-50">
-                {deleting ? "Deleting..." : "Delete"}
+                {deleting ? t("feed.deleting") : t("common.delete")}
               </button>
             </div>
           </div>

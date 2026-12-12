@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { INTEREST_CATEGORIES, INTERESTS, InterestCategory } from './signup-interests';
+import { useT } from '@/lib/i18n/client';
+import { translateOr } from '@/lib/i18n/config';
 
 type InterestPickerProps = {
   value: string[];
@@ -10,6 +12,7 @@ type InterestPickerProps = {
 
 export function InterestPicker({ value, onChange }: InterestPickerProps) {
   const [activeCategory, setActiveCategory] = useState<InterestCategory>('Creative');
+  const t = useT();
 
   function toggleInterest(interest: string) {
     onChange(
@@ -21,20 +24,20 @@ export function InterestPicker({ value, onChange }: InterestPickerProps) {
     <section className="w-full rounded-xl border border-[var(--color-role-input)] bg-[#FBFAF6] p-3 sm:p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-black">Build your circle</h3>
+          <h3 className="text-sm font-semibold text-black">{t('signup.circleTitle')}</h3>
           <p className="mt-1 text-xs leading-5 text-black/55">
-            Pick interests to personalize your people and meetups.
+            {t('signup.circleText')}
           </p>
         </div>
         <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--color-role-amber)]/20 px-2 py-1 text-[11px] text-black">
-          {value.length} selected
+          {t('signup.selected', { count: value.length })}
         </span>
       </div>
 
       <div
         className="mt-4 flex gap-1 rounded-lg bg-black/5 p-1"
         role="tablist"
-        aria-label="Interest categories"
+        aria-label={t('signup.categories')}
       >
         {INTEREST_CATEGORIES.map(category => (
           <button
@@ -49,7 +52,7 @@ export function InterestPicker({ value, onChange }: InterestPickerProps) {
                 : 'text-black/55 hover:text-black'
             }`}
           >
-            {category}
+            {translateOr(t, `interests.categories.${category}`, category)}
           </button>
         ))}
       </div>
@@ -70,7 +73,7 @@ export function InterestPicker({ value, onChange }: InterestPickerProps) {
               }`}
             >
               {selected ? '✓ ' : '+ '}
-              {interest}
+              {translateOr(t, `interests.items.${interest}`, interest)}
             </button>
           );
         })}

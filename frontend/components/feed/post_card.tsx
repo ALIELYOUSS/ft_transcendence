@@ -6,6 +6,7 @@ import {Heart,MessageCircle,MoreHorizontal,Pencil,Trash2,X,Tags,ChevronDown,Spar
 import { Comment } from "./comment";
 import { apiFetch, recognizeImage } from "@/lib/auth";
 import Link from "next/link";
+import { useT } from "@/lib/i18n/client";
 
 interface CommentData {
   id: string;
@@ -63,6 +64,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   onDelete,
   onTagClick,
 }) => {
+  const t = useT();
   const [likeState, setLikeState] = useState({
     liked: false,
     count: initialLikes,
@@ -147,7 +149,7 @@ export const PostCard: React.FC<PostCardProps> = ({
       const imageResponse = await apiFetch(imageUrl);
 
       if (!imageResponse.ok) {
-        throw new Error("Could not load this image.");
+        throw new Error(t("feed.imageLoadFailed"));
       }
 
       const blob = await imageResponse.blob();
@@ -177,7 +179,7 @@ export const PostCard: React.FC<PostCardProps> = ({
         [imageUrl]:
           error instanceof Error
             ? error.message
-            : "Could not recognize this image. Please try again.",
+            : t("feed.recognizeRetry"),
       }));
     } finally {
       setAnalyzingImage(null);
@@ -260,7 +262,7 @@ export const PostCard: React.FC<PostCardProps> = ({
 
   } catch (error) {
     console.error("Error fetching comments:", error);
-    setCommentsError("Could not load comments.");
+    setCommentsError(t("feed.commentsLoadFailed"));
   } finally {
     setCommentsLoading(false);
     setLoadingMoreComments(false);
@@ -338,7 +340,7 @@ export const PostCard: React.FC<PostCardProps> = ({
       setNewComment("");
     } catch (error) {
       console.error("Error creating comment:", error);
-      setCommentsError("Could not post your comment. Please try again.");
+      setCommentsError(t("feed.commentFailed"));
     } finally {
       setCommentSubmitting(false);
     }
@@ -363,7 +365,7 @@ export const PostCard: React.FC<PostCardProps> = ({
       setShowEditModal(false);
     } catch (error) {
       console.error("Error editing post:", error);
-      setEditError("Could not save your changes. Please try again.");
+      setEditError(t("feed.editFailed"));
     } finally {
       setEditing(false);
     }
@@ -384,7 +386,7 @@ export const PostCard: React.FC<PostCardProps> = ({
       setShowDeleteConfirm(false);
     } catch (error) {
       console.error("Error deleting post:", error);
-      setDeleteError("Could not delete this post. Please try again.");
+      setDeleteError(t("feed.deleteFailed"));
     } finally {
       setDeleting(false);
     }
@@ -408,7 +410,7 @@ export const PostCard: React.FC<PostCardProps> = ({
         <div className="flex items-center gap-3">
           <Link
             href={`/profile/${userId}`}
-            aria-label={`View ${username}'s profile`}
+            aria-label={t("people.viewProfile", { name: username })}
             className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-active"
           >
             {avatarUrl ? (
@@ -450,7 +452,7 @@ export const PostCard: React.FC<PostCardProps> = ({
               <button
                 onClick={() => setShowMenu(!showMenu)}
                 className="p-2 rounded-full hover:bg-gray-100"
-                aria-label="More options"
+                aria-label={t("feed.moreOptions")}
               >
                 <MoreHorizontal className="w-5 h-5" />
               </button>
@@ -462,7 +464,7 @@ export const PostCard: React.FC<PostCardProps> = ({
                     className="w-full px-4 py-2 flex items-center gap-3 text-sm hover:bg-gray-50"
                   >
                     <Pencil className="w-4 h-4" />
-                    Edit post
+                    {t("feed.edit")}
                   </button>
 
                   <button
@@ -474,7 +476,7 @@ export const PostCard: React.FC<PostCardProps> = ({
                     className="w-full px-4 py-2 flex items-center gap-3 text-sm text-red-500 hover:bg-red-50"
                   >
                     <Trash2 className="w-4 h-4" />
-                    Delete post
+                    {t("feed.delete")}
                   </button>
                 </div>
               )}
@@ -508,7 +510,7 @@ export const PostCard: React.FC<PostCardProps> = ({
               >
                 <img
                   src={image}
-                  alt={`Post image ${index + 1}`}
+                  alt={t("feed.imageAlt", { number: index + 1 })}
                   className="w-full max-h-[32rem] object-contain bg-gray-50"
                 />
 
@@ -522,16 +524,16 @@ export const PostCard: React.FC<PostCardProps> = ({
                     {isAnalyzing ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        Analyzing image...
+                        {t("feed.analyzing")}
                       </>
                     ) : (
                       <>
                         <Sparkles className="w-4 h-4" />
                         {description
                           ? isDescriptionVisible
-                            ? "Recognized"
-                            : "Show description"
-                          : "AI recognition"}
+                            ? t("feed.recognized")
+                            : t("feed.showDescription")
+                          : t("feed.aiRecognition")}
                       </>
                     )}
                   </button>
@@ -548,7 +550,7 @@ export const PostCard: React.FC<PostCardProps> = ({
                         <div className="flex items-center gap-2">
                           <Sparkles className="w-4 h-4 text-amber-700" />
                           <p className="text-xs font-bold text-amber-800">
-                            AI Description
+                            {t("feed.aiDescription")}
                           </p>
                         </div>
 
@@ -558,14 +560,14 @@ export const PostCard: React.FC<PostCardProps> = ({
                             onClick={() => handleHideDescription(image)}
                             className="text-xs font-medium text-gray-500 hover:text-gray-800"
                           >
-                            Hide
+                            {t("auth.hide")}
                           </button>
 
                           <button
                             type="button"
                             onClick={() => handleRemoveDescription(image)}
-                            aria-label="Remove AI description"
-                            title="Remove description"
+                            aria-label={t("feed.removeAiDescription")}
+                            title={t("feed.removeDescription")}
                             className="text-gray-400 hover:text-red-500 transition"
                           >
                             <X className="w-4 h-4" />
@@ -592,7 +594,7 @@ export const PostCard: React.FC<PostCardProps> = ({
           <button
             onClick={handleLike}
             disabled={likesLoading}
-            aria-label="Like post"
+            aria-label={t("feed.like")}
             className={`transition-colors ${
               likeState.liked
                 ? "text-amber-500"
@@ -607,7 +609,7 @@ export const PostCard: React.FC<PostCardProps> = ({
 
           <button
             onClick={handleToggleComments}
-            aria-label="Show comments"
+            aria-label={t("feed.showComments")}
             className="text-gray-700 hover:text-blue-600"
           >
             <MessageCircle className="w-6 h-6" />
@@ -617,7 +619,7 @@ export const PostCard: React.FC<PostCardProps> = ({
           {tags.length > 0 && (
             <button
               onClick={() => setShowTags((previous) => !previous)}
-              aria-label="Show post tags"
+              aria-label={t("feed.showTags")}
               aria-expanded={showTags}
               className={`flex items-center gap-1.5 transition-colors ${
                 showTags
@@ -626,7 +628,7 @@ export const PostCard: React.FC<PostCardProps> = ({
               }`}
             >
               <Tags className="w-5 h-5" />
-              <span className="text-xs font-semibold">Tags</span>
+              <span className="text-xs font-semibold">{t("feed.tags")}</span>
               <ChevronDown
                 className={`w-4 h-4 transition-transform ${
                   showTags ? "rotate-180" : ""
@@ -644,7 +646,7 @@ export const PostCard: React.FC<PostCardProps> = ({
             <div className="flex items-center gap-2 mb-2">
               <Tags className="w-4 h-4 text-amber-700" />
               <p className="text-xs font-bold text-amber-800">
-                AI-generated tags
+                {t("feed.aiTags")}
               </p>
             </div>
 
@@ -669,7 +671,7 @@ export const PostCard: React.FC<PostCardProps> = ({
       {/* likes count */}
       <div className="px-4 pt-2">
         <p className="text-xs font-bold text-gray-900">
-          {likeState.count.toLocaleString()} likes
+          {t(likeState.count === 1 ? "feed.likeCount" : "feed.likesCount", { count: likeState.count.toLocaleString(t("meta.locale")) })}
         </p>
       </div>
 
@@ -695,16 +697,14 @@ export const PostCard: React.FC<PostCardProps> = ({
           className="text-xs text-gray-500 hover:text-gray-800"
         >
           {showComments
-            ? "Hide comments"
-            : `View all ${commentCount} ${
-                commentCount === 1 ? "comment" : "comments"
-              }`}
+            ? t("feed.hideComments")
+            : t(commentCount === 1 ? "feed.viewComment" : "feed.viewComments", { count: commentCount })}
         </button>
 
         {showComments && (
           <div className="mt-3 space-y-3">
             {commentsLoading && (
-              <p className="text-sm text-gray-500">Loading comments...</p>
+              <p className="text-sm text-gray-500">{t("feed.loadingComments")}</p>
             )}
 
             {commentsError && (
@@ -712,7 +712,7 @@ export const PostCard: React.FC<PostCardProps> = ({
             )}
 
             {!commentsLoading && comments.length === 0 && !commentsError && (
-              <p className="text-sm text-gray-500">No comments yet.</p>
+              <p className="text-sm text-gray-500">{t("feed.noComments")}</p>
             )}
 
             {/* Display comments */}
@@ -740,10 +740,10 @@ export const PostCard: React.FC<PostCardProps> = ({
                   {loadingMoreComments ? (
                     <>
                       <Loader2 className="w-5 h-5 animate-spin" />
-                      Loading...
+                      {t("common.loading")}
                     </>
                   ) : (
-                    "Load More"
+                    t("feed.loadMore")
                   )}
                 </button>
               )}
@@ -759,7 +759,7 @@ export const PostCard: React.FC<PostCardProps> = ({
                     handleAddComment();
                   }
                 }}
-                placeholder="Write a comment..."
+                placeholder={t("feed.commentPlaceholder")}
                 maxLength={1000}
                 className="flex-1 text-sm border border-gray-200 rounded-full px-4 py-2 outline-none focus:border-amber-400"
               />
@@ -769,7 +769,7 @@ export const PostCard: React.FC<PostCardProps> = ({
                 disabled={!newComment.trim() || commentSubmitting}
                 className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold text-black bg-amber-500 hover:bg-amber-600 active:bg-amber-700 disabled:opacity-50 transition shadow-xs"
               >
-                {commentSubmitting ? "Posting..." : "Post"}
+                {commentSubmitting ? t("feed.posting") : t("feed.post")}
               </button>
             </div>
           </div>
@@ -784,7 +784,7 @@ export const PostCard: React.FC<PostCardProps> = ({
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-md rounded-2xl p-5">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold">Edit post</h3>
+              <h3 className="font-bold">{t("feed.edit")}</h3>
 
               <button onClick={() => setShowEditModal(false)}>
                 <X className="w-5 h-5" />
@@ -807,7 +807,7 @@ export const PostCard: React.FC<PostCardProps> = ({
               disabled={editing}
               className="w-full mt-3 bg-amber-400 hover:bg-amber-500 rounded-xl p-3 font-bold text-sm disabled:opacity-50"
             >
-              {editing ? "Saving..." : "Save changes"}
+              {editing ? t("feed.saving") : t("feed.saveChanges")}
             </button>
           </div>
         </div>
@@ -817,10 +817,10 @@ export const PostCard: React.FC<PostCardProps> = ({
       {showDeleteConfirm && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-sm rounded-2xl p-5">
-            <h3 className="font-bold text-lg">Delete post?</h3>
+            <h3 className="font-bold text-lg">{t("feed.deleteTitle")}</h3>
 
             <p className="text-sm text-gray-500 mt-2">
-              Are you sure you want to delete this post?
+              {t("feed.deleteConfirm")}
             </p>
 
             {deleteError && (
@@ -833,7 +833,7 @@ export const PostCard: React.FC<PostCardProps> = ({
                 disabled={deleting}
                 className="flex-1 p-3 rounded-xl bg-gray-100 text-sm font-semibold disabled:opacity-50"
               >
-                Cancel
+                {t("common.cancel")}
               </button>
 
               <button
@@ -841,7 +841,7 @@ export const PostCard: React.FC<PostCardProps> = ({
                 disabled={deleting}
                 className="flex-1 p-3 rounded-xl bg-red-500 text-white text-sm font-semibold disabled:opacity-50"
               >
-                {deleting ? "Deleting..." : "Delete"}
+                {deleting ? t("feed.deleting") : t("common.delete")}
               </button>
             </div>
           </div>

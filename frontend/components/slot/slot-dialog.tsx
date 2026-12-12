@@ -6,6 +6,8 @@ import type { FormEventHandler } from "react";
 import { Trash2, X } from "lucide-react";
 import { dateKey, HALF_HOUR_MINUTES, meetingCategories } from "./calendar-utils";
 import type { CalendarEvent, Place } from "./calendar-utils";
+import { useT } from "@/lib/i18n/client";
+import { translateOr } from "@/lib/i18n/config";
 
 type SlotDialogProps = {
   draft: CalendarEvent;
@@ -19,6 +21,7 @@ type SlotDialogProps = {
 };
 
 export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, onDelete, isSaving, error }: SlotDialogProps) {
+  const t = useT();
   const [query, setQuery] = useState(draft.location?.name ?? "");
   const [suggestions, setSuggestions] = useState<Place[]>([]);
   const [selectedLocationName, setSelectedLocationName] = useState(draft.location?.name ?? "");
@@ -42,7 +45,7 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
           { signal: controller.signal }
         );
 
-        if (!response.ok) throw new Error("Place search failed");
+        if (!response.ok) throw new Error(t("slot.dialog.placeFailed"));
 
         const data: { features: Array<{ geometry: { coordinates: [number, number] }; properties: { name?: string; city?: string; country?: string } }> } = await response.json();
 
@@ -87,10 +90,10 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
       <form role="dialog" aria-modal="true" aria-labelledby="slot-dialog-title" onSubmit={onSave} className="w-full max-w-sm rounded-lg bg-white p-5 shadow-xl">
         <div className="mb-4 flex items-start justify-between">
           <div>
-            <h2 id="slot-dialog-title" className="text-base font-semibold">{isEditing ? "Edit slot" : "New slot"}</h2>
-            <p className="text-xs text-[#767d8d]">Set the time and details.</p>
+            <h2 id="slot-dialog-title" className="text-base font-semibold">{isEditing ? t("slot.booking.edit") : t("slot.dialog.new")}</h2>
+            <p className="text-xs text-[#767d8d]">{t("slot.dialog.subtitle")}</p>
           </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-[#767d8d]"><X size={17} /></button>
+          <button type="button" aria-label={t("common.close")} onClick={onClose} className="text-[#767d8d]"><X size={17} /></button>
         </div>
         {error && (
           <p role="alert" className="mb-3 rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
@@ -98,11 +101,11 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
           </p>
         )}
         <div className="space-y-3">
-          <label className="block text-xs font-semibold">Title<input required maxLength={70} value={draft.title} onChange={(event) => onDraftChange({ ...draft, title: event.target.value })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal outline-none focus:border-[#efb92d]" /></label>
+          <label className="block text-xs font-semibold">{t("slot.dialog.title")}<input required maxLength={70} value={draft.title} onChange={(event) => onDraftChange({ ...draft, title: event.target.value })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal outline-none focus:border-[#efb92d]" /></label>
 
           {/* Location autocomplete */}
           <div className="relative">
-            <label htmlFor="slot-location" className="block text-xs font-semibold">Location</label>
+            <label htmlFor="slot-location" className="block text-xs font-semibold">{t("slot.booking.location")}</label>
             <input
               id="slot-location"
               maxLength={80}
@@ -113,7 +116,7 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
                 setSuggestions([]);
                 onDraftChange({ ...draft, location: null });
               }}
-              placeholder="Search and select a place..."
+              placeholder={t("slot.dialog.placePlaceholder")}
               autoComplete="off"
               className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal outline-none focus:border-[#efb92d]"
             />
@@ -140,19 +143,19 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
             )}
           </div>
 
-          <label className="block text-xs font-semibold">Meeting purpose<select required value={draft.category} onChange={(event) => onDraftChange({ ...draft, category: event.target.value })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] bg-white px-2 text-sm font-normal">{meetingCategories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
-          <label className="block text-xs font-semibold">Maximum attendees<input required type="number" min="1" max="20" value={draft.capacity} onChange={(event) => onDraftChange({ ...draft, capacity: Math.min(20, Math.max(1, Number(event.target.value) || 1)) })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal outline-none focus:border-[#efb92d]" /></label>
-          <label className="block text-xs font-semibold">Date<input required type="date" min={dateKey(new Date())} value={draft.date} onChange={(event) => onDraftChange({ ...draft, date: event.target.value })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal outline-none focus:border-[#efb92d]" /></label>
+          <label className="block text-xs font-semibold">{t("slot.dialog.purpose")}<select required value={draft.category} onChange={(event) => onDraftChange({ ...draft, category: event.target.value })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] bg-white px-2 text-sm font-normal">{meetingCategories.map((category) => <option key={category} value={category}>{translateOr(t, `slot.categories.${category}`, category)}</option>)}</select></label>
+          <label className="block text-xs font-semibold">{t("slot.dialog.capacity")}<input required type="number" min="1" max="20" value={draft.capacity} onChange={(event) => onDraftChange({ ...draft, capacity: Math.min(20, Math.max(1, Number(event.target.value) || 1)) })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal outline-none focus:border-[#efb92d]" /></label>
+          <label className="block text-xs font-semibold">{t("slot.booking.date")}<input required type="date" min={dateKey(new Date())} value={draft.date} onChange={(event) => onDraftChange({ ...draft, date: event.target.value })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal outline-none focus:border-[#efb92d]" /></label>
           <div className="grid grid-cols-2 gap-3">
-            <label className="block text-xs font-semibold">Start<input required type="time" min="01:00" max="23:00" step={HALF_HOUR_MINUTES * 60} value={draft.start} onChange={(event) => onDraftChange({ ...draft, start: event.target.value })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal" /></label>
-            <label className="block text-xs font-semibold">End<input required type="time" min={draft.start} max="23:00" step={HALF_HOUR_MINUTES * 60} value={draft.end} onChange={(event) => onDraftChange({ ...draft, end: event.target.value })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal" /></label>
+            <label className="block text-xs font-semibold">{t("slot.dialog.start")}<input required type="time" min="01:00" max="23:00" step={HALF_HOUR_MINUTES * 60} value={draft.start} onChange={(event) => onDraftChange({ ...draft, start: event.target.value })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal" /></label>
+            <label className="block text-xs font-semibold">{t("slot.dialog.end")}<input required type="time" min={draft.start} max="23:00" step={HALF_HOUR_MINUTES * 60} value={draft.end} onChange={(event) => onDraftChange({ ...draft, end: event.target.value })} className="mt-1 block h-9 w-full rounded border border-[#dfe3ed] px-2 text-sm font-normal" /></label>
           </div>
         </div>
         <div className="mt-5 flex items-center justify-between">
-          {isEditing ? <button type="button" onClick={onDelete} disabled={isSaving} className="flex items-center gap-1 text-xs font-semibold text-rose-600 disabled:opacity-50"><Trash2 size={14} /> Delete</button> : <span />}
+          {isEditing ? <button type="button" onClick={onDelete} disabled={isSaving} className="flex items-center gap-1 text-xs font-semibold text-rose-600 disabled:opacity-50"><Trash2 size={14} /> {t("common.delete")}</button> : <span />}
           <div className="flex gap-2">
-            <button type="button" onClick={onClose} disabled={isSaving} className="rounded border border-[#dfe3ed] px-3 py-2 text-xs disabled:opacity-50">Cancel</button>
-            <button type="submit" disabled={isSaving || draft.end <= draft.start || (query.trim() !== "" && !draft.location)} className="rounded bg-[#efb92d] px-3 py-2 text-xs font-semibold disabled:opacity-50">{isSaving ? "Saving..." : isEditing ? "Save" : "Create slot"}</button>
+            <button type="button" onClick={onClose} disabled={isSaving} className="rounded border border-[#dfe3ed] px-3 py-2 text-xs disabled:opacity-50">{t("common.cancel")}</button>
+            <button type="submit" disabled={isSaving || draft.end <= draft.start || (query.trim() !== "" && !draft.location)} className="rounded bg-[#efb92d] px-3 py-2 text-xs font-semibold disabled:opacity-50">{isSaving ? t("feed.saving") : isEditing ? t("common.save") : t("slot.dialog.create")}</button>
           </div>
         </div>
       </form>

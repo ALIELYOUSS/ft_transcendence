@@ -1,6 +1,10 @@
+'use client';
+
 import Image from 'next/image';
+import { useT } from '@/lib/i18n/client';
 
 export function LeftPanel() {
+  const t = useT();
   return (
     <aside className="sticky top-0 hidden h-screen w-[45%] max-w-[565px] shrink-0 overflow-hidden bg-[#0b0e12] text-white lg:block">
       <div
@@ -17,7 +21,7 @@ export function LeftPanel() {
       <div className="relative z-10 flex h-full flex-col justify-between p-10">
         <div className="flex items-center gap-2">
           <div className="h-12 w-12 overflow-hidden rounded-lg border border-white/10 bg-black">
-            <Image src="/logo.png" alt="WeMeet logo" width={48} height={48} />
+            <Image src="/logo.png" alt={t('auth.logoAlt')} width={48} height={48} />
           </div>
           <span className="text-sm">
             We<span className="text-[var(--color-role-amber)]">Meet</span>
@@ -26,13 +30,13 @@ export function LeftPanel() {
 
         <div>
           <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-[var(--color-role-amber)]">
-            Make time for what matters
+            {t('auth.panelEyebrow')}
           </p>
           <h1 className="mt-3 text-4xl font-medium tracking-tight xl:text-5xl">
-            Find people for real-life moments.
+            {t('auth.panelTitle')}
           </h1>
           <p className="mt-4 max-w-xs text-sm text-white/60">
-            Create a slot, invite your circle, and turn shared interests into plans.
+            {t('auth.panelText')}
           </p>
         </div>
 

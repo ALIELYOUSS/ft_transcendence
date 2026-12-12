@@ -5,8 +5,10 @@ import { CircleAlert } from "lucide-react"
 import { ProfileContent } from "./ProfileContent"
 import { ProfileHeader } from "./ProfileHeader"
 import { getPublicProfile, type PublicProfileData } from "@/lib/profile"
+import { useT } from "@/lib/i18n/client"
 
 export function PublicProfile({ userId }: { userId: string }) {
+  const t = useT()
   const [profile, setProfile] = useState<PublicProfileData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -40,7 +42,7 @@ export function PublicProfile({ userId }: { userId: string }) {
   }
 
   if (loading) {
-    return <p className="text-sm text-ink-muted">loading profile...</p>
+    return <p className="text-sm text-ink-muted">{t("profile.loading")}</p>
   }
 
   if (error || !profile) {
@@ -56,7 +58,7 @@ export function PublicProfile({ userId }: { userId: string }) {
         profile={profile}
         onFriendshipChanged={refreshPublicProfile}
       />
-      <Suspense fallback={<p className="text-sm text-ink-muted">Loading profile content...</p>}>
+      <Suspense fallback={<p className="text-sm text-ink-muted">{t("profile.loadingContent")}</p>}>
         <ProfileContent profile={profile} />
       </Suspense>
     </div>

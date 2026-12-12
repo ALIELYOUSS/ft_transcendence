@@ -2,6 +2,7 @@
 
 import { Compass, LoaderCircle } from "lucide-react";
 import { DiscoverPersonCard, type DiscoverUser } from "./DiscoverPersonCard";
+import { useT } from "@/lib/i18n/client";
 
 interface DiscoverPeopleGridProps {
   loading: boolean;
@@ -26,6 +27,7 @@ export function DiscoverPeopleGrid({
   onUnfriend,
   onOpenChat,
 }: DiscoverPeopleGridProps) {
+  const t = useT();
   if (loading) {
     return (
       <div className="flex justify-center py-16">
@@ -38,9 +40,9 @@ export function DiscoverPeopleGrid({
     return (
       <div className="rounded-2xl border border-gray-200 bg-white px-6 py-12 text-center shadow-2xs">
         <Compass className="mx-auto mb-3 h-9 w-9 text-gray-300" />
-        <h3 className="text-sm font-bold text-gray-900">No people found</h3>
+        <h3 className="text-sm font-bold text-gray-900">{t("discover.noPeople")}</h3>
         <p className="mt-1 text-xs text-gray-500">
-            Try adjusting your search or filters, or Try a different name or keyword.
+            {t("discover.noPeopleHint")}
         </p>
       </div>
     );

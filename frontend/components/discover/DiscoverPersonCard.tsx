@@ -3,6 +3,8 @@
 import { useState } from "react";
 import {MessageCircle, UserPlus, Users, X,Check,UserMinus,} from "lucide-react";
 import Link from "next/link";
+import { useT } from "@/lib/i18n/client";
+import { translateOr } from "@/lib/i18n/config";
 
 export interface DiscoverUser {
   id: string;
@@ -38,6 +40,7 @@ export function DiscoverPersonCard({
   onUnfriend,
   onOpenChat,
 }: DiscoverPersonCardProps) {
+  const t = useT();
   const isReceived = person.friendStatus === "PENDING_RECEIVED";
   const isFriend = person.friendStatus === "ACCEPTED";
   const [showFriendMenu, setShowFriendMenu] = useState(false);
@@ -60,17 +63,17 @@ export function DiscoverPersonCard({
 };
 
   const mainLabel = isFriend
-    ? "Friends"
+    ? t("people.friends")
     : isReceived
-      ? "Accept"
+      ? t("people.accept")
       : isSent
-        ? "Cancel"
-        : "Add friend";
+        ? t("common.cancel")
+        : t("discover.addFriend");
 
   const cancelStyle = isSent && !isReceived && !isFriend;
 
   const mainContent = isSending ? (
-    "Processing..."
+    t("people.processing")
   ) : (
     <>
       {isFriend || isReceived ? (
@@ -91,7 +94,7 @@ export function DiscoverPersonCard({
         <div className="flex min-w-0 items-start gap-3.5">
           <Link
             href={`/profile/${person.id}`}
-            aria-label={`View ${person.username}'s profile`}
+            aria-label={t("people.viewProfile", { name: person.username })}
             className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-active"
           >
             {person.avatarUrl ? (
@@ -125,12 +128,12 @@ export function DiscoverPersonCard({
               <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900">
                 <Users className="h-3 w-3 text-amber-600" />
                 <span>
-                  Shared interest:{" "}
+                  {t("discover.sharedInterest")}{" "}
                   <strong>
-                    {person.sharedInterests.slice(0, 2).join(", ")}
+                    {person.sharedInterests.slice(0, 2).map((name) => translateOr(t, `interests.items.${name}`, name)).join(", ")}
                   </strong>
                   {person.sharedInterestsCount > 2
-                    ? ` +${person.sharedInterestsCount - 2} more`
+                    ? ` ${t("discover.more", { count: person.sharedInterestsCount - 2 })}`
                     : ""}
                 </span>
               </div>
@@ -165,7 +168,7 @@ export function DiscoverPersonCard({
                   className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50"
                 >
                   <UserMinus className="h-4 w-4" />
-                  Unfriend
+                  {t("people.unfriend")}
                 </button>
               </div>
             )}
@@ -173,7 +176,7 @@ export function DiscoverPersonCard({
             <button
               type="button"
               onClick={() => onOpenChat(person)}
-              aria-label={`Chat with ${person.username}`}
+              aria-label={t("discover.chatWith", { name: person.username })}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700"
             >
               <MessageCircle className="h-4 w-4" />
@@ -203,7 +206,7 @@ export function DiscoverPersonCard({
                     : "bg-gray-100 text-gray-600"
                 }`}
               >
-                {interest}
+                {translateOr(t, `interests.items.${interest}`, interest)}
               </span>
             );
           })}
@@ -237,7 +240,7 @@ export function DiscoverPersonCard({
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50"
               >
                 <UserMinus className="h-4 w-4" />
-                Unfriend
+                {t("people.unfriend")}
               </button>
             </div>
           )}
@@ -245,7 +248,7 @@ export function DiscoverPersonCard({
           <button
             type="button"
             onClick={() => onOpenChat(person)}
-            aria-label={`Chat with ${person.username}`}
+            aria-label={t("discover.chatWith", { name: person.username })}
             className="rounded-xl border border-gray-200 bg-white p-2.5 text-gray-600 transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700"
           >
             <MessageCircle className="h-4 w-4" />

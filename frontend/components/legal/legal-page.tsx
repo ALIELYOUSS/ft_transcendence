@@ -1,4 +1,6 @@
 import Image from 'next/image';
+import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
+import { getT } from '@/lib/i18n/server';
 
 type LegalSection = {
   title: string;
@@ -11,23 +13,28 @@ type LegalPageProps = {
   sections: LegalSection[];
 };
 
-export function LegalPage({ title, intro, sections }: LegalPageProps) {
+export async function LegalPage({ title, intro, sections }: LegalPageProps) {
+  const t = await getT();
+
   return (
     <main className="min-h-screen bg-[var(--color-role-base)] px-6 py-10 text-[var(--color-role-black)] sm:px-10 sm:py-14">
       <div className="mx-auto max-w-3xl">
         <header className="mb-12 flex items-center justify-between gap-4">
           <a href="/auth/login" className="flex items-center gap-2 text-sm">
             <span className="h-7 w-7 overflow-hidden rounded-lg border border-[var(--color-role-border)] bg-[var(--color-role-black)]">
-              <Image src="/logo.png" alt="WeMeet logo" width={28} height={28} />
+              <Image src="/logo.png" alt={t('auth.logoAlt')} width={28} height={28} />
             </span>
             <span>WeMeet</span>
           </a>
-          <a
-            href="/auth/login"
-            className="text-sm text-[var(--color-role-subtext)] hover:text-[var(--color-role-black)]"
-          >
-            Back to sign in
-          </a>
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher />
+            <a
+              href="/auth/login"
+              className="text-sm text-[var(--color-role-subtext)] hover:text-[var(--color-role-black)]"
+            >
+              {t('legal.backToSignIn')}
+            </a>
+          </div>
         </header>
 
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-[var(--color-role-amber)]">
@@ -40,7 +47,7 @@ export function LegalPage({ title, intro, sections }: LegalPageProps) {
           {intro}
         </p>
         <p className="mt-3 text-xs text-[var(--color-role-subtext)]">
-          Last updated: October 2, 2026
+          {t('legal.lastUpdated')}
         </p>
 
         <div className="mt-12 space-y-9 border-t border-[var(--color-role-border)] pt-9">

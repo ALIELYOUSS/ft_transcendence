@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
+import { I18nProvider } from '@/lib/i18n/client';
+import { getLanguage, getT } from '@/lib/i18n/server';
 import './globals.css';
 import 'leaflet/dist/leaflet.css';
 
@@ -8,15 +10,22 @@ const inter = Inter({
   variable: '--font-inter',
 });
 
-export const metadata: Metadata = {
-  title: 'WeMeet',
-  description: 'Find people for real-life moments.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: 'WeMeet',
+    description: t('meta.description'),
+  };
+}
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const language = await getLanguage();
+
   return (
-    <html lang="en" className={inter.variable}>
-      <body className="font-sans">{children}</body>
+    <html lang={language} className={inter.variable}>
+      <body className="font-sans">
+        <I18nProvider language={language}>{children}</I18nProvider>
+      </body>
     </html>
   );
 }

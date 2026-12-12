@@ -5,6 +5,7 @@ import { CircleAlert } from "lucide-react"
 import { getMyBlogs, getUserBlogs, type BlogPost} from "@/lib/blogs"
 import { ProfileBlogViewer } from "./ProfileBlogViewer"
 import { useSearchParams } from 'next/navigation';
+import { useT } from "@/lib/i18n/client";
 
 type Props = {
   userId: string
@@ -20,6 +21,7 @@ export function ProfileBlogs(props: Props) {
 }
 
 function BlogList({userId, isOwner, author}: Props) {
+  const t = useT()
   const searchParams = useSearchParams()
   const [blogs, setBlogs] = useState<BlogPost[]>([])
   const [openIndex, setOpenIndex] = useState<number | null>(null)
@@ -75,7 +77,7 @@ function BlogList({userId, isOwner, author}: Props) {
   }
 
   if (loading)
-      return (<p className="text-sm text-ink-muted"> Loading Blogs.... </p>)
+      return (<p className="text-sm text-ink-muted"> {t("profile.loadingBlogs")} </p>)
   if (error)
   {
     return (<p role="alert" className="flex items-center gap-1.5 text-sm text-danger">
@@ -87,7 +89,7 @@ function BlogList({userId, isOwner, author}: Props) {
     <>
       {blogs.length === 0 ? (
         <p className="py-10 text-center text-sm text-ink-muted">
-        No blogs yet.</p>
+        {t("profile.noBlogs")}</p>
       ) : (
       <ul className="grid gap-3.5 md:grid-cols-2" aria-label="Blog posts">
         {blogs.map((post, index) => (
@@ -95,13 +97,13 @@ function BlogList({userId, isOwner, author}: Props) {
             <button
               type="button"
               onClick={() => setOpenIndex(index)}
-              aria-label={`Open blog post: ${post.title}`}
+              aria-label={t("profile.openBlog", { title: post.title })}
               className="flex h-full min-h-64 w-full flex-col rounded-2xl border border-line bg-white p-5 text-left shadow-[0_2px_8px_rgba(0,0,0,0.05)] transition hover:border-brand/50 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:p-6"
             >
               <div className="mb-5 flex items-start justify-between gap-4">
                 <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-gold">{post.category}</p>
                 <time dateTime={post.createdAt} className="shrink-0 text-xs text-subtle">
-                  {new Date(post.createdAt).toLocaleDateString("en-US", {month: "short", day: "numeric"})}
+                  {new Date(post.createdAt).toLocaleDateString(t("meta.locale"), {month: "short", day: "numeric"})}
                 </time>
               </div>
 

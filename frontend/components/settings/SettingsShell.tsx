@@ -7,11 +7,13 @@ import type { ReactNode } from "react"
 import { buttonStyles } from "@/components/ui/Button"
 import { SETTINGS_SECTIONS } from "@/lib/settings"
 import { logout } from "@/lib/auth"
+import { useT } from "@/lib/i18n/client"
 
 export function SettingsShell({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const current = SETTINGS_SECTIONS.find((s) => pathname.startsWith(`/settings/${s.slug}`)) ?? SETTINGS_SECTIONS[0]
   const router = useRouter()
+  const t = useT()
   async function signout() {
     await logout()
     router.replace("/auth/login")
@@ -21,20 +23,21 @@ export function SettingsShell({ children }: { children: ReactNode }) {
     <>
       <section className="flex items-center justify-between gap-5">
         <div>
-          <h1 className="text-[28px] font-semibold">{current.label}</h1>
+          <h1 className="text-[28px] font-semibold">{t(`settings.sections.${current.slug}.label`)}</h1>
         </div>
         <Link href="/profile" className={buttonStyles("outline")}>
           <ArrowUpRight className="size-4" aria-hidden />
-          <span className="hidden sm:inline">View profile</span>
+          <span className="hidden sm:inline">{t("settings.viewProfile")}</span>
         </Link>
       </section>
 
       <div className="grid items-start gap-7 lg:grid-cols-[216px_minmax(0,1fr)]">
         <aside className="flex flex-col gap-6">
-          <nav aria-label="Settings">
-            <p className="mb-1.5 text-[12px] font-semibold text-subtle">YOUR PREFERENCES</p>
+          <nav aria-label={t("nav.settings")}>
+            <p className="mb-1.5 text-[12px] font-semibold text-subtle">{t("settings.preferences")}</p>
             <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
-              {SETTINGS_SECTIONS.map(({ slug, label, icon: Icon }) => {
+              {SETTINGS_SECTIONS.map(({ slug, icon: Icon }) => {
+                const label = t(`settings.sections.${slug}.label`)
                 const active = slug === current.slug
                 return (
                   <Link
@@ -52,7 +55,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
             </div>
           </nav>
           <button type="button" onClick={signout} className="hidden items-center gap-2.5 px-3 text-[13px] text-danger lg:flex">
-            <LogOut className="size-4.5" aria-hidden /> Log Out
+            <LogOut className="size-4.5" aria-hidden /> {t("shell.logout")}
           </button>
         </aside>
         <div className="min-w-0">{children}</div>

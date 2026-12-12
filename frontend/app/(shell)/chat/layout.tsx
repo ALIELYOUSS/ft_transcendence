@@ -9,6 +9,7 @@ import { getSocket } from "../../../lib/socket";
 import { useNotifications } from "@/components/notifications/NotificationContext";
 import { apiFetch } from "@/lib/api";
 import { useToast } from "@/components/ui/Toast";
+import { useT } from "@/lib/i18n/client";
 
 function getUserId(payload: unknown): string | null {
   if (typeof payload === "string") return payload;
@@ -30,6 +31,7 @@ export default function ChatLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const t = useT();
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [messagesByChat, setMessagesByChat] = useState<
@@ -88,7 +90,7 @@ export default function ChatLayout({
             );
 
             if (!directResponse.ok) {
-              throw new Error("Could not open a direct chat with this user.");
+              throw new Error(t("chat.directFailed"));
             }
 
             const directChat: ChatSummary = await directResponse.json();
@@ -109,7 +111,7 @@ export default function ChatLayout({
             notify(
               err instanceof Error
                 ? err.message
-                : "Could not open a direct chat.",
+                : t("chat.directFailed"),
             );
           }
         }
@@ -117,7 +119,7 @@ export default function ChatLayout({
         setError(
           err instanceof Error
             ? err.message
-            : "Failed to load conversations."
+            : t("chat.loadConversationsFailed")
         );
       } finally {
         setIsLoading(false);

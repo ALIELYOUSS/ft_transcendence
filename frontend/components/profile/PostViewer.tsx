@@ -10,6 +10,7 @@ import { getPostImage, getPostLikes, setPostLike, getPostComments, createComment
 import { apiFetch, recognizeImage } from "@/lib/auth"
 import { Button } from "@/components/ui/Button"
 import { Comment } from "@/components/feed/comment"
+import { useT } from "@/lib/i18n/client"
 
 export type ViewerAuthor = { username: string; avatarUrl?: string | null }
 
@@ -37,6 +38,7 @@ const roundButton =
   "absolute z-20 flex size-10 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
 
 export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate, onDelete, onUpdate }: Props) {
+  const t = useT()
   const notify = useToast()
   const rootRef = useRef<HTMLDivElement>(null)
   const stackedMenuRef = useRef<HTMLDivElement>(null)
@@ -221,7 +223,7 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
       const imageResponse = await apiFetch(imageUrl)
 
       if (!imageResponse.ok) {
-        throw new Error("Could not load this image.")
+        throw new Error(t("feed.imageLoadFailed"))
       }
 
       const blob = await imageResponse.blob()
@@ -251,7 +253,7 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
         [imageUrl]:
           error instanceof Error
             ? error.message
-            : "Could not recognize this image. Please try again.",
+            : t("feed.recognizeRetry"),
       }))
     } finally {
       setAnalyzingImage(null)
@@ -294,7 +296,7 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
         <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author.username}</p>
         {isOwner && <div ref={menuRef} className="relative">
-          <button type="button" aria-label="More options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint focus-visible:outline-2 focus-visible:outline-brand">
+          <button type="button" aria-label={t("feed.moreOptions")} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint focus-visible:outline-2 focus-visible:outline-brand">
             <Ellipsis className="size-5" aria-hidden />
           </button>
           {menuOpen && (
@@ -356,14 +358,14 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
   async function handleUpdate() {
     if (saving || deleting) return
     const content = editedContent.trim()
-    if (!content && !imageUrl) { notify("A post must contain text or an image"); return }
+    if (!content && !imageUrl) { notify(t("profile.postEmpty")); return }
     if (content === (post.content ?? "")) { setEditing(false); return }
     setSaving(true)
     try {
       const result = await updatePost(post.id, content)
       onUpdate(post.id, result)
       setEditing(false)
-      notify("Post updated successfully")
+      notify(t("profile.postUpdated"))
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not update post")
     } finally { setSaving(false) }
@@ -374,7 +376,7 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
     setDeleting(true)
     try {
       await deletePost(post.id)
-      notify("Post deleted successfully")
+      notify(t("profile.postDeleted"))
       onDelete(post.id)
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not delete post")
@@ -394,22 +396,22 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      aria-label="Post viewer"
+      aria-label={t("profile.postViewer")}
       className={`fixed inset-0 z-40 outline-none transition-opacity duration-150 motion-reduce:transition-none ${shown ? "opacity-100" : "opacity-0"}`}
     >
       {/*blur*/}
       <div className="absolute inset-0 bg-black/35 backdrop-blur-[2px]" onClick={close} aria-hidden />
 
-      <button type="button" aria-label="Close" disabled={busy || confirmDelete} onClick={close} className={`${roundButton} top-4 right-4 bg-black/40 text-white hover:bg-black/60`}>
+      <button type="button" aria-label={t("common.close")} disabled={busy || confirmDelete} onClick={close} className={`${roundButton} top-4 right-4 bg-black/40 text-white hover:bg-black/60`}>
         <X className="size-5" aria-hidden />
       </button>
       {index > 0 && (
-        <button type="button" disabled={busy || editing || confirmDelete} aria-label="Previous post" onClick={() => go(index - 1)} className={`${roundButton} top-1/2 left-3 -translate-y-1/2 bg-white text-ink shadow-md hover:bg-canvas sm:left-6`}>
+        <button type="button" disabled={busy || editing || confirmDelete} aria-label={t("profile.previousPost")} onClick={() => go(index - 1)} className={`${roundButton} top-1/2 left-3 -translate-y-1/2 bg-white text-ink shadow-md hover:bg-canvas sm:left-6`}>
           <ChevronLeft className="size-5" aria-hidden />
         </button>
       )}
       {index < posts.length - 1 && (
-        <button type="button" disabled={busy || editing || confirmDelete} aria-label="Next post" onClick={() => go(index + 1)} className={`${roundButton} top-1/2 right-3 -translate-y-1/2 bg-white text-ink shadow-md hover:bg-canvas sm:right-6`}>
+        <button type="button" disabled={busy || editing || confirmDelete} aria-label={t("profile.nextPost")} onClick={() => go(index + 1)} className={`${roundButton} top-1/2 right-3 -translate-y-1/2 bg-white text-ink shadow-md hover:bg-canvas sm:right-6`}>
           <ChevronRight className="size-5" aria-hidden />
         </button>
       )}
@@ -432,7 +434,7 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
             >
               <Image
                 src={imageUrl}
-                alt="Post image"
+                alt={t("profile.postImage")}
                 fill
                 sizes="(min-width: 1024px) 65vw, 100vw"
                 priority
@@ -460,16 +462,16 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
                     {analyzingImage === imageUrl ? (
                       <>
                         <Loader2 className="size-4 animate-spin" />
-                        Analyzing image...
+                        {t("feed.analyzing")}
                       </>
                     ) : (
                       <>
                         <Sparkles className="size-4" />
                         {imageDescriptions[imageUrl]
                           ? visibleDescriptions[imageUrl]
-                            ? "Recognized"
-                            : "Show description"
-                          : "AI recognition"}
+                            ? t("feed.recognized")
+                            : t("feed.showDescription")
+                          : t("feed.aiRecognition")}
                       </>
                     )}
                   </button>
@@ -497,14 +499,14 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
                               onClick={() => handleHideDescription(imageUrl)}
                               className="text-xs text-gray-500 hover:text-gray-800"
                             >
-                              Hide
+                              {t("auth.hide")}
                             </button>
 
                             <button
                               type="button"
                               onClick={() => handleRemoveDescription(imageUrl)}
-                              aria-label="Remove AI description"
-                              title="Remove description"
+                              aria-label={t("feed.removeAiDescription")}
+                              title={t("feed.removeDescription")}
                               className="text-gray-400 transition hover:text-red-500"
                             >
                               <X className="size-4" />
@@ -531,9 +533,9 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 lg:min-h-30">
               {editing ? (
                 <div className="flex flex-col gap-3">
-                  <textarea value={editedContent} onChange={e => setEditedContent(e.target.value)} maxLength={2000} disabled={saving} aria-label="Edit post content" className="min-h-28 w-full rounded-lg border border-line bg-white p-3 text-sm outline-none focus:border-brand" />
+                  <textarea value={editedContent} onChange={e => setEditedContent(e.target.value)} maxLength={2000} disabled={saving} aria-label={t("profile.editContent")} className="min-h-28 w-full rounded-lg border border-line bg-white p-3 text-sm outline-none focus:border-brand" />
                   <div className="flex justify-end gap-3">
-                    <button type="button" disabled={saving} onClick={() => setEditing(false)} className="text-xs text-ink-muted">Cancel</button>
+                    <button type="button" disabled={saving} onClick={() => setEditing(false)} className="text-xs text-ink-muted">{t("common.cancel")}</button>
                     <button type="button" disabled={saving} onClick={handleUpdate} className="text-xs font-semibold text-gold disabled:opacity-40">{saving ? "Saving..." : "Save"}</button>
                   </div>
                 </div>
@@ -552,26 +554,26 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
                   />
                 ))}
               </div>
-              {commentsLoading && <p className="mt-4 text-center text-xs text-ink-muted">Loading comments...</p>}
+              {commentsLoading && <p className="mt-4 text-center text-xs text-ink-muted">{t("feed.loadingComments")}</p>}
               {commentsError && <p role="alert" className="mt-4 text-xs text-danger">{commentsError}</p>}
-              {!commentsLoading && !commentsError && comments.length === 0 && <p className="mt-6 text-center text-xs text-ink-muted">No comments yet. Start the conversation.</p>}
+              {!commentsLoading && !commentsError && comments.length === 0 && <p className="mt-6 text-center text-xs text-ink-muted">{t("profile.noComments")}</p>}
               {(commentsError || commentsPage < totalCommentsPages) && <button type="button" disabled={commentsLoading || commentSubmitting} onClick={loadMoreComments} className="mt-4 w-full text-center text-xs font-semibold text-gold disabled:opacity-40">{commentsError ? "Retry" : "Load more comments"}</button>}
             </div>
 
             <footer className="sticky bottom-0 z-10 shrink-0 border-t border-line bg-[#fffdf9]">
               <div className="flex items-center gap-3 px-4 pt-3">
-                <button type="button" aria-label={!likesReady ? "Refresh like status" : likes.isLiked ? "Unlike" : "Like"} aria-pressed={likes.isLiked} disabled={likesLoading || deleting} onClick={toggleLike} className="rounded focus-visible:outline-2 focus-visible:outline-brand">
+                <button type="button" aria-label={!likesReady ? t("profile.refreshLike") : likes.isLiked ? t("profile.unlike") : t("profile.like")} aria-pressed={likes.isLiked} disabled={likesLoading || deleting} onClick={toggleLike} className="rounded focus-visible:outline-2 focus-visible:outline-brand">
                   <Heart className={`size-6 ${likes.isLiked ? "fill-amber-400 text-amber-500" : ""}`} aria-hidden />
                 </button>
-                <button type="button" aria-label="Write a comment" onClick={() => inputRef.current?.focus()} className="rounded focus-visible:outline-2 focus-visible:outline-brand">
+                <button type="button" aria-label={t("profile.writeComment")} onClick={() => inputRef.current?.focus()} className="rounded focus-visible:outline-2 focus-visible:outline-brand">
                   <MessageCircle className="size-6" aria-hidden />
                 </button>
               </div>
-              <p className="px-4 pt-2 text-[13px] font-semibold">{likes.count.toLocaleString("en-US")} {likes.count === 1 ? "like" : "likes"}</p>
+              <p className="px-4 pt-2 text-[13px] font-semibold">{t(likes.count === 1 ? "feed.likeCount" : "feed.likesCount", { count: likes.count.toLocaleString(t("meta.locale")) })}</p>
               <form onSubmit={addComment} className="flex items-center gap-2 border-t border-line px-4 py-2">
                 <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={1000} disabled={commentSubmitting || deleting || commentsLoading} aria-label="Add a comment" placeholder="Add a comment..." className="min-w-0 flex-1 bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle" />
                 <Button type="submit" variant="primary" disabled={!draft.trim() || commentSubmitting || deleting || commentsLoading}>
-                  {commentSubmitting ? "Posting..." : "Post"}
+                  {commentSubmitting ? t("feed.posting") : t("feed.post")}
                 </Button>
               </form>
             </footer>
@@ -580,11 +582,11 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
       </div>
       {confirmDelete && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/40 p-4">
-          <div ref={confirmRef} tabIndex={-1} role="alertdialog" aria-modal="true" aria-label="Delete post?" className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl outline-none">
-            <h3 className="font-semibold text-ink">Delete post?</h3>
-            <p className="mt-2 text-sm text-ink-muted">This post will be permanently deleted.</p>
+          <div ref={confirmRef} tabIndex={-1} role="alertdialog" aria-modal="true" aria-label={t("feed.deleteTitle")} className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl outline-none">
+            <h3 className="font-semibold text-ink">{t("feed.deleteTitle")}</h3>
+            <p className="mt-2 text-sm text-ink-muted">{t("profile.postDeleteText")}</p>
             <div className="mt-5 flex justify-end gap-3">
-              <button type="button" disabled={deleting} onClick={() => { setConfirmDelete(false); rootRef.current?.focus() }} className="rounded-lg border border-line px-4 py-2 text-sm">Cancel</button>
+              <button type="button" disabled={deleting} onClick={() => { setConfirmDelete(false); rootRef.current?.focus() }} className="rounded-lg border border-line px-4 py-2 text-sm">{t("common.cancel")}</button>
               <button type="button" disabled={busy} onClick={handleDelete} className="rounded-lg bg-red-600 px-4 py-2 text-sm text-white disabled:opacity-40">{deleting ? "Deleting..." : "Delete"}</button>
             </div>
           </div>

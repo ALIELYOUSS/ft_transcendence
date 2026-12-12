@@ -8,8 +8,10 @@ import { DiscoverSearch } from "@/components/discover/DiscoverSearch";
 import { DiscoverFilters } from "@/components/discover/DiscoverFilters";
 import { DiscoverPeopleGrid } from "@/components/discover/DiscoverPeopleGrid";
 import type { DiscoverUser } from "@/components/discover/DiscoverPersonCard";
+import { useT } from "@/lib/i18n/client";
 
 export function Discover() {
+  const t = useT();
   const router = useRouter();
 
   const [users, setUsers] = useState<DiscoverUser[]>([]);
@@ -82,7 +84,7 @@ export function Discover() {
 
         if (!response.ok) {
           throw new Error(
-            "Failed to load Discover People (" + response.status + ")"
+            t("people.loadFailed")
           );
         }
 
@@ -160,7 +162,7 @@ export function Discover() {
         }
 
         throw new Error(
-          message || "Could not send request (" + response.status + ")"
+          message || t("discover.requestFailed")
         );
       }
 
@@ -174,7 +176,7 @@ export function Discover() {
       );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not send friend request."
+        err instanceof Error ? err.message : t("discover.requestFailed")
       );
     } finally {
       setSendingUserId(null);
@@ -198,7 +200,7 @@ export function Discover() {
         throw new Error(
           Array.isArray(data.message)
             ? data.message[0]
-            : data.message || "Could not cancel friend request."
+            : data.message || t("discover.cancelFailed")
         );
       }
 
@@ -210,7 +212,7 @@ export function Discover() {
       );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not cancel friend request."
+        err instanceof Error ? err.message : t("discover.cancelFailed")
       );
     } finally {
       setSendingUserId(null);
@@ -227,7 +229,7 @@ export function Discover() {
       const list = await apiFetch("/friends/requests/incoming");
 
       if (!list.ok) {
-        throw new Error("Could not load incoming requests.");
+        throw new Error(t("people.requestsLoadFailed"));
       }
 
       const incoming: { id: string; user: { id: string } }[] =
@@ -236,7 +238,7 @@ export function Discover() {
       const request = incoming.find((r) => r.user.id === userId);
 
       if (!request) {
-        throw new Error("Friend request not found.");
+        throw new Error(t("people.requestNotFound"));
       }
 
       const response = await apiFetch(
@@ -250,7 +252,7 @@ export function Discover() {
         throw new Error(
           Array.isArray(data.message)
             ? data.message[0]
-            : data.message || "Could not accept friend request."
+            : data.message || t("people.acceptFailed")
         );
       }
 
@@ -267,7 +269,7 @@ export function Discover() {
       setError(
         err instanceof Error
           ? err.message
-          : "Could not accept friend request."
+          : t("people.acceptFailed")
       );
     } finally {
       setSendingUserId(null);
@@ -291,7 +293,7 @@ export function Discover() {
         throw new Error(
           Array.isArray(data.message)
             ? data.message[0]
-            : data.message || "Could not remove friend."
+            : data.message || t("people.removeFailed")
         );
       }
 
@@ -308,7 +310,7 @@ export function Discover() {
       setSentRequests((prev) => prev.filter((id) => id !== userId));
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not remove friend."
+        err instanceof Error ? err.message : t("people.removeFailed")
       );
     } finally {
       setSendingUserId(null);
@@ -326,7 +328,7 @@ export function Discover() {
         <header className="mb-7 text-center">
           <div className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-600">
             <Compass className="h-3.5 w-3.5" />
-            <span>Community Radar</span>
+            <span>{t("discover.radar")}</span>
           </div>
 
           <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 sm:text-4xl">
@@ -334,7 +336,7 @@ export function Discover() {
           </h1>
 
           <p className="mx-auto mt-2 max-w-lg text-sm text-gray-500">
-            Connect with creators and community members who share your interests.
+            {t("discover.subtitle")}
           </p>
         </header>
 
@@ -352,7 +354,7 @@ export function Discover() {
           />
 
           <div className="flex items-center justify-end gap-2 text-xs text-gray-500">
-            <label htmlFor="discover-sort">Sort by</label>
+            <label htmlFor="discover-sort">{t("discover.sortBy")}</label>
             <select
               id="discover-sort"
               value={sort}
@@ -361,8 +363,8 @@ export function Discover() {
               }
               className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 outline-none focus:border-amber-400"
             >
-              <option value="relevance">Relevance</option>
-              <option value="username">Name (A-Z)</option>
+              <option value="relevance">{t("discover.relevance")}</option>
+              <option value="username">{t("discover.nameAZ")}</option>
             </select>
           </div>
         </section>
@@ -371,14 +373,13 @@ export function Discover() {
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="flex items-center gap-1.5 text-base font-bold text-gray-900">
-              <span>People who match your interests</span>
+              <span>{t("discover.matchTitle")}</span>
               <Sparkles className="h-4 w-4 text-amber-500" />
             </h2>
             <p className="text-xs text-gray-500">
               {userInterests.length > 0
-                ? "Based on your shared interests in " +
-                  userInterests.slice(0, 3).join(", ")
-                :"Discover community members who share your interests"}
+                ? t("discover.basedOn", { interests: userInterests.slice(0, 3).join(", ") })
+                : t("discover.sharedMembers")}
             </p>
           </div>
 
@@ -410,7 +411,7 @@ export function Discover() {
         {/* pagination */}
         {!loading && totalPages > 1 && (
           <nav
-            aria-label="Pagination"
+            aria-label={t("discover.pagination")}
             className="mt-6 flex items-center justify-center gap-3 text-sm"
           >
             <button
@@ -419,10 +420,10 @@ export function Discover() {
               disabled={page <= 1}
               className="rounded-xl border border-gray-200 bg-white px-4 py-1.5 font-semibold text-gray-700 transition hover:border-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Previous
+              {t("discover.previous")}
             </button>
             <span className="text-xs text-gray-500">
-              Page {page} of {totalPages} · {total} people
+              {t("discover.pagePeople", { page, totalPages, total })}
             </span>
             <button
               type="button"
@@ -430,7 +431,7 @@ export function Discover() {
               disabled={page >= totalPages}
               className="rounded-xl border border-gray-200 bg-white px-4 py-1.5 font-semibold text-gray-700 transition hover:border-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Next
+              {t("discover.next")}
             </button>
           </nav>
         )}

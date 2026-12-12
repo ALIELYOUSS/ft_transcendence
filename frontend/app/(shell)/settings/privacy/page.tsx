@@ -8,13 +8,15 @@ import { useToast } from "@/components/ui/Toast"
 import { apiFetch } from "@/lib/api"
 import { ChevronDown,CircleAlert } from "lucide-react"
 import { Button } from "@/components/ui/Button"
+import { useT } from "@/lib/i18n/client"
+import { tNow } from "@/lib/i18n/config"
  import { inputClass } from "@/components/ui/Field"
 
 
 const visibilityOptions = [
-  {value: "EVERYONE", label: "Everyone on WeMeet" },
-  {value: "FRIENDS", label: "Friends" },
-  {value: "PRIVATE", label: "Only me" },
+  {value: "EVERYONE", label: "settings.privacy.everyone" },
+  {value: "FRIENDS", label: "settings.privacy.friends" },
+  {value: "PRIVATE", label: "settings.privacy.onlyMe" },
 ] as const
 
 type Visibility = (typeof visibilityOptions)[number]["value"]
@@ -30,7 +32,7 @@ async function privacyReq(method: "GET" | "PATCH", settings?: PrivacySettings): 
   if (!response.ok)
   {
     const message = body?.message
-    const fallback = method === "GET" ? "Could not load privacy settings" : "Could not save privacy settings"
+    const fallback = method === "GET" ? tNow("settings.privacy.loadFailed") : tNow("settings.privacy.saveFailed")
     if (Array.isArray(message)) {
     throw new Error(message.filter((item) => typeof item === "string").join(", ") || fallback)
     }
@@ -39,7 +41,7 @@ async function privacyReq(method: "GET" | "PATCH", settings?: PrivacySettings): 
 
   if (!visibilityOptions.some((option) => option.value === body?.profileVisibility) ||
       typeof body?.showOnlineStatus !== "boolean") {
-        throw new Error("Invalid privacy settings response")
+        throw new Error(tNow("settings.privacy.invalidResponse"))
       }
   return {
     profileVisibility: body.profileVisibility,
@@ -48,6 +50,7 @@ async function privacyReq(method: "GET" | "PATCH", settings?: PrivacySettings): 
 }
 
 export default function PrivacySettings() {
+  const t = useT()
   const notify = useToast()
   const [settings, setSettings] = useState<PrivacySettings | null>(null)
   const [saving, setSaving] = useState(false)
@@ -73,7 +76,7 @@ export default function PrivacySettings() {
     try {
       const data = await privacyReq("PATCH", settings)
       setSettings(data)
-      notify("Privacy settings saved")
+      notify(t("settings.privacy.saved"))
     }
     catch(error) {
       notify(error instanceof Error ? error.message: "Could not save privacy settings") }
@@ -85,26 +88,26 @@ export default function PrivacySettings() {
   return (
     <SettingsCard section="privacy">
       <div>
-        <PreferenceRow title="Profile visibility" description="Choose who can see your posts and profile details.">
+        <PreferenceRow title={t("settings.privacy.visibility")} description={t("settings.privacy.visibilityText")}>
           <span className="relative flex items-center">
-          <select aria-label="Profile visibility" value={settings?.profileVisibility ?? ""} disabled={disabled} onChange={(event) => {
+          <select aria-label={t("settings.privacy.visibility")} value={settings?.profileVisibility ?? ""} disabled={disabled} onChange={(event) => {
             const profileVisibility = event.target.value as Visibility
             setSettings((current) => current ? { ...current, profileVisibility} : current)}}
             className={`${inputClass} h-10 appearance-none pr-10 bg-white text-ink`}>
-            {!settings && (<option value=""> {loadError ? "Unavailable" : "Loading..."}</option>)}
-            {visibilityOptions.map((option) => ( <option key={option.value} value={option.value}> {option.label}</option> ))}
+            {!settings && (<option value=""> {loadError ? t("people.unavailable") : t("common.loading")}</option>)}
+            {visibilityOptions.map((option) => ( <option key={option.value} value={option.value}>{t(option.label)}</option> ))}
           </select>
           <ChevronDown className="pointer-events-none absolute right-3 size-4 text-ink"  aria-hidden/>
           </span>
         </PreferenceRow>
 
-        <PreferenceRow title="Show my online status" description="Let people know when you’re around for a conversation.">
-          <Switch label="Show my online status" checked={settings?.showOnlineStatus ?? false} disabled={disabled} 
+        <PreferenceRow title={t("settings.privacy.onlineStatus")} description={t("settings.privacy.onlineStatusText")}>
+          <Switch label={t("settings.privacy.onlineStatus")} checked={settings?.showOnlineStatus ?? false} disabled={disabled} 
             onChange={(showOnlineStatus) => setSettings((current) => current ? {...current, showOnlineStatus } : current )} />
         </PreferenceRow>
         {loadError && (<p role="alert" className="mt-2 flex gap-1.5 text-sm text-danger"><CircleAlert className="size-4 shrink-0" aria-hidden/> {loadError} </p>)}
         <div className="mt-6"> <Button type="button" variant="primary" disabled={disabled} onClick={saveSettings} >
-            {saving ? "Saving..." : "Save changes"}
+            {saving ? t("feed.saving") : t("feed.saveChanges")}
         </Button>
           </div>
       </div>

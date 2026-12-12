@@ -7,9 +7,11 @@ import { useEffect, useRef, useState } from "react"
 import { LogOut } from "lucide-react"
 import { logout } from "@/lib/auth"
 import { type ProfileData, getMyProfile} from "@/lib/profile"
+import { useT } from "@/lib/i18n/client"
 
 export function AccountMenu() {
   const router = useRouter()
+  const t = useT()
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const [userLoading, setUserLoading] = useState(true)
@@ -25,7 +27,7 @@ export function AccountMenu() {
         if (active) setUser(profile)
       } catch (error) {
         if (active) {
-          setLoadError(error instanceof Error ? error.message : "Could not load account profile")}
+          setLoadError(error instanceof Error ? error.message : t("shell.profileLoadFailed"))}
       } finally {
         if (active)
           setUserLoading(false)
@@ -53,7 +55,7 @@ export function AccountMenu() {
 
   return (
     <div ref={menuRef} className="relative">
-      <button type="button" aria-label="Account menu" aria-expanded={open} onClick={() => setOpen((value) => !value)} className="flex size-10 items-center justify-center overflow-hidden rounded-full bg-active" >
+      <button type="button" aria-label={t("shell.accountMenu")} aria-expanded={open} onClick={() => setOpen((value) => !value)} className="flex size-10 items-center justify-center overflow-hidden rounded-full bg-active" >
         {user?.avatarUrl ? (
           <Image src={user.avatarUrl} alt={name} unoptimized width={40} height={40} className="size-full object-cover" />
         ) : (
@@ -85,16 +87,16 @@ export function AccountMenu() {
 
           <nav className="grid gap-1 p-2">
             <Link href="/profile" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
-              Profile
+              {t("nav.profile")}
             </Link>
             <Link href="/slot" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
-              Slots
+              {t("nav.slots")}
             </Link>
             <Link href="/chat" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
-              Messages
+              {t("nav.messages")}
             </Link>
             <Link href="/settings/profile" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm hover:bg-[#fff3b0]">
-              Settings
+              {t("nav.settings")}
             </Link>
           </nav>
           <div className="border-t border-line p-2">
@@ -106,7 +108,7 @@ export function AccountMenu() {
               className="flex w-full items-center gap-2 rounded-xl px-3 py-3 text-sm text-danger hover:bg-red-50">
 
             <LogOut className="size-4" />
-              Log Out
+              {t("shell.logout")}
             </button>
           </div>
         </div>

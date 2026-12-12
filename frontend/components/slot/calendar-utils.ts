@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { currentLanguage } from "@/lib/i18n/config";
 
 export type CalendarView = "week" | "agenda";
 export type MeetingCategory = string;
@@ -41,6 +42,7 @@ export const dateKey = (date: Date) => format(date, "yyyy-MM-dd");
 
 export function displayTime(time: string) {
   const [hours, minutes] = time.split(":").map(Number);
+  if (currentLanguage() !== "en") return `${pad(hours)}:${pad(minutes)}`;
   return `${pad(hours % 12 || 12)}:${pad(minutes)} ${hours < 12 ? "AM" : "PM"}`;
 }
 

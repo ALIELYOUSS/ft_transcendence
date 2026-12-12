@@ -11,7 +11,11 @@ type MonthCalendarViewProps = {
   onEventSelect: (event: CalendarEvent) => void;
 };
 
+import { useDateLocale, useT } from "@/lib/i18n/client";
+
 export function MonthCalendarView({ selectedDate, events, currentUserId, onEventSelect }: MonthCalendarViewProps) {
+  const t = useT();
+  const dateLocale = useDateLocale();
   const visibleStart = startOfWeek(startOfMonth(selectedDate));
   const visibleEnd = endOfWeek(endOfMonth(selectedDate));
   const days = eachDayOfInterval({ start: visibleStart, end: visibleEnd });
@@ -22,7 +26,7 @@ export function MonthCalendarView({ selectedDate, events, currentUserId, onEvent
         <div className="grid grid-cols-7 border-b border-[#e8ebf2] bg-[#f7f8fc]">
           {days.slice(0, 7).map((day) => (
             <div key={format(day, "EEEE")} className="py-2 text-center text-[9px] font-bold uppercase tracking-wide text-[#82899a]">
-              {format(day, "EEE")}
+              {format(day, "EEE", { locale: dateLocale })}
             </div>
           ))}
         </div>
@@ -60,8 +64,8 @@ export function MonthCalendarView({ selectedDate, events, currentUserId, onEvent
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 pt-3 text-[10px] font-medium text-[#687187]">
-        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#efb92d]" />Your hosted slots</span>
-        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#293044]" />Friends&apos; slots</span>
+        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#efb92d]" />{t("slot.calendar.legendMine")}</span>
+        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#293044]" />{t("slot.calendar.legendFriends")}</span>
       </div>
     </div>
   );

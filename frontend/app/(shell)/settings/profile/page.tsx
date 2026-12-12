@@ -9,6 +9,7 @@ import { InterestPicker } from "@/components/signup/interest-picker"
 import { CircleAlert } from "lucide-react"
 import { apiUpload } from "@/lib/upload"
 import { getMyProfile, updateMyProfile, type ProfileData } from "@/lib/profile"
+import { useT } from "@/lib/i18n/client"
 
 type AvatarRes = { fileUrl: string }
 
@@ -28,6 +29,7 @@ const MAX_AVATAR_BYTES = 5 * 1024 * 1024
 const profileFields = ["firstname", "lastname", "username", "bio", "location", "website",] as const
 
 export default function ProfileSettings() {
+  const t = useT()
   const notify = useToast()
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -49,7 +51,7 @@ export default function ProfileSettings() {
         setProfile(data)
         setForm(toForm(data))}
         catch (error) {
-          setLoadError(error instanceof Error ? error.message : "Could not load profile settings")
+          setLoadError(error instanceof Error ? error.message : t("settings.profile.loadFailed"))
         }
         finally { setLoading(false) }
     }
@@ -67,13 +69,13 @@ export default function ProfileSettings() {
       return
 
     if (!["image/jpeg", "image/png"].includes(file.type))
-      return notify("Choose a JPG or PNG image.")
+      return notify(t("settings.profile.chooseImage"))
 
     if (file.size === 0)
-      return notify("photo is empty")
+      return notify(t("settings.profile.photoEmpty"))
 
     if (file.size > MAX_AVATAR_BYTES)
-      return notify("photo is over 5 MB.")
+      return notify(t("settings.profile.photoTooBig"))
 
     setUploading(true)
     try{
@@ -84,13 +86,13 @@ export default function ProfileSettings() {
       const result = await apiUpload<AvatarRes>("/uploads/image", formData)
 
       if (typeof result?.fileUrl !== "string" || !result.fileUrl)
-        throw new Error("invalide avatar response")
+        throw new Error(t("settings.profile.invalidAvatar"))
       setProfile((previous) => previous ? {...previous, avatarUrl: result.fileUrl} : previous,)
 
-      notify("Profile photo updated")
+      notify(t("settings.profile.photoUpdated"))
     }
     catch (error){
-      notify(error instanceof Error ? error.message : "Could not update profile photo")
+      notify(error instanceof Error ? error.message : t("settings.profile.photoFailed"))
     }
     finally{setUploading(false)}
   }
@@ -123,22 +125,21 @@ export default function ProfileSettings() {
         setProfile(data)
         setForm(toForm(data))
 
-        notify("profile settings saved")
+        notify(t("settings.profile.saved"))
       }
       catch (error) {
-        setFormError(error instanceof Error ? error.message : "Could not save profile settings")
+        setFormError(error instanceof Error ? error.message : t("settings.profile.saveFailed"))
       }
       finally { setSaving(false) }
   }
 
   if (loading){
-    return (<SettingsCard section="profile"> <p className="text-sm text-ink-muted">
-        Loading profile settings</p></SettingsCard>)}
+    return (<SettingsCard section="profile"> <p className="text-sm text-ink-muted">{t("settings.profile.loading")}</p></SettingsCard>)}
 
   if (!profile || !form) {
     return (<SettingsCard section="profile"><p className="flex items-center gap-1.5 text-sm text-danger" role="alert">
         <CircleAlert className="size-4 shrink-0" aria-hidden />
-        {loadError || "Could not load profile settings"}
+        {loadError || t("settings.profile.loadFailed")}
       </p></SettingsCard>)
   }
 
@@ -159,28 +160,28 @@ export default function ProfileSettings() {
         </div>
         <div className="min-w-47 flex-1">
           <p className="text-[18px] font-bold">{form.username}</p>
-          <p className="mt-0.5 text-[13px] text-ink-muted">A familiar face makes the first hello easier.</p>
-          <p className="mt-0.5 text-[12px] font-bold text-subtle">JPG or PNG · Up to 5 MB</p>
+          <p className="mt-0.5 text-[13px] text-ink-muted">{t("settings.profile.photoHint")}</p>
+          <p className="mt-0.5 text-[12px] font-bold text-subtle">{t("settings.profile.photoFormat")}</p>
         </div>
-        <input ref={fileInput} type="file" accept="image/png,image/jpeg" className="sr-only" onChange={onPhoto} disabled={busy} aria-label="Upload profile photo" />
-        <Button type="button" disabled={busy} onClick={() => fileInput.current?.click()}> {uploading ? "Uploading..." : "change photo"} </Button>
+        <input ref={fileInput} type="file" accept="image/png,image/jpeg" className="sr-only" onChange={onPhoto} disabled={busy} aria-label={t("settings.profile.upload")} />
+        <Button type="button" disabled={busy} onClick={() => fileInput.current?.click()}> {uploading ? t("settings.profile.uploading") : t("settings.profile.changePhoto")} </Button>
       </div>
       
 
       <form onSubmit={saveProfile} noValidate>
         <fieldset disabled={busy} className="min-w-0">
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <Field label="First Name"><input value={form.firstname} onChange={update("firstname")} maxLength={30} className={`${inputClass} h-10`} /></Field>
-         <Field label="Last Name"><input value={form.lastname} onChange={update("lastname")} maxLength={30} className={`${inputClass} h-10`} /></Field>
-        <Field label="Username">
+        <Field label={t("settings.profile.firstName")}><input value={form.firstname} onChange={update("firstname")} maxLength={30} className={`${inputClass} h-10`} /></Field>
+         <Field label={t("settings.profile.lastName")}><input value={form.lastname} onChange={update("lastname")} maxLength={30} className={`${inputClass} h-10`} /></Field>
+        <Field label={t("signup.username")}>
           <span className="relative flex items-center">
             <span className="pointer-events-none absolute left-3 text-[13px] text-ink-muted">@</span>
             <input value={form.username} onChange={update("username")} minLength={5} maxLength={20} className={`${inputClass} h-10 pl-6.5`} />
           </span>
         </Field>
-        <Field label="Bio" wide><textarea value={form.bio} onChange={update("bio")} rows={2} maxLength={80} className={`${inputClass} resize-y py-2.5`} /></Field>
-        <Field label="Location"><input value={form.location} maxLength={50} onChange={update("location")} className={`${inputClass} h-10`} /></Field>
-        <Field label="Website"><input value={form.website} maxLength={50} onChange={update("website")} className={`${inputClass} h-10`} /></Field>
+        <Field label={t("settings.profile.bio")} wide><textarea value={form.bio} onChange={update("bio")} rows={2} maxLength={80} className={`${inputClass} resize-y py-2.5`} /></Field>
+        <Field label={t("settings.profile.location")}><input value={form.location} maxLength={50} onChange={update("location")} className={`${inputClass} h-10`} /></Field>
+        <Field label={t("settings.profile.website")}><input value={form.website} maxLength={50} onChange={update("website")} className={`${inputClass} h-10`} /></Field>
       </div>
         <div className="mt-6">
             <InterestPicker value={form.interests} onChange={(interests) => setForm((previous) => previous ? {...previous, interests} : previous,)} />
@@ -191,7 +192,7 @@ export default function ProfileSettings() {
         <CircleAlert className="size-4 shrink-0" aria-hidden/>{formError}</p> )}
 
       <div className="mt-5 flex gap-2.5">
-          <Button type="submit" variant="primary" disabled={busy} > {saving ? "Saving..." : "Save changes"} </Button>
+          <Button type="submit" variant="primary" disabled={busy} > {saving ? t("feed.saving") : t("feed.saveChanges")} </Button>
       </div>
       </form>
     </SettingsCard>

@@ -13,6 +13,7 @@ import {
   pad,
 } from "./calendar-utils";
 import type { CalendarEvent } from "./calendar-utils";
+import { useDateLocale, useT } from "@/lib/i18n/client";
 
 type WeekCalendarViewProps = {
   days: Date[];
@@ -78,6 +79,8 @@ function positionOverlappingEvents(events: CalendarEvent[]): PositionedEvent[] {
 }
 
 export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount, onEventSelect }: WeekCalendarViewProps) {
+  const t = useT();
+  const dateLocale = useDateLocale();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, index) => FIRST_HOUR + index);
   const halfHourSlots = Array.from({ length: hours.length * 2 }, (_, index) => {
@@ -95,7 +98,7 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
 
   return (
     <div className="mx-auto w-full max-w-6xl px-3 py-3 sm:px-5">
-      <div ref={scrollContainerRef} tabIndex={0} aria-label="Weekly calendar time grid" className="max-h-[min(70vh,860px)] overflow-auto rounded-xl border border-[#e4e7ef] bg-white shadow-[0_6px_22px_rgba(37,42,55,0.06)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#efb92d]">
+      <div ref={scrollContainerRef} tabIndex={0} aria-label={t("slot.calendar.grid")} className="max-h-[min(70vh,860px)] overflow-auto rounded-xl border border-[#e4e7ef] bg-white shadow-[0_6px_22px_rgba(37,42,55,0.06)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#efb92d]">
       <div className="min-w-[760px]">
         <div className="sticky top-0 z-30 grid grid-cols-[58px_repeat(7,minmax(0,1fr))] border-b border-[#e5e8f0] bg-[#f5f6fb] shadow-[0_2px_5px_rgba(37,42,55,0.06)]">
           <div className="bg-[#f5f6fb]" />
@@ -103,7 +106,7 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
             const isToday = dateKey(day) === dateKey(new Date());
             return (
               <div key={dateKey(day)} className={`border-l border-[#e5e8f0] py-2 text-center ${isToday ? "bg-[#fff2cc]" : "bg-[#f5f6fb]"}`}>
-                <div className="text-[9px] font-bold uppercase text-[#667087]">{format(day, "EEE")}</div>
+                <div className="text-[9px] font-bold uppercase text-[#667087]">{format(day, "EEE", { locale: dateLocale })}</div>
                 <div className={`mx-auto mt-1 grid size-7 place-items-center rounded-full text-xs font-bold ${isToday ? "bg-[#efb92d] text-[#282313]" : "text-[#343b4b]"}`}>{format(day, "dd")}</div>
               </div>
             );
@@ -154,7 +157,7 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
                       key={event.id}
                       type="button"
                       onClick={() => onEventSelect(event)}
-                      aria-label={`${event.title}, ${displayTime(event.start)} to ${displayTime(event.end)}`}
+                      aria-label={t("slot.calendar.eventLabel", { title: event.title, start: displayTime(event.start), end: displayTime(event.end) })}
                       title={`${event.title} · ${displayTime(event.start)} - ${displayTime(event.end)}`}
                       style={{
                         top,
@@ -176,8 +179,8 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
       </div>
     </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-2 pt-3 text-[10px] font-medium text-[#687187]">
-        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#efb92d]" />Hosted by you</span>
-        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#293044]" />Friends&apos; slots</span>
+        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#efb92d]" />{t("slot.calendar.legendYou")}</span>
+        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#293044]" />{t("slot.calendar.legendFriends")}</span>
       </div>
     </div>
   );

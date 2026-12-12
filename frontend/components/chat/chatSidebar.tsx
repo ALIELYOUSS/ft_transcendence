@@ -4,6 +4,8 @@ import { CHATBOT_ID } from "./chatTypes";
 import Image from "next/image";
 import { useState } from "react";
 import { useChat } from "./ChatContext";
+import { useT } from "@/lib/i18n/client";
+import { currentLocale } from "@/lib/i18n/config";
 
 type ChatSidebarProps = {
   selectedChat: string | null;
@@ -27,11 +29,11 @@ const formatMessageTime = (date: string | null) => {
     messageDate.getFullYear() === today.getFullYear();
 
   return isToday
-    ? messageDate.toLocaleTimeString([], {
+    ? messageDate.toLocaleTimeString(currentLocale(), {
         hour: "2-digit",
         minute: "2-digit",
       })
-    : messageDate.toLocaleDateString([], {
+    : messageDate.toLocaleDateString(currentLocale(), {
         month: "short",
         day: "numeric",
       });
@@ -44,6 +46,7 @@ const ChatSidebar = ({
   error,
   unreadByChat,
 }: ChatSidebarProps) => {
+  const t = useT();
   const [activeFilter, setActiveFilter] = useState("All");
 
   const { chats, deletedChats } = useChat();
@@ -81,11 +84,11 @@ const ChatSidebar = ({
     >
       <header className="flex h-[88px] shrink-0 flex-col justify-center gap-1 border-b border-gray-200 px-4">
         <h2 className="text-2xl font-bold text-[#0b0e12]">
-          Messages
+          {t("nav.messages")}
         </h2>
 
         <p className="text-sm text-gray-500">
-          {activeConversationsCount} active conversations
+          {t("chat.activeCount", { count: activeConversationsCount })}
         </p>
       </header>
 
@@ -101,7 +104,7 @@ const ChatSidebar = ({
                 : "bg-gray-100 text-gray-600 hover:bg-gray-200"
             }`}
           >
-            {filter}
+            {t(`chat.filter.${filter.toLowerCase()}`)}
           </button>
         ))}
       </div>
@@ -119,7 +122,7 @@ const ChatSidebar = ({
           <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 border-[#f8b50e]">
             <Image
               src="/Bot-avatar.png"
-              alt="WeMeet Assistant"
+              alt={t("chatbot.name")}
               width={44}
               height={44}
               className="h-full w-full object-cover"
@@ -128,11 +131,11 @@ const ChatSidebar = ({
 
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-semibold text-white">
-              WeMeet AI
+              {t("chatbot.title")}
             </h3>
 
             <p className="truncate text-xs text-gray-400">
-              Your personal WeMeet sidekick
+              {t("chatbot.tagline")}
             </p>
           </div>
 
@@ -191,8 +194,8 @@ const ChatSidebar = ({
                     <div className="mt-1 flex items-center justify-between gap-2">
                       <p className="truncate text-xs text-gray-500">
                         {chat.lastMessage
-                          ? chat.lastMessage.content?.trim() || "Sent an attachment"
-                          : "No messages yet"}
+                          ? chat.lastMessage.content?.trim() || t("chat.sentAttachment")
+                          : t("chat.noMessages")}
                       </p>
                     </div>
                   </div>
@@ -202,7 +205,7 @@ const ChatSidebar = ({
 
             {filteredChats.length === 0 && (
               <p className="py-8 text-center text-sm text-gray-400">
-                No conversations found.
+                {t("chat.noConversations")}
               </p>
             )}
           </>

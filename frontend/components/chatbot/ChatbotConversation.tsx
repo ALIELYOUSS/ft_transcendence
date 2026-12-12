@@ -8,6 +8,7 @@ import SlotRecommendationCard, {
   type RecommendedSlot,
 } from "./SlotRecommendationCard";
 import { apiFetch } from "@/lib/api";
+import { useT } from "@/lib/i18n/client";
 
 type Message = {
   id: number;
@@ -22,6 +23,7 @@ const STORAGE_KEY = "sidekick-messages";
 const CONVERSATION_STORAGE_KEY = "sidekick-conversation-id";
 
 export default function ChatbotConversation() {
+  const t = useT();
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -349,11 +351,11 @@ export default function ChatbotConversation() {
       });
 
       if (!response.ok) {
-        throw new Error(`Server error: ${response.status}`);
+        throw new Error(t("chatbot.serverError", { status: response.status }));
       }
 
       if (!response.body) {
-        throw new Error("The server did not return a response stream.");
+        throw new Error(t("chatbot.noStream"));
       }
 
       const reader = response.body.getReader();
@@ -388,7 +390,7 @@ export default function ChatbotConversation() {
       const errorMessage =
         error instanceof Error
           ? error.message
-          : "Something went wrong. Please try again.";
+          : t("common.error");
 
       pendingTextRef.current = "";
       pendingSlotsRef.current = null;
@@ -424,7 +426,7 @@ export default function ChatbotConversation() {
         <button
           onClick={goBackToChats}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-700 transition hover:bg-gray-100 md:hidden"
-          aria-label="Back to conversations"
+          aria-label={t("chat.back")}
         >
           <ArrowLeft size={20} />
         </button>
@@ -432,7 +434,7 @@ export default function ChatbotConversation() {
         <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 border-[#f8b50e]">
           <Image
             src="/Bot-avatar.png"
-            alt="WeMeet Assistant"
+            alt={t("chatbot.name")}
             width={44}
             height={44}
             className="h-full w-full object-cover"
@@ -441,11 +443,11 @@ export default function ChatbotConversation() {
 
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-semibold text-black">
-            WeMeet AI
+            {t("chatbot.title")}
           </h3>
 
           <p className="truncate text-xs text-gray-400">
-            Your personal WeMeet sidekick
+            {t("chatbot.tagline")}
           </p>
         </div>
       </header>
@@ -457,14 +459,14 @@ export default function ChatbotConversation() {
         >
           {!isMessagesLoaded ? (
             <div className="flex h-full items-center justify-center text-sm text-gray-400">
-              Loading conversation...
+              {t("chatbot.loading")}
             </div>
           ) : messages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center">
               <div className="mb-4 rounded-full bg-[#f8b50e]/10 p-5">
                 <Image
                   src="/Bot-avatar.png"
-                  alt="WeMeet Assistant"
+                  alt={t("chatbot.name")}
                   width={80}
                   height={80}
                   className="h-20 w-20 rounded-full object-cover"
@@ -472,17 +474,11 @@ export default function ChatbotConversation() {
               </div>
 
               <h2 className="text-xl font-semibold text-[#0b0e12]">
-                Your next great connection starts here!
+                {t("chatbot.emptyTitle")}
               </h2>
 
               <p className="mt-2 max-w-md px-4 text-sm leading-relaxed text-gray-500">
-                Not sure what to do or how to bring people together?
-                I'm WeMeet Sidekick, your friendly companion for all
-                things social! Whether you need ideas for your next
-                meetup, tips for connecting with new people, advice
-                on organizing activities, or recommendations for meetups
-                that match your interests, I'm here to help. Let's make
-                every meetup a little more memorable! 💛
+                {t("chatbot.emptyText")}
               </p>
             </div>
           ) : (
@@ -498,7 +494,7 @@ export default function ChatbotConversation() {
                     <div className="mr-2 mt-1 h-8 w-8 shrink-0 overflow-hidden rounded-full">
                       <Image
                         src="/Bot-avatar.png"
-                        alt="WeMeet Assistant"
+                        alt={t("chatbot.name")}
                         width={32}
                         height={32}
                         className="h-full w-full object-cover"
@@ -515,7 +511,7 @@ export default function ChatbotConversation() {
                       }`}
                     >
                       {msg.content ||
-                        (isBusy && msg.role === "model" ? "Thinking..." : "")}
+                        (isBusy && msg.role === "model" ? t("chatbot.thinking") : "")}
                     </div>
 
                     {msg.role === "model" &&
@@ -555,7 +551,7 @@ export default function ChatbotConversation() {
                   handleSendMessage();
                 }
               }}
-              placeholder="Ask me..."
+              placeholder={t("chatbot.placeholder")}
               rows={1}
               disabled={isBusy || !isMessagesLoaded}
               className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-3 py-3 text-sm text-gray-800 outline-none placeholder:text-gray-400 disabled:opacity-60"
@@ -565,7 +561,7 @@ export default function ChatbotConversation() {
               type="submit"
               disabled={!message.trim() || isBusy || !isMessagesLoaded}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f8b50e] text-[#0b0e12] transition hover:bg-[#e5a500] disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Send message"
+              aria-label={t("chat.send")}
             >
               <Send size={19} />
             </button>

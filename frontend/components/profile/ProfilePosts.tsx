@@ -4,6 +4,7 @@ import Image from "next/image"
 import { useEffect, useState } from "react"
 import { PostViewer, type ViewerAuthor} from "./PostViewer"
 import { getPostImage, type ApiPost} from '@/lib/posts'
+import { useT } from "@/lib/i18n/client"
 
 
 type Props = {
@@ -14,6 +15,7 @@ type Props = {
 }
 
 export function ProfilePosts({ posts, display, author, isOwner }: Props) {
+  const t = useT()
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const [visiblePosts, setVisiblePosts] = useState(posts)
 
@@ -46,19 +48,19 @@ export function ProfilePosts({ posts, display, author, isOwner }: Props) {
   }
 
   if (visiblePosts.length === 0) 
-      return <p className="py-12 text-center text-sm text-ink-muted">No posts yet.</p>
+      return <p className="py-12 text-center text-sm text-ink-muted">{t("profile.noPosts")}</p>
 
   return (
     <>
       <ul className={`grid gap-3.5 ${display === "grid" ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-1"}`}>
         {visiblePosts.map((post, index) => {
           const imageUrl = getPostImage(post)
-          const description = post.content || "Profile post"
+          const description = post.content || t("profile.post")
           return (
             <li key={post.id}>
             <button
               type="button"
-              aria-label={`Open post ${index + 1}: ${description}`}
+              aria-label={t("profile.openPost", { number: index + 1, alt: description })}
               onClick={() => setOpenIndex(index)}
               className={`relative block w-full overflow-hidden rounded-2xl bg-gray-100 
                 ${display === "grid" ? "aspect-square" : "aspect-video"} 

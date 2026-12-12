@@ -11,8 +11,10 @@ import {
   saveCalendarSlot,
 } from "@/components/slot/calendar-api";
 import type { CalendarEvent } from "@/components/slot/calendar-utils";
+import { useT } from "@/lib/i18n/client";
 
 export default function MapPage() {
+  const t = useT();
   const [selectedSlot, setSelectedSlot] = useState<MapSlot | null>(null);
   const [slotDraft, setSlotDraft] = useState<CalendarEvent | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -30,7 +32,7 @@ export default function MapPage() {
       setSelectedSlot(null);
     } catch (saveError) {
       setEditError(
-        saveError instanceof Error ? saveError.message : "Could not save slot."
+        saveError instanceof Error ? saveError.message : t("slot.errors.saveFailed")
       );
     } finally {
       setIsSaving(false);
@@ -50,7 +52,7 @@ export default function MapPage() {
       setEditError(
         deleteError instanceof Error
           ? deleteError.message
-          : "Could not delete slot."
+          : t("slot.errors.deleteFailed")
       );
     } finally {
       setIsSaving(false);

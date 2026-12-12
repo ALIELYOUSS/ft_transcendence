@@ -9,6 +9,7 @@ import { Send, FileUp, ArrowLeft, MoreVertical, Users, MessageSquareOff, LogOut,
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { useToast } from "@/components/ui/Toast";
+import { useT } from "@/lib/i18n/client";
 
 type ChatConversationProps = {
   chatId: string;
@@ -33,6 +34,7 @@ function getInitials(username: string) {
 }
 
 export default function ChatConversation({ chatId }: ChatConversationProps) {
+  const t = useT();
   const router = useRouter();
   const notify = useToast();
 
@@ -156,7 +158,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
     const remaining = 10 - selectedFiles.length;
 
     if (validFiles.length > remaining) {
-      notify("You can attach a maximum of 10 files per message.");
+      notify(t("chat.maxFiles"));
     }
 
     setSelectedFiles((previous) => [
@@ -191,7 +193,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
         });
 
         if (!response.ok) {
-          throw new Error("Failed to load messages.");
+          throw new Error(t("chat.loadFailed"));
         }
 
         const data: MessagesResponse = await response.json();
@@ -227,7 +229,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
           notify(
             err instanceof Error
               ? err.message
-              : "Failed to load messages."
+              : t("chat.loadFailed")
           );
         }
       } finally {
@@ -268,7 +270,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       );
 
       if (!response.ok) {
-        throw new Error("Failed to load older messages.");
+        throw new Error(t("chat.loadOlderFailed"));
       }
 
       const data: MessagesResponse = await response.json();
@@ -313,7 +315,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       notify(
         err instanceof Error
           ? err.message
-          : "Failed to load older messages."
+          : t("chat.loadOlderFailed")
       );
     } finally {
       loadingOlderRef.current = false;
@@ -362,7 +364,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       const errorMessage =
         typeof payload === "string"
           ? payload
-          : payload?.message ?? "A chat error occurred.";
+          : payload?.message ?? t("chat.socketError");
 
       const uploadedIds = pendingAttachmentIdsRef.current;
       pendingAttachmentIdsRef.current = [];
@@ -379,7 +381,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
     };
 
     const handleConnectError = () => {
-      notify("Unable to connect to chat. Please check your connection.");
+      notify(t("chat.connectFailed"));
       setIsSending(false);
     };
 
@@ -441,7 +443,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
 
   const handleGoToSlot = () => {
     if (!currentChat.slotId) {
-      notify("The associated slot could not be found.");
+      notify(t("chat.slotNotFound"));
       return;
     }
 
@@ -464,7 +466,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
     const socket = getSocket();
 
     if (!socket.connected) {
-      notify("Not connected to chat. Please try again.");
+      notify(t("chat.notConnected"));
       return;
     }
 
@@ -498,7 +500,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
           const data = await response.json().catch(() => null);
 
           throw new Error(
-            data?.message || `Failed to upload ${file.name}.`
+            data?.message || t("chat.uploadFailed", { name: file.name })
           );
         }
 
@@ -532,7 +534,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       notify(
         err instanceof Error
           ? err.message
-          : "Failed to send message. Please try again."
+          : t("chat.sendFailed")
       );
       setIsSending(false);
     }
@@ -547,7 +549,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
 
       if (!response.ok) {
         const error = await response.json().catch(() => null);
-        throw new Error(error?.message || "Failed to delete chat.");
+        throw new Error(error?.message || t("chat.deleteFailed"));
       }
 
       if (currentChat.isActive) {
@@ -576,7 +578,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       notify(
         error instanceof Error
           ? error.message
-          : "Something went wrong while deleting the chat."
+          : t("chat.deleteError")
       );
     }
   };
@@ -587,7 +589,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
         <button
           onClick={goBackToChats}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-700 transition hover:bg-gray-100 md:hidden"
-          aria-label="Back to conversations"
+          aria-label={t("chat.back")}
         >
           <ArrowLeft size={20} />
         </button>
@@ -601,7 +603,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                   `/profile/${encodeURIComponent(otherParticipant.id)}`
                 )
               }
-              aria-label={`View ${otherParticipant.username}'s profile`}
+              aria-label={t("people.viewProfile", { name: otherParticipant.username })}
               className="size-full overflow-hidden rounded-full border border-gray-200 bg-[#f8b50e]/15"
             >
               {otherParticipant.avatarUrl ? (
@@ -636,7 +638,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
           <button
             onClick={() => setShowSettings((prev) => !prev)}
             className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
-            aria-label="Chat settings"
+            aria-label={t("chat.settings")}
           >
             <MoreVertical size={22} />
           </button>
@@ -652,7 +654,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                   className="flex w-full items-center gap-3 px-4 py-3 text-sm text-gray-700 transition hover:bg-gray-50"
                 >
                   <Users size={18} />
-                  See all participants
+                  {t("chat.seeParticipants")}
                 </button>
               )}
 
@@ -664,7 +666,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                 className="flex w-full items-center gap-3 px-4 py-3 text-sm text-red-600 transition hover:bg-red-50"
               >
                 <MessageSquareOff size={18} />
-                {currentChat.slotId === null ? "Clear chat" : "Delete chat"}
+                {currentChat.slotId === null ? t("chat.clearChat") : t("chat.deleteChat")}
               </button>
 
               {currentChat.slotId !== null && (
@@ -678,7 +680,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                     className="flex w-full items-center gap-3 px-4 py-3 text-sm text-red-600 transition hover:bg-red-50"
                   >
                     <LogOut size={18} />
-                    Leave chat
+                    {t("chat.leaveChat")}
                   </button>
                 </>
               )}
@@ -698,12 +700,12 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       >
         {isLoadingMessages ? (
           <div className="flex h-full items-center justify-center">
-            <p className="text-sm text-gray-400">Loading messages...</p>
+            <p className="text-sm text-gray-400">{t("chat.loadingMessages")}</p>
           </div>
         ) : messages.length === 0 ? (
           <div className="flex min-h-full items-center justify-center">
             <p className="text-sm text-gray-400">
-              No messages yet. Start the conversation!
+              {t("chat.emptyConversation")}
             </p>
           </div>
         ) : (
@@ -723,8 +725,8 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
               );
 
               const username = isOwnMessage
-                ? "You"
-                : sender?.username ?? "Unknown user";
+                ? t("chat.you")
+                : sender?.username ?? t("chat.unknownUser");
 
               return (
                 <div
@@ -742,7 +744,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                           `/profile/${encodeURIComponent(sender.id)}`
                         )
                       }
-                      aria-label={`View ${username}'s profile`}
+                      aria-label={t("people.viewProfile", { name: username })}
                       className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-gray-200 bg-[#f8b50e]/20"
                     >
                       {sender?.avatarUrl ? (
@@ -798,7 +800,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                                 );
                               }}
                               className="block cursor-zoom-in text-left"
-                              aria-label={`Preview ${attachment.originalName}`}
+                              aria-label={t("chat.previewFile", { name: attachment.originalName })}
                             >
                               <img
                                 src={`/api/uploads/${attachment.id}/download?inline=1`}
@@ -827,7 +829,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                           isOwnMessage ? "text-right" : "text-left"
                         }`}
                       >
-                        {new Date(message.createdAt).toLocaleTimeString([], {
+                        {new Date(message.createdAt).toLocaleTimeString(t("meta.locale"), {
                           hour: "2-digit",
                           minute: "2-digit",
                         })}
@@ -843,7 +845,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                           `/profile/${encodeURIComponent(currentChat.currentUserId)}`
                         )
                       }
-                      aria-label="View your profile"
+                      aria-label={t("chat.viewYourProfile")}
                       className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-gray-200 bg-active"
                     >
                       {currentChat.participants.find(
@@ -857,7 +859,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                                 participant.id === currentChat.currentUserId
                             )!.avatarUrl!
                           }
-                          alt="Your profile"
+                          alt={t("chat.yourProfile")}
                           className="h-full w-full object-cover"
                         />
                       ) : (
@@ -866,7 +868,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                             currentChat.participants.find(
                               (participant) =>
                                 participant.id === currentChat.currentUserId
-                            )?.username ?? "You"
+                            )?.username ?? t("chat.you")
                           )}
                         </div>
                       )}
@@ -882,11 +884,11 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
       {isClosed ? (
         <div className="flex shrink-0 flex-col items-center justify-center px-4 py-6 md:px-8">
           <p className="mt-1 text-xs text-gray-500">
-            This chat is closed
+            {t("chat.closed")}
           </p>
 
           <p className="mt-1 text-center text-xs text-gray-500">
-            You can still view previous messages, but sending new messages is disabled.
+            {t("chat.closedText")}
           </p>
         </div>
       ) : (
@@ -915,7 +917,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                     onClick={() => removeSelectedFile(index)}
                     disabled={isSending}
                     className="shrink-0 text-gray-500 hover:text-red-500"
-                    aria-label={`Remove ${file.name}`}
+                    aria-label={t("chat.removeFile", { name: file.name })}
                   >
                     <X size={15} />
                   </button>
@@ -929,8 +931,8 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
               <div className="mb-2 flex items-center justify-between gap-2 text-xs text-gray-600">
                 <span className="min-w-0 truncate">
                   {uploadProgress.completed === uploadProgress.total
-                    ? "Sending message..."
-                    : `Uploading ${uploadProgress.completed + 1} of ${uploadProgress.total}`}
+                    ? t("chat.sending")
+                    : t("chat.uploading", { current: uploadProgress.completed + 1, total: uploadProgress.total })}
                   {" · "}
                   {uploadProgress.currentFileName}
                 </span>
@@ -971,7 +973,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
               onClick={() => fileInputRef.current?.click()}
               disabled={isSending}
               className="flex h-11 w-8 shrink-0 items-center justify-center rounded-xl text-gray-600 hover:bg-gray-200 disabled:opacity-40"
-              aria-label="Attach files"
+              aria-label={t("chat.attach")}
             >
               <FileUp size={19} />
             </button>
@@ -985,7 +987,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                   e.currentTarget.form?.requestSubmit();
                 }
               }}
-              placeholder="Write a message..."
+              placeholder={t("chat.placeholder")}
               rows={1}
               maxLength={2000}
               disabled={isSending}
@@ -998,7 +1000,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                 (!newMessage.trim() && selectedFiles.length === 0) || isSending
               }
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f8b50e] text-[#0b0e12] transition hover:bg-[#e5a500] disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Send message"
+              aria-label={t("chat.send")}
             >
               <Send size={19} />
             </button>
@@ -1018,7 +1020,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
             <div className="mb-5 flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-semibold text-[#0b0e12]">
-                  Participants
+                  {t("chat.participants")}
                 </h2>
 
                 <p className="text-sm text-gray-500">
@@ -1029,7 +1031,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
               <button
                 onClick={() => setShowParticipants(false)}
                 className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-                aria-label="Close participants"
+                aria-label={t("chat.closeParticipants")}
               >
                 <X size={20} />
               </button>
@@ -1048,7 +1050,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                         `/profile/${encodeURIComponent(participant.id)}`
                       )
                     }
-                    aria-label={`View ${participant.username}'s profile`}
+                    aria-label={t("people.viewProfile", { name: participant.username })}
                     className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-gray-200 bg-[#f8b50e]/15"
                   >
                     {participant.avatarUrl ? (
@@ -1077,7 +1079,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                       />
 
                       <span className="text-xs text-gray-500">
-                        {participant.isOnline ? "Online" : "Offline"}
+                        {participant.isOnline ? t("chat.online") : t("chat.offline")}
                       </span>
                     </div>
                   </div>
@@ -1098,13 +1100,13 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
             onClick={(e) => e.stopPropagation()}
           >
             <h2 className="text-lg font-semibold text-[#0b0e12]">
-              {isClosed ? "This chat is already closed" : "Leave this chat?"}
+              {isClosed ? t("chat.alreadyClosed") : t("chat.leaveTitle")}
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-gray-500">
               {isClosed
-                ? "This chat is already closed. Do you want to delete this conversation?"
-                : "This chat is linked to a meetup slot. To leave this conversation, you must leave the associated slot first."}
+                ? t("chat.alreadyClosedText")
+                : t("chat.leaveText")}
             </p>
 
             <div className="mt-6 flex justify-end gap-3">
@@ -1112,7 +1114,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                 onClick={() => setShowLeaveMessage(false)}
                 className="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
               >
-                Cancel
+                {t("common.cancel")}
               </button>
 
               {isClosed ? (
@@ -1120,14 +1122,14 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                   onClick={handleDeleteChat}
                   className="rounded-xl bg-red-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-600"
                 >
-                  Delete chat
+                  {t("chat.deleteChat")}
                 </button>
               ) : (
                 <button
                   onClick={handleGoToSlot}
                   className="rounded-xl bg-[#f8b50e] px-4 py-2.5 text-sm font-semibold text-[#0b0e12] transition hover:bg-[#e5a500]"
                 >
-                  Go to slot
+                  {t("chat.goToSlot")}
                 </button>
               )}
             </div>
@@ -1146,14 +1148,14 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
           >
             <h2 className="text-lg font-semibold text-[#0b0e12]">
               {isClosed
-                ? "Delete this conversation?"
-                : "Clear this conversation?"}
+                ? t("chat.deleteTitle")
+                : t("chat.clearTitle")}
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-gray-500">
               {isClosed
-                ? "Are you sure you want to delete this conversation? This action cannot be undone."
-                : "Are you sure you want to clear this conversation? This action cannot be undone."}
+                ? t("chat.deleteText")
+                : t("chat.clearText")}
             </p>
 
             <div className="mt-6 flex justify-end gap-3">
@@ -1161,14 +1163,14 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                 onClick={() => setShowDeleteChatConfirmation(false)}
                 className="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
               >
-                Cancel
+                {t("common.cancel")}
               </button>
 
               <button
                 onClick={handleDeleteChat}
                 className="rounded-xl bg-red-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-600"
               >
-                {isClosed ? "Delete chat" : "Clear messages"}
+                {isClosed ? t("chat.deleteChat") : t("chat.clearMessages")}
               </button>
             </div>
           </div>
@@ -1181,20 +1183,20 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
           onClick={() => setPreviewImage(null)}
           role="dialog"
           aria-modal="true"
-          aria-label="Image preview"
+          aria-label={t("chat.imagePreview")}
         >
           <button
             type="button"
             onClick={() => setPreviewImage(null)}
             className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-3xl leading-none text-white transition hover:bg-black/60"
-            aria-label="Close image preview"
+            aria-label={t("chat.closePreview")}
           >
             <X size={24} />
           </button>
 
           <img
             src={previewImage}
-            alt="Chat attachment preview"
+            alt={t("chat.attachmentPreview")}
             className="max-h-[90vh] max-w-[90vw] rounded-lg object-contain"
             onClick={(e) => e.stopPropagation()}
           />
