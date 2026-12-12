@@ -1,7 +1,12 @@
 "use client";
 
-import { memo, useEffect, useMemo, useState } from "react";
-import { divIcon, type DivIcon, type LeafletEventHandlerFnMap } from "leaflet";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import {
+  divIcon,
+  type DivIcon,
+  type LeafletEventHandlerFnMap,
+  type Map as LeafletMapInstance,
+} from "leaflet";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import { apiFetch } from "../../lib/api";
 import type { MapSlot } from "./Map";
@@ -43,6 +48,33 @@ function escapeHtmlAttribute(value: string) {
   });
 }
 
+function spreadOverlappingSlots(slots: MapSlot[]): MapSlot[] {
+  const groups = new Map<string, MapSlot[]>();
+  for (const slot of slots) {
+    const key = `${slot.location.x.toFixed(6)},${slot.location.y.toFixed(6)}`;
+    const group = groups.get(key) ?? [];
+    group.push(slot);
+    groups.set(key, group);
+  }
+
+  return [...groups.values()].flatMap((group) => {
+    if (group.length < 2) return group;
+
+    const radius = Math.max(48, (group.length * 64) / (2 * Math.PI));
+    const rotation = Math.random() * 2 * Math.PI;
+    return group.map((slot, index) => {
+      const angle = rotation + (2 * Math.PI * index) / group.length;
+      return {
+        ...slot,
+        markerOffset: {
+          x: Math.cos(angle) * radius,
+          y: Math.sin(angle) * radius,
+        },
+      };
+    });
+  });
+}
+
 function FitSlotsInView({ positions }: { positions: [number, number][] }) {
   const map = useMap();
 
@@ -67,6 +99,7 @@ const LeafletMap = memo(function LeafletMap({ onSlotSelect }: MapProps) {
   const t = useT();
   const [slots, setSlots] = useState<MapSlot[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const mapRef = useRef<LeafletMapInstance | null>(null);
 
   const positions = useMemo(
     () =>
@@ -80,14 +113,16 @@ const LeafletMap = memo(function LeafletMap({ onSlotSelect }: MapProps) {
       new Map(
         slots.map((slot): [string, DivIcon] => {
           const markerClass = slot.isMine ? "" : " profile-pin-other";
+          const offsetX = slot.markerOffset?.x ?? 0;
+          const offsetY = slot.markerOffset?.y ?? 0;
           return [
             slot.id,
             divIcon({
               className: "custom-profile-marker",
               html: `<div class="profile-pin${markerClass}"><img src="${escapeHtmlAttribute(slot.profileImageUrl)}" alt="" /></div>`,
               iconSize: [52, 52],
-              iconAnchor: [26, 52],
-              popupAnchor: [0, -52],
+              iconAnchor: [26 - offsetX, 52 - offsetY],
+              popupAnchor: [offsetX, offsetY - 52],
             }),
           ];
         }),
@@ -100,7 +135,16 @@ const LeafletMap = memo(function LeafletMap({ onSlotSelect }: MapProps) {
         slots.map(
           (slot): [string, LeafletEventHandlerFnMap] => [
             slot.id,
-            { click: () => onSlotSelect(slot) },
+            {
+              click: () => {
+                onSlotSelect(slot);
+                mapRef.current?.flyTo(
+                  [slot.location.y, slot.location.x],
+                  17,
+                  { duration: 1.5 },
+                );
+              },
+            },
           ],
         ),
       ),
@@ -127,6 +171,7 @@ const LeafletMap = memo(function LeafletMap({ onSlotSelect }: MapProps) {
 
         if (!active) return;
         setSlots(
+          spreadOverlappingSlots(
           data.slots
             .filter(
               (slot) =>
@@ -138,6 +183,7 @@ const LeafletMap = memo(function LeafletMap({ onSlotSelect }: MapProps) {
               isMine: slot.hostId === data.currentUserId,
               profileImageUrl: slot.profileImageUrl ?? DEFAULT_PROFILE_IMAGE_URL,
             })),
+          ),
         );
         setError(null);
       })
@@ -167,6 +213,7 @@ const LeafletMap = memo(function LeafletMap({ onSlotSelect }: MapProps) {
         </p>
       )}
       <MapContainer
+        ref={mapRef}
         center={[33.5731, -7.5898]}
         zoom={6}
         scrollWheelZoom
