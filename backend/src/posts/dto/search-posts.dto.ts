@@ -4,8 +4,6 @@ import {
 } from 'class-validator';
 
 export class SearchPostsDto {
-  @IsOptional() @IsString() @MaxLength(100)
-  q?: string;
 
   @IsOptional()
   @IsString()

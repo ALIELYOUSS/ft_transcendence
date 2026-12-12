@@ -212,12 +212,6 @@ export class PostsService {
         },
       ],
       ...(query.tag && { tags: { has: query.tag } }),
-      ...(query.q && {
-        OR: [
-          { content: { contains: query.q, mode: 'insensitive' } },
-          { caption: { contains: query.q, mode: 'insensitive' } },
-        ],
-      }),
       ...((query.from || query.to) && {
         createdAt: {
           ...(query.from && { gte: new Date(query.from) }),
