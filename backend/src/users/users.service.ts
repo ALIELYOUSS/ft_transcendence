@@ -72,7 +72,6 @@ export class UsersService {
     ...(q && {
       OR: [
         { username: { contains: q, mode: 'insensitive' } },
-        { bio: { contains: q, mode: 'insensitive' } },
       ],
     }),
   };

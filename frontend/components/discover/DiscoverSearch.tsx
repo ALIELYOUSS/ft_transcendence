@@ -19,7 +19,7 @@ export function DiscoverSearch({
           type="text"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search by name or bio..."
+          placeholder="Search by name ..."
           className="w-full bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400"
         />
         {search && (
