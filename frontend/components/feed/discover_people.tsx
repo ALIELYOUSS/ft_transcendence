@@ -301,7 +301,7 @@ export const DiscoverPeople: React.FC = () => {
                 </Link>
                 <Link
                   href={`/profile/${user.id}`}
-                  className="mb-2 w-full truncate text-center text-[11px] font-bold text-gray-900 hover:underline"
+                  className="mb-2 w-full truncate text-center text-[0.6875rem] font-bold text-gray-900 hover:underline"
                 >
                   @{user.username}
                 </Link>
@@ -321,7 +321,7 @@ export const DiscoverPeople: React.FC = () => {
                   }
                 }}
                 disabled={isSending}
-                className={`flex w-full items-center justify-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-bold shadow-2xs transition disabled:cursor-not-allowed ${
+                className={`flex w-full items-center justify-center gap-1 rounded-xl border px-2.5 py-1 text-[0.6875rem] font-bold shadow-2xs transition disabled:cursor-not-allowed ${
                   canAdd
                     ? "border-[var(--color-role-border)] bg-white text-gray-800 hover:bg-[var(--color-role-amber-soft)] hover:text-amber-700"
                     : canAccept
@@ -359,7 +359,7 @@ export const DiscoverPeople: React.FC = () => {
                       setOpenFriendMenu(null);
                       handleUnfriend(user.id);
                     }}
-                    className="mt-1 flex w-full items-center justify-center gap-1 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-100"
+                    className="mt-1 flex w-full items-center justify-center gap-1 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-[0.6875rem] font-bold text-red-700 hover:bg-red-100"
                   >
                     {t("people.unfriend")}
                   </button>

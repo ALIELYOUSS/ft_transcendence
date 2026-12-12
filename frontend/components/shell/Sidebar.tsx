@@ -59,7 +59,7 @@ export function AppSidebar() {
         <Icon className="size-5" aria-hidden />
 
         {hasUnreadMessages && (
-          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#f8b50e] px-1 text-[10px] font-bold text-[#0b0e12]">
+          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#f8b50e] px-1 text-[0.625rem] font-bold text-[#0b0e12]">
             {unreadChatCount > 99 ? "99+" : unreadChatCount}
           </span>
         )}

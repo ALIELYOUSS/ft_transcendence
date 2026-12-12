@@ -231,7 +231,7 @@ export function XoPanel() {
         </span>
         <div className="min-w-0">
           <h2 id="xo-title" className="text-sm font-semibold">{t("xo.title")}</h2>
-          <p className="text-[11px] text-[#767d8d]">{t("xo.subtitle")}</p>
+          <p className="text-[0.6875rem] text-[#767d8d]">{t("xo.subtitle")}</p>
         </div>
       </div>
 
@@ -406,7 +406,7 @@ export function XoPanel() {
                         }
                       />
                       {mate.username}
-                      {mate.busy && <span className="text-[10px] text-[#767d8d]">{t("xo.inGame")}</span>}
+                      {mate.busy && <span className="text-[0.625rem] text-[#767d8d]">{t("xo.inGame")}</span>}
                     </label>
                   );
                 })}

@@ -29,7 +29,7 @@ export function InterestPicker({ value, onChange }: InterestPickerProps) {
             {t('signup.circleText')}
           </p>
         </div>
-        <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--color-role-amber)]/20 px-2 py-1 text-[11px] text-black">
+        <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--color-role-amber)]/20 px-2 py-1 text-[0.6875rem] text-black">
           {t('signup.selected', { count: value.length })}
         </span>
       </div>

@@ -159,9 +159,9 @@ export default function ProfileSettings() {
           </div>
         </div>
         <div className="min-w-47 flex-1">
-          <p className="text-[18px] font-bold">{form.username}</p>
-          <p className="mt-0.5 text-[13px] text-ink-muted">{t("settings.profile.photoHint")}</p>
-          <p className="mt-0.5 text-[12px] font-bold text-subtle">{t("settings.profile.photoFormat")}</p>
+          <p className="text-[1.125rem] font-bold">{form.username}</p>
+          <p className="mt-0.5 text-[0.8125rem] text-ink-muted">{t("settings.profile.photoHint")}</p>
+          <p className="mt-0.5 text-[0.75rem] font-bold text-subtle">{t("settings.profile.photoFormat")}</p>
         </div>
         <input ref={fileInput} type="file" accept="image/png,image/jpeg" className="sr-only" onChange={onPhoto} disabled={busy} aria-label={t("settings.profile.upload")} />
         <Button type="button" disabled={busy} onClick={() => fileInput.current?.click()}> {uploading ? t("settings.profile.uploading") : t("settings.profile.changePhoto")} </Button>
@@ -175,7 +175,7 @@ export default function ProfileSettings() {
          <Field label={t("settings.profile.lastName")}><input value={form.lastname} onChange={update("lastname")} maxLength={30} className={`${inputClass} h-10`} /></Field>
         <Field label={t("signup.username")}>
           <span className="relative flex items-center">
-            <span className="pointer-events-none absolute left-3 text-[13px] text-ink-muted">@</span>
+            <span className="pointer-events-none absolute left-3 text-[0.8125rem] text-ink-muted">@</span>
             <input value={form.username} onChange={update("username")} minLength={5} maxLength={20} className={`${inputClass} h-10 pl-6.5`} />
           </span>
         </Field>

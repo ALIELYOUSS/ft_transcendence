@@ -238,8 +238,8 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
         </div>
 
         <div className="min-w-64 flex-1">
-          <h1 className="flex items-center gap-1.5 text-[28px] leading-tight font-semibold">{name}</h1>
-          <p className="text-[20px] text-ink-muted font-bold">@{profile.username}</p>
+          <h1 className="flex items-center gap-1.5 text-[1.75rem] leading-tight font-semibold">{name}</h1>
+          <p className="text-[1.25rem] text-ink-muted font-bold">@{profile.username}</p>
 
           {detailedProfile && (
             <ul className="mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-1">
@@ -280,7 +280,7 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
 
           {detailedProfile && (
             <div className="mt-5">
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">{t("profile.interests")}</p>
+              <p className="mb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-gold">{t("profile.interests")}</p>
               <div className="flex flex-wrap gap-2">
                 {interests.map((interest) => (
                   <span key={interest} className="rounded-full border border-brand/40 bg-[#fff8df] px-3 py-1.5 text-xs font-medium text-[#6f5100]">

@@ -139,7 +139,7 @@ const ChatSidebar = ({
             </p>
           </div>
 
-          <span className="rounded-full bg-[#f8b50e]/20 px-2 py-1 text-[10px] font-semibold text-[#f8b50e]">
+          <span className="rounded-full bg-[#f8b50e]/20 px-2 py-1 text-[0.625rem] font-semibold text-[#f8b50e]">
             AI
           </span>
         </button>
@@ -184,7 +184,7 @@ const ChatSidebar = ({
                         </span>
 
                         {unreadCount > 0 && (
-                          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#f8b50e] px-1.5 text-[10px] font-bold text-[#0b0e12]">
+                          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#f8b50e] px-1.5 text-[0.625rem] font-bold text-[#0b0e12]">
                             {unreadCount > 99 ? "99+" : unreadCount}
                           </span>
                         )}

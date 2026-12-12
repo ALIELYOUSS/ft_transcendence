@@ -29,7 +29,7 @@ export function LeftPanel() {
         </div>
 
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-[var(--color-role-amber)]">
+          <p className="text-[0.625rem] font-medium uppercase tracking-[0.2em] text-[var(--color-role-amber)]">
             {t('auth.panelEyebrow')}
           </p>
           <h1 className="mt-3 text-4xl font-medium tracking-tight xl:text-5xl">

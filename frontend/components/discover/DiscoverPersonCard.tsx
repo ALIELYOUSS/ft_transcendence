@@ -125,7 +125,7 @@ export function DiscoverPersonCard({
             </div>
 
             {person.sharedInterests.length > 0 && (
-              <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900">
+              <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-[0.6875rem] font-medium text-amber-900">
                 <Users className="h-3 w-3 text-amber-600" />
                 <span>
                   {t("discover.sharedInterest")}{" "}
@@ -200,7 +200,7 @@ export function DiscoverPersonCard({
             return (
               <span
                 key={interest}
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                className={`rounded-full px-2.5 py-0.5 text-[0.6875rem] font-medium ${
                   isShared
                     ? "bg-amber-100/80 text-amber-900"
                     : "bg-gray-100 text-gray-600"

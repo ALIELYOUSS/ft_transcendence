@@ -260,7 +260,7 @@ export const BlogCard: React.FC<BlogCardProps> = ({ post, isOwner, onDelete}) =>
           <span className="text-sm font-bold uppercase tracking-[0.12em] text-amber-700">{post.category}</span>
         </div>
         <h2 className="text-2xl font-semibold leading-tight text-gray-900 break-words">{post.title}</h2>
-        <p className="mt-4 whitespace-pre-wrap break-words text-[15px] leading-7 text-gray-700">{post.body}</p>
+        <p className="mt-4 whitespace-pre-wrap break-words text-[0.9375rem] leading-7 text-gray-700">{post.body}</p>
       </div>
 
       <div className="flex items-center gap-5 px-4 pt-2">

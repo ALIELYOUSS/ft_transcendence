@@ -127,7 +127,7 @@ export function BookingDialog({
     <>
         <div className="mb-4 flex min-w-0 items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <p className="mb-1 text-[9px] font-bold uppercase tracking-wide text-[#a87300]">
+            <p className="mb-1 text-[0.5625rem] font-bold uppercase tracking-wide text-[#a87300]">
               {isMine ? t("slot.booking.yours") : t("slot.booking.joinFriend")}
             </p>
             <h2
@@ -197,7 +197,7 @@ export function BookingDialog({
             <div className="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-md border border-[#ece5dc] px-3 py-2.5">
               <div className="min-w-0">
                 <p className="text-xs font-semibold">{t("slot.booking.attendees")}</p>
-                <p className="mt-0.5 break-words text-[10px] text-[#767d8d]">
+                <p className="mt-0.5 break-words text-[0.625rem] text-[#767d8d]">
                   {t("slot.booking.capacityInfo")}
                 </p>
               </div>

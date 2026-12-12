@@ -251,7 +251,7 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
       <article className="flex h-[calc(100dvh-2rem)] max-h-[760px] w-full max-w-280 flex-col overflow-hidden rounded-xl bg-[#fffdf9] shadow-2xl md:h-[min(88dvh,760px)] md:min-h-105 md:grid md:grid-cols-[55%_45%] md:grid-rows-[auto_minmax(0,1fr)]">
         <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-line bg-[#fffdf9] px-4 py-3 md:static md:col-start-2 md:row-start-1 md:border-l">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
+            <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[0.6875rem]" />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-ink">{author.username}</p>
               <time dateTime={post.createdAt} className="mt-1 block text-xs text-subtle">
@@ -269,7 +269,7 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
                   type="button"
                   role="menuitem"
                   onClick={() => { setMenuOpen(false); setConfirmDelete(true) }}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-danger hover:bg-red-50"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-[0.8125rem] text-danger hover:bg-red-50"
                 >
                   <Trash2 className="size-4" aria-hidden /> Delete blog
                 </button>
@@ -282,7 +282,7 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
           <div className="mb-6">
             <p className="text-sm font-bold uppercase tracking-[0.12em] text-gold">{post.category}</p>
           </div>
-          <h2 className="max-w-xl break-words text-2xl leading-tight font-semibold text-ink sm:text-[38px]">{post.title}</h2>
+          <h2 className="max-w-xl break-words text-2xl leading-tight font-semibold text-ink sm:text-[2.375rem]">{post.title}</h2>
           <p className="mt-5 max-w-xl whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-7 text-ink-muted sm:text-base">{post.body}</p>
         </section>
 
@@ -357,14 +357,14 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
               </button> 
             </div>
             
-              <p className="px-4 pt-2 text-[13px] font-semibold">
+              <p className="px-4 pt-2 text-[0.8125rem] font-semibold">
                 {t(likes?.count === 1 ? "feed.likeCount" : "feed.likesCount", { count: (likes?.count ?? 0).toLocaleString(t("meta.locale")) })}
               </p>
 
             <form onSubmit={submitComment} className="flex items-center gap-2 border-t border-line px-4 py-2">
               <input ref={inputRef} value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} maxLength={1000} aria-label={t("profile.addComment")} placeholder="Add a comment..."
                 disabled={commentsLoading || commentSubmitting || deleting}
-                className="min-w-0 flex-1 bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle"/>
+                className="min-w-0 flex-1 bg-transparent py-2 text-[0.8125rem] outline-none placeholder:text-subtle"/>
               <Button
                 type="submit"
                 variant="primary"

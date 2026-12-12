@@ -326,7 +326,7 @@ export function Discover() {
       <div className="mx-auto w-full max-w-4xl">
         {/* Header */}
         <header className="mb-7 text-center">
-          <div className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-600">
+          <div className="mb-2 inline-flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wider text-amber-600">
             <Compass className="h-3.5 w-3.5" />
             <span>{t("discover.radar")}</span>
           </div>

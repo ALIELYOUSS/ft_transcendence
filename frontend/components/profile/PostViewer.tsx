@@ -293,7 +293,7 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
 
     return (
       <header className={`sticky top-0 z-10 shrink-0 items-center gap-3 border-b border-line bg-[#fffdf9] px-4 py-3 ${visibility}`}>
-        <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
+        <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[0.6875rem]" />
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author.username}</p>
         {isOwner && <div ref={menuRef} className="relative">
           <button type="button" aria-label={t("feed.moreOptions")} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)} className="flex size-8 items-center justify-center rounded-full hover:bg-tint focus-visible:outline-2 focus-visible:outline-brand">
@@ -301,10 +301,10 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
           </button>
           {menuOpen && (
             <div role="menu" className="absolute top-full right-0 z-10 mt-1 w-44 rounded-xl border border-line bg-white py-1 shadow-lg">
-              <button type="button" role="menuitem" onClick={() => { setEditedContent(post.content ?? ""); setEditing(true); setMenuOpen(false) }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[#fff3b0] focus-visible:bg-tint focus-visible:outline-none">
+              <button type="button" role="menuitem" onClick={() => { setEditedContent(post.content ?? ""); setEditing(true); setMenuOpen(false) }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[0.8125rem] hover:bg-[#fff3b0] focus-visible:bg-tint focus-visible:outline-none">
                 <Pencil className="size-4" aria-hidden /> Edit post
               </button>
-              <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setConfirmDelete(true) }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-danger hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none">
+              <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setConfirmDelete(true) }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[0.8125rem] text-danger hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none">
                 <Trash2 className="size-4" aria-hidden /> Delete post
               </button>
             </div>
@@ -569,9 +569,9 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
                   <MessageCircle className="size-6" aria-hidden />
                 </button>
               </div>
-              <p className="px-4 pt-2 text-[13px] font-semibold">{t(likes.count === 1 ? "feed.likeCount" : "feed.likesCount", { count: likes.count.toLocaleString(t("meta.locale")) })}</p>
+              <p className="px-4 pt-2 text-[0.8125rem] font-semibold">{t(likes.count === 1 ? "feed.likeCount" : "feed.likesCount", { count: likes.count.toLocaleString(t("meta.locale")) })}</p>
               <form onSubmit={addComment} className="flex items-center gap-2 border-t border-line px-4 py-2">
-                <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={1000} disabled={commentSubmitting || deleting || commentsLoading} aria-label="Add a comment" placeholder="Add a comment..." className="min-w-0 flex-1 bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle" />
+                <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={1000} disabled={commentSubmitting || deleting || commentsLoading} aria-label="Add a comment" placeholder="Add a comment..." className="min-w-0 flex-1 bg-transparent py-2 text-[0.8125rem] outline-none placeholder:text-subtle" />
                 <Button type="submit" variant="primary" disabled={!draft.trim() || commentSubmitting || deleting || commentsLoading}>
                   {commentSubmitting ? t("feed.posting") : t("feed.post")}
                 </Button>

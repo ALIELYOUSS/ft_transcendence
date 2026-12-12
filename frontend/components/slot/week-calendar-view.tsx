@@ -106,7 +106,7 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
             const isToday = dateKey(day) === dateKey(new Date());
             return (
               <div key={dateKey(day)} className={`border-l border-[#e5e8f0] py-2 text-center ${isToday ? "bg-[#fff2cc]" : "bg-[#f5f6fb]"}`}>
-                <div className="text-[9px] font-bold uppercase text-[#667087]">{format(day, "EEE", { locale: dateLocale })}</div>
+                <div className="text-[0.5625rem] font-bold uppercase text-[#667087]">{format(day, "EEE", { locale: dateLocale })}</div>
                 <div className={`mx-auto mt-1 grid size-7 place-items-center rounded-full text-xs font-bold ${isToday ? "bg-[#efb92d] text-[#282313]" : "text-[#343b4b]"}`}>{format(day, "dd")}</div>
               </div>
             );
@@ -115,7 +115,7 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
         <div className="grid grid-cols-[58px_repeat(7,minmax(0,1fr))]">
           <div>
             {hours.map((hour) => (
-              <div key={hour} style={{ height: HOUR_HEIGHT }} className="relative border-b border-[#edf0f5] pr-2 text-right text-[9px] text-[#82899a]">
+              <div key={hour} style={{ height: HOUR_HEIGHT }} className="relative border-b border-[#edf0f5] pr-2 text-right text-[0.5625rem] text-[#82899a]">
                 <span className={`absolute right-2 ${hour === FIRST_HOUR ? "top-0" : "-top-1.5"}`}>{displayTime(`${pad(hour)}:00`)}</span>
               </div>
             ))}
@@ -144,12 +144,12 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
                   const details = (
                     <div className="min-w-0">
                       <div className="flex items-start justify-between gap-1">
-                        <span className="min-w-0 truncate text-[10px] font-bold leading-tight">{event.title}</span>
-                        <span className="shrink-0 rounded bg-black/10 px-1 text-[8px] font-bold leading-4">{getAttendeeCount(event)}/{event.capacity}</span>
+                        <span className="min-w-0 truncate text-[0.625rem] font-bold leading-tight">{event.title}</span>
+                        <span className="shrink-0 rounded bg-black/10 px-1 text-[0.5rem] font-bold leading-4">{getAttendeeCount(event)}/{event.capacity}</span>
                       </div>
-                      <span className="mt-0.5 block truncate text-[9px] leading-tight">{displayTime(event.start)} - {displayTime(event.end)}</span>
-                      {!isCompact && <span className="mt-1 block truncate text-[8px] leading-tight opacity-80">{event.location?.name ?? event.category}</span>}
-                      {!isCompact && <span className="mt-0.5 block truncate text-[8px] leading-tight opacity-75">Host: {isMine ? "You" : event.user.name ?? "Friend"}</span>}
+                      <span className="mt-0.5 block truncate text-[0.5625rem] leading-tight">{displayTime(event.start)} - {displayTime(event.end)}</span>
+                      {!isCompact && <span className="mt-1 block truncate text-[0.5rem] leading-tight opacity-80">{event.location?.name ?? event.category}</span>}
+                      {!isCompact && <span className="mt-0.5 block truncate text-[0.5rem] leading-tight opacity-75">Host: {isMine ? "You" : event.user.name ?? "Friend"}</span>}
                     </div>
                   );
                   return (
@@ -178,7 +178,7 @@ export function WeekCalendarView({ days, events, currentUserId, getAttendeeCount
         </div>
       </div>
     </div>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-2 pt-3 text-[10px] font-medium text-[#687187]">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-2 pt-3 text-[0.625rem] font-medium text-[#687187]">
         <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#efb92d]" />{t("slot.calendar.legendYou")}</span>
         <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#293044]" />{t("slot.calendar.legendFriends")}</span>
       </div>

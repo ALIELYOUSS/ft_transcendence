@@ -73,7 +73,7 @@ export const Comment: React.FC<CommentProps> = ({
           {text}
         </p>
         {createdAt && (
-          <p className="mt-1 text-[10px] text-gray-400">
+          <p className="mt-1 text-[0.625rem] text-gray-400">
             {new Date(createdAt).toLocaleString(t("meta.locale"), {
               dateStyle: "medium",
               timeStyle: "short",

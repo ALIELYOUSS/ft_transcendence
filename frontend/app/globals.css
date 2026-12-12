@@ -139,3 +139,10 @@ body {
   --color-danger: #b44343;
   --color-night: #0b0e12;
 }
+
+/* Scale the whole UI on wide screens (27" iMacs on the cluster are 2560px wide):
+   16px up to 1536px wide (a normal laptop, unchanged), growing to 20px at 2560px.
+   Tailwind sizes are in rem, so text, spacing and boxes all follow this value. */
+html {
+  font-size: clamp(100%, calc(100% + (100vw - 1536px) * 0.004), 125%);
+}

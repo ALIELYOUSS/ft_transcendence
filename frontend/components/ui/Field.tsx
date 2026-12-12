@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react"
 import type { ReactNode } from "react"
 
 export const inputClass =
-  "w-full rounded-[10px] border border-line bg-field px-3 text-[13px] text-ink-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/30"
+  "w-full rounded-[10px] border border-line bg-field px-3 text-[0.8125rem] text-ink-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/30"
 
 export function Field({ label, wide = false, children }: { label: string; wide?: boolean; children: ReactNode }) {
   return (

@@ -137,7 +137,7 @@ export function TwoFactorSettings() {
         )}
         {view.step === "on" && (
           <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1.5 rounded-full bg-success-bg px-2.5 py-1 text-[11px] font-medium text-success">
+            <span className="flex items-center gap-1.5 rounded-full bg-success-bg px-2.5 py-1 text-[0.6875rem] font-medium text-success">
               <ShieldCheck className="size-3.5" aria-hidden /> On
             </span>
             <Button onClick={() => setView({ step: "disabling" })}>{t("twoFactor.turnOff")}</Button>
@@ -148,7 +148,7 @@ export function TwoFactorSettings() {
 
       {view.step === "setup" && (
         <div className="mt-2 rounded-xl border border-line p-4">
-          <p className="text-[13px] font-medium">{t("twoFactor.step1")}</p>
+          <p className="text-[0.8125rem] font-medium">{t("twoFactor.step1")}</p>
           <p className="mt-1 text-xs text-ink-muted">
             Google Authenticator, Microsoft Authenticator, Authy, 1Password… all work.
           </p>
@@ -158,23 +158,23 @@ export function TwoFactorSettings() {
             <img src={view.setup.qrCode} alt="QR code for your authenticator app" className="size-44 rounded-lg border border-line" />
             <div className="min-w-0 text-xs text-ink-muted">
               <p>{t("twoFactor.manualKey")}</p>
-              <code className="mt-1 block break-all rounded-lg bg-canvas px-2 py-1.5 font-mono text-[13px] text-ink">
+              <code className="mt-1 block break-all rounded-lg bg-canvas px-2 py-1.5 font-mono text-[0.8125rem] text-ink">
                 {view.setup.secret.match(/.{1,4}/g)?.join(" ")}
               </code>
             </div>
           </div>
-          <p className="mt-4 text-[13px] font-medium">{t("twoFactor.step2")}</p>
+          <p className="mt-4 text-[0.8125rem] font-medium">{t("twoFactor.step2")}</p>
           {codeForm(confirmSetup, t("twoFactor.codeFromApp"), t("twoFactor.turnOn"))}
         </div>
       )}
 
       {view.step === "codes" && (
         <div className="mt-2 rounded-xl border border-line p-4">
-          <p className="text-[13px] font-medium">{t("twoFactor.saveCodes")}</p>
+          <p className="text-[0.8125rem] font-medium">{t("twoFactor.saveCodes")}</p>
           <p className="mt-1 text-xs text-ink-muted">
             {t("twoFactor.saveCodesText")}
           </p>
-          <ul className="mt-3 grid grid-cols-2 gap-2 font-mono text-[13px] sm:grid-cols-4">
+          <ul className="mt-3 grid grid-cols-2 gap-2 font-mono text-[0.8125rem] sm:grid-cols-4">
             {view.recoveryCodes.map((code) => (
               <li key={code} className="rounded-lg bg-canvas px-2 py-1.5 text-center">
                 {code}
@@ -201,7 +201,7 @@ export function TwoFactorSettings() {
 
       {view.step === "disabling" && (
         <div className="mt-2 rounded-xl border border-line p-4">
-          <p className="text-[13px] font-medium">{t("twoFactor.disableTitle")}</p>
+          <p className="text-[0.8125rem] font-medium">{t("twoFactor.disableTitle")}</p>
           <p className="mt-1 text-xs text-ink-muted">{t("twoFactor.disableText")}</p>
           {codeForm(confirmDisable, t("twoFactor.code"), t("twoFactor.turnOff"))}
         </div>

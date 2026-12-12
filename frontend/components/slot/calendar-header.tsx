@@ -32,14 +32,14 @@ export function CalendarHeader({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-sm font-bold text-[#252a37]">{t("slot.calendar.title")}</h1>
-            <span className="rounded-md bg-[#f0f2f8] px-1.5 py-0.5 text-[9px] font-bold text-[#586071]">{t("slot.calendar.weekShort")}{format(selectedDate, "II")}</span>
+            <span className="rounded-md bg-[#f0f2f8] px-1.5 py-0.5 text-[0.5625rem] font-bold text-[#586071]">{t("slot.calendar.weekShort")}{format(selectedDate, "II")}</span>
           </div>
-          <p className="mt-0.5 text-[10px] font-medium text-[#767d8d]">{periodLabel}</p>
+          <p className="mt-0.5 text-[0.625rem] font-medium text-[#767d8d]">{periodLabel}</p>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1 rounded-lg border border-[#e1e4ed] bg-[#fafbfe] p-1">
-          <button type="button" onClick={onToday} className="h-7 rounded-md px-2.5 text-[10px] font-semibold text-[#59647a] transition hover:bg-white hover:text-[#252a37]">{t("slot.calendar.today")}</button>
+          <button type="button" onClick={onToday} className="h-7 rounded-md px-2.5 text-[0.625rem] font-semibold text-[#59647a] transition hover:bg-white hover:text-[#252a37]">{t("slot.calendar.today")}</button>
           <button type="button" aria-label={t("slot.calendar.previous")} onClick={() => onShift(-1)} className="grid size-7 place-items-center rounded-md text-[#59647a] transition hover:bg-white hover:text-[#252a37]"><ChevronLeft size={15} /></button>
           <button type="button" aria-label={t("slot.calendar.next")} onClick={() => onShift(1)} className="grid size-7 place-items-center rounded-md text-[#59647a] transition hover:bg-white hover:text-[#252a37]"><ChevronRight size={15} /></button>
         </div>
@@ -50,13 +50,13 @@ export function CalendarHeader({
               type="button"
               aria-pressed={view === option}
               onClick={() => onViewChange(option)}
-              className={`rounded-md px-2.5 py-1.5 text-[10px] font-semibold capitalize transition ${view === option ? "bg-white text-[#252a37] shadow-[0_1px_4px_rgba(37,42,55,0.12)]" : "text-[#767d8d] hover:text-[#252a37]"}`}
+              className={`rounded-md px-2.5 py-1.5 text-[0.625rem] font-semibold capitalize transition ${view === option ? "bg-white text-[#252a37] shadow-[0_1px_4px_rgba(37,42,55,0.12)]" : "text-[#767d8d] hover:text-[#252a37]"}`}
             >
               {t(`slot.calendar.views.${option}`)}
             </button>
           ))}
         </div>
-        <button type="button" onClick={onCreateSlot} className="flex h-9 items-center gap-1.5 rounded-lg bg-[#efb92d] px-3 text-[11px] font-bold text-[#282313] shadow-[0_2px_6px_rgba(205,145,0,0.2)] transition hover:-translate-y-px hover:bg-[#e7ad1d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b77d00]"><Plus size={14} /> {t("slot.dialog.new")}</button>
+        <button type="button" onClick={onCreateSlot} className="flex h-9 items-center gap-1.5 rounded-lg bg-[#efb92d] px-3 text-[0.6875rem] font-bold text-[#282313] shadow-[0_2px_6px_rgba(205,145,0,0.2)] transition hover:-translate-y-px hover:bg-[#e7ad1d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b77d00]"><Plus size={14} /> {t("slot.dialog.new")}</button>
       </div>
     </header>
   );
