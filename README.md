@@ -116,13 +116,16 @@ sequenceDiagram
 
 | Member | Login | Role(s) | Responsibilities |
 |---|---|---|---|
-| Ali Elyoussoufi | alel-you | *To be confirmed* + Developer | Authentication and authorization, deployment (Docker, Nginx, HTTPS), Prisma setup and database connection, project structure |
-| Ghita Zafer | gzafer | *To be confirmed* + Developer | Real-time chat and presence, notifications, AI assistant, AI Slot ranking, image recognition |
-| Oumaima Houafi | ohouafi | *To be confirmed* + Developer | Social feed (posts, comments, likes), friends, people discovery, post uploads |
-| Marwan Boulahrouf | maboulah | *To be confirmed* + Developer | Slots module (lifecycle, capacity, concurrency, expiry), calendar, map, XO game, translations (en/fr/de) |
-| Salah Eddine Bouaa | sbouaa | *To be confirmed* + Developer | Profiles, settings (account, privacy, profile, security UI), app shell and UI components |
+| Ali Elyoussoufi | alel-you | Technical Lead + Developer | Authentication and authorization, deployment (Docker, Nginx, HTTPS), Prisma setup and database connection, project structure |
+| Ghita Zafer | gzafer | Developer | Real-time chat and presence, notifications, AI assistant, AI Slot ranking, image recognition |
+| Oumaima Houafi | ohouafi | Project Manager + Developer | Social feed (posts, comments, likes), friends, people discovery, post uploads |
+| Marwan Boulahrouf | maboulah | Product Owner + Developer | Slots module (lifecycle, capacity, concurrency, expiry), calendar, map, XO game, translations (en/fr/de) |
+| Salah Eddine Bouaa | sbouaa | Developer | Profiles, settings (account, privacy, profile, security UI), app shell and UI components |
 
-The Product Owner, Project Manager and Technical Lead assignments are to be confirmed by the team.
+- **Product Owner (maboulah):** defines the product vision around Slots, decides which features come first and checks that finished work matches what users need.
+- **Project Manager (ohouafi):** organizes the work and the meetings, follows progress and deadlines, and keeps the team unblocked.
+- **Technical Lead (alel-you):** chooses the architecture and the stack, reviews and merges the branches into `merge_test` and `main`, and owns security and deployment.
+- **Developers (all five members):** each builds and maintains the product area listed above, backend and frontend.
 
 ## Project Management
 
