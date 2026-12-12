@@ -129,7 +129,7 @@ The Product Owner, Project Manager and Technical Lead assignments are to be conf
 - **Work split by feature ownership.** Each member owned one product area end to end (backend module, frontend pages and database changes), as defined in the project proposal.
 - **Git workflow.** Every member works on a personal branch (`alel-you`, `ghita`, `oumaima`, `big_enzo`, `sbouaa`). Features are merged into the integration branch `merge_test`, where conflicts are resolved and the whole stack is tested before going to `main`.
 - **Definition of Done.** Backend validation and guards on every endpoint, loading, empty and error states in the UI, a Prisma migration for every schema change, and a local test of the full Docker stack.
-- **Tools.** GitHub (repository, branches, history), Docker Compose for identical environments, Swagger (`/api/docs`) as the shared API contract.
+- **Tools.** GitHub (repository, branches, history), Docker Compose for identical environments, Swagger as the shared API contract (`/api/docs`; on in development, or in Docker with `ENABLE_SWAGGER=true` in `backend/.env`).
 - **Communication.** *To be confirmed by the team* (channel and meeting rhythm).
 
 ## Technical Stack
