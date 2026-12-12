@@ -120,7 +120,7 @@ sequenceDiagram
 | Ghita Zafer | gzafer | Developer | Real-time chat and presence, notifications, AI assistant, AI Slot ranking, image recognition |
 | Oumaima Houafi | ohouafi | Project Manager + Developer | Social feed (posts, comments, likes), friends, people discovery, post uploads |
 | Marwan Boulahrouf | maboulah | Product Owner + Developer | Slots module (lifecycle, capacity, concurrency, expiry), calendar, map, XO game, translations (en/fr/de) |
-| Salah Eddine Bouaa | sbouaa | Developer | Profiles, blogs, settings (account, privacy, profile, security UI), app shell and UI components |
+| Salah Eddine Bouaa | sbouaa | Developer | User and public profiles, blogs, settings (account, privacy, profile, security UI), app shell and UI components |
 
 - **Product Owner (maboulah):** defines the product vision around Slots, decides which features come first and checks that finished work matches what users need.
 - **Project Manager (ohouafi):** organizes the work and the meetings, follows progress and deadlines, and keeps the team unblocked.
@@ -239,31 +239,32 @@ Every relation to `User` cascades on delete, so deleting an account removes the 
 
 ## Features List
 
-| Feature | Description | Member(s) |
-|---|---|---|
-| Email and password accounts | Sign up, sign in, bcrypt hashing, validation on both sides | alel-you |
-| Google sign-in | OAuth 2.0 with a state cookie and a verified-email check | alel-you |
-| Two-factor authentication | TOTP with QR setup, one-use recovery codes and lockout | alel-you |
-| Sessions and authorization | httpOnly JWT cookies, refresh rotation, JwtGuard, Owner and Admin guards | alel-you |
-| Deployment | Docker Compose, Nginx HTTPS, security headers, Makefile | alel-you |
-| Privacy Policy and Terms | Legal pages linked from the auth screens | alel-you |
-| Slots | Create, edit, delete, join and leave with capacity and expiry | maboulah |
-| Calendar | Week and agenda views, booking dialog, Slot editor | maboulah |
-| Map | Leaflet map with a pin per Slot | maboulah |
-| XO game | Invite people from a Slot you joined to a live tic-tac-toe match; nothing is saved | maboulah |
-| Real-time chat | One room per Slot, presence, attachments, delete and clear | gzafer |
-| Notifications | Stored notifications with live delivery and a top-bar centre | gzafer |
-| AI assistant | Streaming answers with user context and Slot recommendation cards | gzafer |
-| AI Slot ranking | Gemini scores open Slots against the user's interests | gzafer |
-| Image recognition and tagging | Image descriptions and post tags | gzafer |
-| Social feed | Posts with images, likes and comments | ohouafi |
-| Friends | Requests, accept, decline, cancel, unfriend | ohouafi |
-| People discovery | Search and suggestions | ohouafi |
-| File uploads | Post and avatar images with type and size validation | ohouafi, gzafer |
-| Profiles | Profile page with information and posts | sbouaa |
-| Blogs | Blog posts with title and body, global blog feed, profile blog tab, likes and comments shared with posts | sbouaa |
-| Settings | Account, privacy, profile and security pages | sbouaa, alel-you |
-| App shell | Sidebar, top bar and shared UI components | sbouaa |
+| Feature | Description |
+|---|---|
+| Email and password accounts | Sign up, sign in, bcrypt hashing, validation on both sides |
+| Google sign-in | OAuth 2.0 with a state cookie and a verified-email check |
+| Two-factor authentication | TOTP with QR setup, one-use recovery codes and lockout |
+| Sessions and authorization | httpOnly JWT cookies, refresh rotation, JwtGuard, Owner and Admin guards |
+| Deployment | Docker Compose, Nginx HTTPS, security headers, Makefile |
+| Privacy Policy and Terms | Legal pages linked from the auth screens |
+| Slots | Create, edit, delete, join and leave with capacity and expiry |
+| Calendar | Week and agenda views, booking dialog, Slot editor |
+| Map | Leaflet map with a pin per Slot |
+| XO game | Invite people from a Slot you joined to a live tic-tac-toe match; nothing is saved |
+| Real-time chat | One room per Slot, presence, attachments, delete and clear |
+| Notifications | Stored notifications with live delivery and a top-bar centre |
+| AI assistant | Streaming answers with user context and Slot recommendation cards |
+| AI Slot ranking | Gemini scores open Slots against the user's interests |
+| Image recognition and tagging | Image descriptions and post tags |
+| Social feed | Posts with images, likes and comments |
+| Friends | Requests, accept, decline, cancel, unfriend |
+| People discovery | Search and suggestions |
+| File uploads | Post and avatar images with type and size validation |
+| Profiles | Own profile page (posts and blogs tabs, post viewer with likes, comments, edit and delete) |
+| Public profiles | `/profile/[userId]`: another user's profile with friend actions, content shown according to their visibility (public, friends only, private) |
+| Blogs | Blog posts with title and body, global blog feed, profile blog tab, likes and comments shared with posts |
+| Settings | Account, privacy, profile and security pages; account, privacy and profile settings APIs |
+| App shell | Sidebar, top bar and shared UI components |
 
 ## Modules
 
@@ -329,9 +330,12 @@ The full justification, with diagrams of the lifecycle, the booking transaction 
 - Calendar (week and agenda views, booking dialog, Slot editor) and the Leaflet map connected to the backend.
 - **Challenges:** race conditions when several users book the last seat at the same moment; closing expired Slots and their chats without blocking requests.
 
-### sbouaa (Salah): profiles, settings and UI
-- Profile pages, settings (account, privacy, profile, security), the shared app shell (sidebar and top bar) and reusable UI components.
-- Blogs: backend module (create, list, global feed, per-user list, delete, length limits on fields) that reuses the post likes and comments, plus the reusable blog card and the blog tab on profiles.
+### sbouaa (Salah): profiles, blogs, settings and UI
+- User profile: header with stats, posts grid and blogs tab, post viewer with persistent likes, paginated comments, editing and deletion.
+- Public profiles: the `/profile/[userId]` page, friendship actions in the header, and visibility rules (public, friends only, private) applied to profile, posts and blogs requests. Discover suggestions link to these profiles.
+- Settings: account, privacy and profile settings backend (`GET`/`PATCH /me` with validated DTOs) and the settings pages, including password change (the current password cannot be reused).
+- The shared app shell (sidebar and top bar), reusable UI components, and the reusable comments used by post and blog cards.
+- Blogs: backend module (create, list, global feed, per-user list, delete, length limits on fields) that reuses the post likes and comments, plus the reusable blog card, the blog tab on profiles, and the Posts and Blogs tabs in the feed with blog creation.
 - **Challenges:** responsive layouts for the profile and post viewer on every screen size.
 
 ## Resources
