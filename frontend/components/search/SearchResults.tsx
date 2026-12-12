@@ -2,58 +2,35 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { PostCard } from "@/components/feed/post_card";
 import { DiscoverPeopleGrid } from "@/components/discover/DiscoverPeopleGrid";
 import type { DiscoverUser } from "@/components/discover/DiscoverPersonCard";
-import { apiFetch, getMe } from "@/lib/auth";
+import { apiFetch} from "@/lib/auth";
 
-interface BackendPost {
-  id: string;
-  content: string | null;
-  imageUrl: string | null;
-  images?: { fileUrl: string }[];
-  createdAt: string;
-  user: { id: string; username: string; avatarUrl: string | null };
-  _count: { likes: number; comments: number };
-}
-
-type Tab = "posts" | "people";
-type PostSort = "createdAt" | "likes" | "comments";
 
 export function SearchResults() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const q = (searchParams.get("q") ?? "").trim().slice(0, 100);
 
-  const [tab, setTab] = useState<Tab>("posts");
-  const [sort, setSort] = useState<PostSort>("createdAt");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
-
-  const [posts, setPosts] = useState<BackendPost[]>([]);
   const [users, setUsers] = useState<DiscoverUser[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [sentRequests, setSentRequests] = useState<string[]>([]);
   const [sendingUserId, setSendingUserId] = useState<string | null>(null);
 
-  useEffect(() => {
-    getMe()
-      .then((user) => setCurrentUserId(user?.id ?? null))
-      .catch(() => {});
-  }, []);
 
-  // back to page 1 when the query, the tab or the sort changes
+
+  // back to page 1 when the query changes
   useEffect(() => {
     setPage(1);
-  }, [q, tab, sort]);
+  }, [q]);
 
   useEffect(() => {
     if (!q) {
-      setPosts([]);
       setUsers([]);
       setTotal(0);
       setTotalPages(1);
@@ -71,38 +48,27 @@ export function SearchResults() {
         const params = new URLSearchParams({
           q,
           page: String(page),
-          limit: tab === "posts" ? "10" : "12",
+          limit : "12",
+          scope: "all",
         });
 
-        let path = "/users/discover?" + params.toString();
-        if (tab === "posts") {
-          params.set("sort", sort);
-          path = "/posts?" + params.toString();
-        }
-
-        const response = await apiFetch(path);
+        const response = await apiFetch("/users/discover?" + params.toString());
 
         if (!response.ok) {
           throw new Error("Search failed (" + response.status + ")");
         }
 
         const result = await response.json();
-        const list = Array.isArray(result) ? result : (result.data ?? []);
+        const list: DiscoverUser[] = Array.isArray(result)? result: (result.data ?? []);
 
         if (!active) return;
 
-        if (tab === "posts") {
-          setPosts(list);
-        } else {
           setUsers(list);
           setSentRequests(
-            list
-              .filter(
-                (u: DiscoverUser) => u.friendStatus === "PENDING_SENT"
-              )
-              .map((u: DiscoverUser) => u.id)
-          );
-        }
+             list
+            .filter((u) => u.friendStatus === "PENDING_SENT")
+            .map((u) => u.id)
+        );
         setTotal(result.meta?.total ?? list.length);
         setTotalPages(result.meta?.totalPages ?? 1);
       } catch (err) {
@@ -118,7 +84,7 @@ export function SearchResults() {
     return () => {
       active = false;
     };
-  }, [q, tab, sort, page]);
+  }, [q, page]);
 
   async function handleAddFriend(userId: string) {
     if (sendingUserId || sentRequests.includes(userId)) return;
@@ -265,15 +231,6 @@ export function SearchResults() {
     router.push("/chat?userId=" + encodeURIComponent(person.id));
   }
   
-  function handleDeletePost(postId: string) {
-    setPosts((prev) => prev.filter((item) => item.id !== postId));
-  }
-
-  const tabClass = (name: Tab) =>
-    "rounded-full px-4 py-1.5 text-xs font-bold transition " +
-    (tab === name
-      ? "bg-amber-400 text-gray-950"
-      : "border border-gray-200 bg-white text-gray-600 hover:border-amber-300");
 
   return (
     <main className="min-h-screen bg-[#F8F9FA] px-4 pb-16 pt-6 text-gray-900 sm:px-6">
@@ -283,101 +240,22 @@ export function SearchResults() {
           <p className="mt-1 text-sm text-gray-500">
             {q
               ? total + " results for \u201C" + q + "\u201D"
-              : "Type something in the search bar to find posts and people."}
+              : "Type something in the search bar to find people."}
           </p>
         </header>
 
         {q && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className={tabClass("posts")}
-                onClick={() => setTab("posts")}
-              >
-                Posts
-              </button>
-              <button
-                type="button"
-                className={tabClass("people")}
-                onClick={() => setTab("people")}
-              >
-                People
-              </button>
-            </div>
-
-            {tab === "posts" && (
-              <div className="flex items-center gap-2 text-xs text-gray-500">
-                <label htmlFor="search-sort">Sort by</label>
-                <select
-                  id="search-sort"
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value as PostSort)}
-                  className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 outline-none focus:border-amber-400"
-                >
-                  <option value="createdAt">Newest</option>
-                  <option value="likes">Most liked</option>
-                  <option value="comments">Most commented</option>
-                </select>
-              </div>
-            )}
-          </div>
-        )}
-
-        {error && (
-          <div
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
-          >
-            {error}
-          </div>
-        )}
-
-        {q && tab === "posts" && (
-          <>
-            {loading && (
-              <p className="text-center text-gray-500">Searching...</p>
-            )}
-            {!loading && !error && posts.length === 0 && (
-              <p className="text-center text-gray-500">No posts found.</p>
-            )}
-            {!loading &&
-              posts.map((post) => (
-                <PostCard
-                  key={post.id}
-                  postId={post.id}
-                  userId={post.user.id}
-                  avatarUrl={post.user.avatarUrl}
-                  caption={post.content ?? ""}
-                  imageUrl={post.imageUrl}
-                  images={post.images?.map((image) => image.fileUrl) ?? []}
-                  tags={[]}
-                  username={post.user.username}
-                  createdAt={post.createdAt}
-                  initialLikes={post._count?.likes ?? 0}
-                  initialComments={post._count?.comments ?? 0}
-                  isOwner={post.user.id === currentUserId}
-                  onDelete={handleDeletePost}
-                  onTagClick={() => {}}
-                />
-              ))}
-          </>
-        )}
-
-        {q && tab === "people" && (
-          <>
-            <DiscoverPeopleGrid
-              loading={loading}
-              users={users}
-              sentRequests={sentRequests}
-              sendingUserId={sendingUserId}
-              onAddFriend={handleAddFriend}
-              onCancelFriend={handleCancelFriend}
-              onAcceptFriend={handleAcceptFriend}
-              onUnfriend={handleUnfriend}
-              onOpenChat={handleOpenChat}
-            />
-          </>
+          <DiscoverPeopleGrid
+            loading={loading}
+            users={users}
+            sentRequests={sentRequests}
+            sendingUserId={sendingUserId}
+            onAddFriend={handleAddFriend}
+            onCancelFriend={handleCancelFriend}
+            onAcceptFriend={handleAcceptFriend}
+            onUnfriend={handleUnfriend}
+            onOpenChat={handleOpenChat}
+          />
         )}
 
         {q && !loading && totalPages > 1 && (

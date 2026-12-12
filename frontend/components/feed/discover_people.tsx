@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Check, Compass, LoaderCircle, User, UserPlus , X } from "lucide-react";
+import { Check, Compass, LoaderCircle, UserPlus , X } from "lucide-react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/auth";
 
@@ -252,7 +252,7 @@ export const DiscoverPeople: React.FC = () => {
         </div>
       ) : users.length === 0 ? (
         <p className="py-4 text-center text-xs text-gray-500">
-          No suggestions right now. Make sure your interests are set in your profile.        </p>
+          No suggestions right now.        </p>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
           {users.map((user) => {
@@ -277,21 +277,25 @@ export const DiscoverPeople: React.FC = () => {
                 <Link
                   href={`/profile/${user.id}`}
                   aria-label={`View ${user.username}'s profile`}
-                  className="relative mb-2 block"
+                  className="mb-2 flex size-10 items-center justify-center overflow-hidden rounded-full bg-active"
                 >
-                  <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-[var(--color-role-amber-glow)] bg-[var(--color-role-amber-soft)]">
-                    {user.avatarUrl ? (
-                      <img
-                        src={user.avatarUrl}
-                        alt={`${user.username}'s avatar`}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <User className="h-5 w-5 text-[var(--color-role-amber)]" />
-                    )}
-                  </div>
+                  {user.avatarUrl ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt={`${user.username}'s avatar`}
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-sm font-semibold" aria-hidden>
+                      {user.username
+                        .split(" ")
+                        .map((w) => w[0])
+                        .join("")
+                        .slice(0, 2)
+                        .toUpperCase()}
+                    </span>
+                  )}
                 </Link>
-
                 <Link
                   href={`/profile/${user.id}`}
                   className="mb-2 w-full truncate text-center text-[11px] font-bold text-gray-900 hover:underline"

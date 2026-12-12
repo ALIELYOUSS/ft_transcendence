@@ -1,6 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import {
-  ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min,
+import {ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min,
 } from 'class-validator';
 
 export class SearchUsersDto {
@@ -27,4 +26,7 @@ export class SearchUsersDto {
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50)
   limit?: number;
+
+  @IsOptional() @IsIn(['all'])
+  scope?: 'all';
 }

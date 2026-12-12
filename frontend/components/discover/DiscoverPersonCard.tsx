@@ -92,16 +92,16 @@ export function DiscoverPersonCard({
           <Link
             href={`/profile/${person.id}`}
             aria-label={`View ${person.username}'s profile`}
-            className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-amber-200 bg-amber-50"
+            className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-active"
           >
             {person.avatarUrl ? (
               <img
                 src={person.avatarUrl}
                 alt={`${person.username}'s avatar`}
-                className="h-full w-full object-cover"
+                className="size-full object-cover"
               />
             ) : (
-              <span className="text-sm font-bold text-amber-800">
+              <span className="text-sm font-semibold" aria-hidden>
                 {person.username
                   .split(" ")
                   .map((w) => w[0])
