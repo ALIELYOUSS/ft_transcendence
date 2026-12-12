@@ -119,7 +119,7 @@ sequenceDiagram
 | Ali Elyoussoufi | alel-you | *To be confirmed* + Developer | Authentication and authorization, deployment (Docker, Nginx, HTTPS), Prisma setup and database connection, project structure |
 | Ghita Zafer | gzafer | *To be confirmed* + Developer | Real-time chat and presence, notifications, AI assistant, AI Slot ranking, image recognition |
 | Oumaima Houafi | ohouafi | *To be confirmed* + Developer | Social feed (posts, comments, likes), friends, people discovery, post uploads |
-| Marwan Boulahrouf | maboulah | *To be confirmed* + Developer | Slots module (lifecycle, capacity, concurrency, expiry), calendar, map |
+| Marwan Boulahrouf | maboulah | *To be confirmed* + Developer | Slots module (lifecycle, capacity, concurrency, expiry), calendar, map, XO game, translations (en/fr/de) |
 | Salah Eddine Bouaa | sbouaa | *To be confirmed* + Developer | Profiles, settings (account, privacy, profile, security UI), app shell and UI components |
 
 The Product Owner, Project Manager and Technical Lead assignments are to be confirmed by the team.
@@ -264,12 +264,13 @@ Every relation to `User` cascades on delete, so deleting an account removes the 
 ## Modules
 
 ```mermaid
-pie showData title Points by category (20 claimed, 14 required)
-    "Web" : 9
+pie showData title Points by category (22 claimed, 14 required)
+    "Web" : 10
     "User Management" : 4
     "Artificial Intelligence" : 3
     "Gaming" : 2
     "Modules of choice (Slots)" : 2
+    "Accessibility and Internationalization" : 1
 ```
 
 | # | Module | Type | Points | How it is implemented | Member(s) |
@@ -287,7 +288,9 @@ pie showData title Points by category (20 claimed, 14 required)
 | 11 | Image recognition and tagging system | Minor | 1 | Gemini vision descriptions and tags saved on posts | gzafer |
 | 12 | **Module of choice: Slots** | Major | 2 | Transactional booking engine, lifecycle state machine, chat coupling, calendar and map | maboulah |
 | 13 | Complete web-based game (XO) | Major | 2 | Tic-tac-toe between members of the same Slot: invitations with notifications, the first to accept closes joining, live board over Socket.IO, server-checked turns, win, draw and leave rules | maboulah |
-| | **Total** | | **20** | | |
+| 14 | Advanced search functionality with filters, sorting, and pagination | Minor | 1 | One endpoint, `GET /users/discover`: search by username across all users (`q`, `scope=all`), filter by shared interests, sort by relevance or name (`sort`, `order`), paginate (`page`, `limit`, max 50). Private profiles, and friends-only profiles of non-friends, are never returned. Used by the top-bar search, the Search page and Discover (interest chips, sort menu, pages) | ohouafi |
+| 15 | Support for multiple languages (at least 3) | Minor | 1 | English, French and German in `frontend/locales/*.json` (same keys in all three), covering every page, toasts and errors shown by the frontend. A language menu in the top bar, on the sign-in and sign-up cards and on the legal pages; the choice is kept in the `lang` cookie and the page is rendered in it on the server. Dates, times and numbers follow the language | maboulah |
+| | **Total** | | **22** | | |
 
 ### Why the Slots module is a Major module of choice
 
