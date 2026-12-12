@@ -16,6 +16,14 @@ export class BlogsController{
         return this.blogsService.create(UserId, body)
     }
 
+    @Get()
+    findAll(
+        @Query() query: { page?: string; limit?: string; order?: string },
+        @CurrentUserId() userId: string,
+    ) {
+        return this.blogsService.findAll(query, userId)
+    }
+
     @Get('me')
     findMine(@CurrentUserId() userId: string){
         return this.blogsService.findMine(userId)

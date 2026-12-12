@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, BadRequestException, NotFoundException} from '@nestjs/common'
-import { FriendStatus, ProfileVisibility , NotificationAction, NotificationType,} from '@prisma/client'
+import { Prisma, FriendStatus, ProfileVisibility , NotificationAction, NotificationType,} from '@prisma/client'
 import { PrismaService} from '../prisma/prisma.service'
 import { CreateBlogDto } from './create-blog.dto'
 import { LikesService } from '../likes/likes.service'
@@ -54,6 +54,65 @@ export class BlogsService {
             select: blogSelect,
         })
     }
+
+
+    async findAll( query: { page?: string; limit?: string; order?: string }, userId: string) {
+        const page = query.page ? parseInt(query.page, 10) : 1;
+        const limit = query.limit ? parseInt(query.limit, 10) : 10;
+        const order: Prisma.SortOrder = query.order === 'asc' ? 'asc' : 'desc';
+
+        const friendRows = await this.prisma.friend.findMany({
+            where: {
+                status: FriendStatus.ACCEPTED,
+                OR: [{ userId }, { friendId: userId }],
+            },
+            select: { userId: true, friendId: true },
+        });
+
+        const friendIds = friendRows.map((row) =>
+            row.userId === userId ? row.friendId : row.userId,
+        );
+
+        const where: Prisma.BlogPostWhereInput = {
+            OR: [
+                { userId },
+                { user: { settings: { is: null } } },
+                {
+                    user: { settings: { profileVisibility: ProfileVisibility.EVERYONE},},
+                },
+                {
+                    userId: { in: friendIds },
+                    user: {settings: { profileVisibility: ProfileVisibility.FRIENDS,},},
+                },
+            ],
+        };
+
+        const [total, blogs] = await this.prisma.$transaction([
+            this.prisma.blogPost.count({ where }),
+
+            this.prisma.blogPost.findMany({
+                where,
+                orderBy: [
+                    { createdAt: order },
+                    { id: 'asc' },
+                ],
+                skip: (page - 1) * limit,
+                take: limit,
+                include: {
+                    user: {
+                        select: { id: true, username: true, avatarUrl: true,},
+                    },
+                    _count: {
+                        select: { likes: true, comments: true,},
+                    },
+                },
+            }),
+        ]);
+
+        return { data: blogs, meta: { total, page, limit, totalPages: Math.ceil(total / limit),},
+        };
+    }
+
 
     async findForUser(userId: string, viewerId: string) {
         if (userId !== viewerId) {
