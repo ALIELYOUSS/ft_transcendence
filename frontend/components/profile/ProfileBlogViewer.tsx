@@ -6,16 +6,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom"
 import { useToast } from "@/components/ui/Toast"
 import { Button } from "@/components/ui/Button"
-import {
-  createBlogComment,
-  deleteBlog,
-  getBlogComments,
-  getBlogLikes,
-  setBlogLike,
-  type BlogComment,
-  type BlogLikes,
-  type BlogPost,
-} from "@/lib/blogs"
+import { Comment } from "@/components/feed/comment"
+import { createBlogComment, deleteBlog, getBlogComments, getBlogLikes, setBlogLike, type BlogComment, type BlogLikes, type BlogPost} from "@/lib/blogs"
 
 const COMMENTS_PAGE_SIZE = 20
 
@@ -249,12 +241,12 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
         { visible: index < posts.length - 1, label: "Next blog post", next: index + 1, Icon: ChevronRight, position: "right-3 sm:right-6" },
       ].map(({ visible, label, next, Icon, position }) => visible && (
         <button key={label} type="button" aria-label={label} disabled={confirmDelete || deleting} onClick={() => onNavigate(next)} 
-        className={`absolute top-1/2 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink shadow-md hover:bg-canvas disabled:opacity-50 ${position}`}>
+          className={`absolute top-1/2 z-20 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink shadow-md hover:bg-canvas disabled:opacity-50 sm:flex ${position}`}>
           <Icon className="size-5" aria-hidden />
         </button>
       ))}
 
-      <article className="flex max-h-full w-full max-w-280 flex-col overflow-y-auto rounded-xl bg-[#fffdf9] shadow-2xl md:grid md:h-[min(88vh,760px)] md:min-h-105 md:grid-cols-[55%_45%] md:grid-rows-[auto_minmax(0,1fr)] md:overflow-hidden">
+      <article className="flex h-[calc(100dvh-2rem)] max-h-[760px] w-full max-w-280 flex-col overflow-hidden rounded-xl bg-[#fffdf9] shadow-2xl md:h-[min(88dvh,760px)] md:min-h-105 md:grid md:grid-cols-[55%_45%] md:grid-rows-[auto_minmax(0,1fr)]">
         <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-line bg-[#fffdf9] px-4 py-3 md:static md:col-start-2 md:row-start-1 md:border-l">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <Avatar name={author.username} src={author.avatarUrl} className="size-8 text-[11px]" />
@@ -284,42 +276,49 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
           </div>}
         </header>
 
-        <section className="flex min-h-80 flex-col bg-white p-6 sm:p-8 md:col-start-1 md:row-start-1 md:row-span-2 md:min-h-0 md:overflow-y-auto">
+        <section className="flex min-h-0 flex-[0_1_40%] flex-col overflow-y-auto bg-white p-5 sm:p-8 md:col-start-1 md:row-start-1 md:row-span-2 md:min-h-0 md:flex-none">
           <div className="mb-6">
-            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-gold">{post.category}</p>
+            <p className="text-sm font-bold uppercase tracking-[0.12em] text-gold">{post.category}</p>
           </div>
-          <h2 className="max-w-xl text-3xl leading-tight font-semibold text-ink sm:text-[38px]">{post.title}</h2>
-          <p className="mt-5 max-w-xl text-base leading-7 text-ink-muted whitespace-pre-wrap wrap-break-word">{post.body}</p>
+          <h2 className="max-w-xl break-words text-2xl leading-tight font-semibold text-ink sm:text-[38px]">{post.title}</h2>
+          <p className="mt-5 max-w-xl whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-7 text-ink-muted sm:text-base">{post.body}</p>
         </section>
 
-        <section className="flex min-h-105 flex-col border-t border-line bg-[#fffdf9] md:col-start-2 md:row-start-2 md:min-h-0 md:border-t-0 md:border-l">
+        <section className="flex min-h-0 flex-1 flex-col border-t border-line bg-[#fffdf9] md:col-start-2 md:row-start-2 md:min-h-0 md:border-t-0 md:border-l">
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 md:min-h-30">
-
-            <ul className="mt-4 flex flex-col">
+            <div className="mt-4 flex flex-col gap-3">
               {comments.map((comment) => (
-                <li key={comment.id} className="flex gap-3">
-                  <Avatar name={comment.user.username} src={comment.user.avatarUrl} className="size-8 text-[11px]" />
-                  <div className="min-w-0 text-[13px] leading-5">
-                    <p className="whitespace-pre-wrap wrap-break-word">
-                      <span className="font-semibold">{comment.user.username}</span> {comment.content}
-                    </p>
-                    <time dateTime={comment.createdAt} className="mt-1 block text-[11px] text-subtle">
-                      {new Date(comment.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
-                    </time>
-                  </div>
-                </li>
+                <Comment
+                  key={comment.id}
+                  username={comment.user.username}
+                  text={comment.content}
+                  userId={comment.user.id}
+                  avatarUrl={comment.user.avatarUrl}
+                  createdAt={comment.createdAt}
+                />
               ))}
-            </ul>
-
-            {commentsLoading && <p className="mt-4 text-center text-xs text-ink-muted">Loading comments...</p>}
-            {commentsError && <p role="alert" className="mt-4 text-xs text-danger">{commentsError}</p>}
-            {!commentsLoading && !commentsError && comments.length === 0 && (
-              <p className="mt-6 text-center text-xs text-ink-muted">No comments yet. Start the conversation.</p>
+            </div>
+            
+            {commentsLoading && (
+              <p className="mt-4 text-center text-xs text-ink-muted">
+                Loading comments...
+              </p>
             )}
+
+            {commentsError && (
+              <p role="alert" className="mt-4 text-xs text-danger">
+                {commentsError}
+              </p>
+            )}
+
+            {!commentsLoading && !commentsError && comments.length === 0 && (
+              <p className="mt-6 text-center text-xs text-ink-muted">
+                No comments yet. Start the conversation.
+              </p>
+            )}
+
             {(commentsError || commentsPage < commentsTotalPages) && (
-              <button
-                type="button"
-                disabled={commentsLoading || commentsLoadingMore || commentSubmitting}
+              <button type="button" disabled={commentsLoading || commentsLoadingMore || commentSubmitting}
                 onClick={() => {
                   if (commentsError)
                     setCommentsRetry((retry) => retry + 1)
@@ -328,60 +327,32 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
                 }}
                 className="mt-4 w-full text-center text-xs font-semibold text-gold disabled:opacity-40"
               >
-                {commentsError ? "Retry" : commentsLoadingMore ? "Loading..." : "Load more comments"}
+                {commentsError
+                  ? "Retry"
+                  : commentsLoadingMore
+                    ? "Loading..."
+                    : "Load more comments"}
               </button>
             )}
           </div>
-
-          <footer className="sticky bottom-0 z-10 shrink-0 border-t border-line bg-[#fffdf9]">
-            {likesError ? (
-              <div className="px-4 pt-3">
-                <p role="alert" className="text-sm text-danger">{likesError}</p>
-                <button type="button" onClick={() => setLikesRetry((retry) => retry + 1)} className="mt-2 text-sm font-semibold text-gold underline underline-offset-2">
-                  Retry
-                </button>
-              </div>
-            ) : likesLoading ? (
-              <p className="px-4 pt-3 text-sm text-ink-muted">Loading likes...</p>
-            ) : (
-              <div className="flex items-center gap-3 px-4 pt-3">
-                <button
-                  type="button"
-                  aria-label={likes?.isLiked ? "Unlike blog" : "Like blog"}
-                  aria-pressed={likes?.isLiked ?? false}
-                  disabled={likeBusy || !likes}
-                  onClick={() => void toggleLike()}
-                  className="rounded focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50"
-                >
-                  <Heart className={`size-6 ${likes?.isLiked ? "fill-amber-400 text-amber-500" : ""}`} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Write a comment"
-                  onClick={() => inputRef.current?.focus()}
-                  className="rounded focus-visible:outline-2 focus-visible:outline-brand"
-                >
-                  <MessageCircle className="size-6" aria-hidden />
-                </button>
-              </div>
-            )}
+          
+          <footer className="shrink-0 border-t border-line bg-[#fffdf9]">
             {!likesError && !likesLoading && (
               <p className="px-4 pt-2 text-[13px] font-semibold text-ink">
-                {(likes?.count ?? 0).toLocaleString("en-US")} {(likes?.count ?? 0) === 1 ? "like" : "likes"}
+                {(likes?.count ?? 0).toLocaleString("en-US")}{" "}
+                {(likes?.count ?? 0) === 1 ? "like" : "likes"}
               </p>
             )}
-            <form onSubmit={submitComment} className="flex items-center gap-2 border-t border-line px-4 py-2">
-              <input
-                ref={inputRef}
-                value={commentDraft}
-                onChange={(event) => setCommentDraft(event.target.value)}
-                maxLength={1000}
-                aria-label="Add a comment"
-                placeholder="Add a comment..."
+
+            <form onSubmit={submitComment} className="flex items-center gap-2 border-t border-line px-3 py-2 sm:px-4">
+              <input ref={inputRef} value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} maxLength={1000} aria-label="Add a comment" placeholder="Add a comment..."
                 disabled={commentsLoading || commentSubmitting || deleting}
-                className="min-w-0 flex-1 bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle"
-              />
-              <Button type="submit" variant="primary" disabled={!commentDraft.trim() || commentsLoading || commentSubmitting || deleting}>
+                className="min-w-0 flex-1 bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle"/>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={!commentDraft.trim() || commentsLoading || commentSubmitting || deleting}
+              >
                 {commentSubmitting ? "Posting..." : "Post"}
               </Button>
             </form>

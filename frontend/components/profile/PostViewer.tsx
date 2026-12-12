@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/Toast"
 import { getPostImage, getPostLikes, setPostLike, getPostComments, createComment, updatePost, deletePost, type ApiPost, type PostComment, type PostLikes } from "@/lib/posts"
 import { apiFetch, recognizeImage } from "@/lib/auth"
 import { Button } from "@/components/ui/Button"
+import { Comment } from "@/components/feed/comment"
 
 export type ViewerAuthor = { username: string; avatarUrl?: string | null }
 
@@ -539,16 +540,18 @@ export function PostViewer({ posts, index, author, isOwner, onClose, onNavigate,
               ) : post.content && <p className="whitespace-pre-wrap wrap-break-word text-sm leading-5 text-gray-800">{post.content}</p>}
               <p className="mt-1 text-xs text-subtle">{formattedDate}</p>
 
-              <ul className="mt-4 border-t border-line pt-4 flex flex-col gap-3.5">
-                {comments.map(c => (
-                  <li key={c.id} className="flex gap-3">
-                    <Avatar name={c.user.username} src={c.user.avatarUrl} className="size-8 text-[11px]" />
-                    <div className="min-w-0 text-[13px] leading-5">
-                      <p className="whitespace-pre-wrap wrap-break-word"><span className="font-semibold">{c.user.username}</span> {c.content}</p>
-                    </div>
-                  </li>
+              <div className="mt-4 border-t border-line pt-4 flex flex-col gap-3">
+                {comments.map((c) => (
+                  <Comment
+                    key={c.id}
+                    username={c.user.username}
+                    text={c.content}
+                    userId={c.user.id}
+                    avatarUrl={c.user.avatarUrl}
+                    createdAt={c.createdAt}
+                  />
                 ))}
-              </ul>
+              </div>
               {commentsLoading && <p className="mt-4 text-center text-xs text-ink-muted">Loading comments...</p>}
               {commentsError && <p role="alert" className="mt-4 text-xs text-danger">{commentsError}</p>}
               {!commentsLoading && !commentsError && comments.length === 0 && <p className="mt-6 text-center text-xs text-ink-muted">No comments yet. Start the conversation.</p>}
