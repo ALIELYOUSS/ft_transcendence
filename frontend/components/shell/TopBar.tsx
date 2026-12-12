@@ -159,7 +159,7 @@ export function TopBar() {
         <input
           name="query"
           aria-label="Search"
-          placeholder="Search posts and people..."
+          placeholder="Search people..."
           className="min-w-0 flex-1 bg-transparent text-sm text-[#504533] outline-none placeholder:text-[#837560]"
         />
       </form>
