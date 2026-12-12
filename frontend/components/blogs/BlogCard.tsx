@@ -3,7 +3,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Heart, MessageCircle, MoreHorizontal, Trash2, X, Loader2, BookOpen} from "lucide-react";
+import { Heart, MessageCircle, MoreHorizontal, Trash2, X, Loader2} from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { getBlogLikes, setBlogLike, getBlogComments, createBlogComment, deleteBlog, type BlogFeedPost, type BlogComment } from "@/lib/blogs";
 import { Comment } from "@/components/feed/comment";
@@ -264,7 +264,7 @@ export const BlogCard: React.FC<BlogCardProps> = ({ post, isOwner, onDelete}) =>
       <div className="flex items-center gap-5 px-4 pt-2">
         <button type="button" onClick={handleLike} disabled={likesLoading} aria-label={likes.isLiked ? "Unlike blog" : "Like blog"} aria-pressed={likes.isLiked}
           className={`transition-colors ${
-            likes.isLiked ? "text-red-500" : "text-gray-700 hover:text-red-500" } disabled:opacity-50`} >
+            likes.isLiked ? "text-amber-500" : "text-gray-700 hover:text-amber-500" } disabled:opacity-50`} >
           <Heart className="size-6" fill={likes.isLiked ? "currentColor" : "none"} />
         </button>
 

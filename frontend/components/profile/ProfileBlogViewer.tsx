@@ -337,12 +337,29 @@ export function ProfileBlogViewer({ posts, index, author, isOwner, onClose, onNa
           </div>
           
           <footer className="shrink-0 border-t border-line bg-[#fffdf9]">
-            {!likesError && !likesLoading && (
-              <p className="px-4 pt-2 text-[13px] font-semibold text-ink">
-                {(likes?.count ?? 0).toLocaleString("en-US")}{" "}
-                {(likes?.count ?? 0) === 1 ? "like" : "likes"}
-              </p>
-            )}
+            <div className="flex items-center gap-3 px-4 py-2">
+              <button
+                type="button"
+                onClick={() => void toggleLike()}
+                disabled={!likes || likeBusy || deleting}
+                aria-label={likes?.isLiked ? "Unlike blog" : "Like blog"}
+                aria-pressed={likes?.isLiked ?? false}
+                className="flex items-center gap-1.5 text-ink hover:text-danger disabled:opacity-50">
+                <Heart className={`size-5 ${likes?.isLiked ? "fill-amber-400 text-amber-500" : ""}`} aria-hidden/>
+              </button>
+
+              <span className="text-sm font-semibold text-ink">
+                {(likes?.count ?? 0).toLocaleString("en-US")}
+                {" "}
+                {likes?.count === 1 ? "like" : "likes"}
+              </span>
+
+              <span className="ml-2 flex items-center gap-1.5 text-sm text-ink-muted">
+                <MessageCircle className="size-5" aria-hidden />
+                {commentsTotal} comments
+              </span>
+            </div>
+
 
             <form onSubmit={submitComment} className="flex items-center gap-2 border-t border-line px-3 py-2 sm:px-4">
               <input ref={inputRef} value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} maxLength={1000} aria-label="Add a comment" placeholder="Add a comment..."

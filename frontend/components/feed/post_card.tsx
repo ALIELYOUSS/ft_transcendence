@@ -611,8 +611,8 @@ export const PostCard: React.FC<PostCardProps> = ({
             aria-label="Like post"
             className={`transition-colors ${
               likeState.liked
-                ? "text-red-500"
-                : "text-gray-700 hover:text-red-500"
+                ? "text-amber-500"
+                : "text-gray-700 hover:text-amber-500"
             } disabled:opacity-50`}
           >
             <Heart
