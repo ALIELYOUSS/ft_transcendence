@@ -11,6 +11,7 @@ import {
   useNotifications,
   type AppNotification,
 } from "@/components/notifications/NotificationContext"
+import { getMyXoGames } from "@/components/slot/xo-api"
 import { AccountMenu } from "./AccMenu"
 
 function formatNotificationDate(date: string) {
@@ -64,7 +65,12 @@ export function TopBar() {
         await markNotificationAsRead(notification.id)
       } catch (error) {
         console.error("Failed to mark notification as read:", error)
-        notify("Could not mark notification as read")
+        if (
+          notification.type !== "SLOT" ||
+          notification.data?.kind !== "xo-invite"
+        ) {
+          notify("Could not mark notification as read")
+        }
       }
     }
 
@@ -91,7 +97,29 @@ export function TopBar() {
       notification.data?.kind === "xo-invite" &&
       notification.data.gameId
     ) {
-      destination = `/slot?gameId=${encodeURIComponent(notification.data.gameId)}`
+      try {
+        const games = await getMyXoGames()
+        const game = games.find((item) => item.id === notification.data?.gameId)
+
+        if (!game) {
+          notify("The XO game invitation was cancelled.")
+          setIsNotificationsOpen(false)
+          return
+        }
+
+        if (game.status === "CANCELLED") {
+          notify("The XO game invitation was cancelled.")
+          setIsNotificationsOpen(false)
+          return
+        }
+
+        destination = `/slot?gameId=${encodeURIComponent(notification.data.gameId)}`
+      } catch (error) {
+        console.error("Failed to verify XO invitation:", error)
+        notify("Could not check the XO invitation.")
+        setIsNotificationsOpen(false)
+        return
+      }
     } else if (notification.type === "SLOT" && notification.data?.slotId) {
       destination = `/slot?slotId=${encodeURIComponent(notification.data.slotId)}`
     }
@@ -131,7 +159,7 @@ export function TopBar() {
         <input
           name="query"
           aria-label="Search"
-          placeholder="Search people..."
+          placeholder="Search posts and people..."
           className="min-w-0 flex-1 bg-transparent text-sm text-[#504533] outline-none placeholder:text-[#837560]"
         />
       </form>

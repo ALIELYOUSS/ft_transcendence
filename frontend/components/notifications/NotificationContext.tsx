@@ -356,6 +356,34 @@ export function NotificationProvider({
         );
 
         if (!response.ok) {
+          if (
+            response.status === 404 &&
+            notification?.data?.kind === "xo-invite"
+          ) {
+            setNotifications((previous) =>
+              previous.map((item) =>
+                item.id === id ? { ...item, isRead: true } : item,
+              ),
+            );
+
+            const liveNotification =
+              liveSocketNotificationsRef.current.get(id);
+            if (liveNotification) {
+              liveSocketNotificationsRef.current.set(id, {
+                ...liveNotification,
+                isRead: true,
+              });
+            }
+
+            if (
+              !notification.isRead &&
+              !locallyReadIdsRef.current.has(id)
+            ) {
+              locallyReadIdsRef.current.add(id);
+              changeUnreadSummary(notification, -1);
+            }
+            return;
+          }
           throw new Error("Failed to mark notification as read");
         }
 
