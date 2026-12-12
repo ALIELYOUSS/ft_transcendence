@@ -20,6 +20,18 @@ type MessagesResponse = {
   hasMore: boolean;
 };
 
+function getInitials(username: string) {
+  return (
+    username
+      .trim()
+      .split(/\s+/)
+      .map((word) => word[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "?"
+  );
+}
+
 export default function ChatConversation({ chatId }: ChatConversationProps) {
   const router = useRouter();
   const notify = useToast();
@@ -600,7 +612,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                 />
               ) : (
                 <div className="flex size-full items-center justify-center font-semibold text-[#0b0e12]">
-                  {otherParticipant.username.charAt(0).toUpperCase()}
+                  {getInitials(otherParticipant.username)}
                 </div>
               )}
             </button>
@@ -741,7 +753,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-[#0b0e12]">
-                          {username.charAt(0).toUpperCase()}
+                          {getInitials(username)}
                         </div>
                       )}
                     </button>
@@ -832,7 +844,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                         )
                       }
                       aria-label="View your profile"
-                      className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-gray-200 bg-[#0b0e12]"
+                      className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-gray-200 bg-active"
                     >
                       {currentChat.participants.find(
                         (participant) =>
@@ -849,8 +861,13 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-white">
-                          Y
+                        <div className="flex h-full w-full items-center justify-center text-sm font-semibold">
+                          {getInitials(
+                            currentChat.participants.find(
+                              (participant) =>
+                                participant.id === currentChat.currentUserId
+                            )?.username ?? "You"
+                          )}
                         </div>
                       )}
                   </button>
@@ -1042,7 +1059,7 @@ export default function ChatConversation({ chatId }: ChatConversationProps) {
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center font-semibold text-[#0b0e12]">
-                        {participant.username.charAt(0).toUpperCase()}
+                        {getInitials(participant.username)}
                       </div>
                     )}
                   </button>
