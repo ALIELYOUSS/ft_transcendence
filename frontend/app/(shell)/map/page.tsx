@@ -60,8 +60,8 @@ export default function MapPage() {
   }
 
   return (
-    <div className="flex-1">
-      <div className="flex flex-col gap-4 lg:flex-row">
+    <div className="flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col gap-4 lg:flex-row">
         <aside className="relative z-[1100] rounded-[24px] bg-[#f8f8f6] p-4 shadow-inner lg:w-1/4">
           <div className="min-h-32 rounded-[20px] border border-[#ece5dc] bg-white p-2">
             {selectedSlot && (
@@ -77,8 +77,8 @@ export default function MapPage() {
             )}
           </div>
         </aside>
-        <section className="relative z-0 min-w-0 flex-1 rounded-[24px] bg-[#f8f8f6] p-4 shadow-inner">
-          <div className="rounded-[20px] border border-[#ece5dc] bg-white p-2">
+        <section className="relative z-0 flex min-w-0 flex-1 flex-col rounded-[24px] bg-[#f8f8f6] p-4 shadow-inner">
+          <div className="flex flex-1 flex-col rounded-[20px] border border-[#ece5dc] bg-white p-2">
             <Map onSlotSelect={setSelectedSlot} />
           </div>
         </section>

@@ -29,7 +29,7 @@ type MapProps = {
 function MapLoading() {
   const t = useT();
   return (
-    <div className="h-[400px] w-full flex items-center justify-center">
+    <div className="flex min-h-[400px] w-full flex-1 items-center justify-center">
       {t("map.loading")}
     </div>
   );

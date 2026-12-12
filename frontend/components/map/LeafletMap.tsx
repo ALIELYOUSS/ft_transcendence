@@ -157,7 +157,7 @@ const LeafletMap = memo(function LeafletMap({ onSlotSelect }: MapProps) {
   }, []);
 
   return (
-    <div className="relative h-[400px] w-full overflow-hidden rounded-xl">
+    <div className="relative min-h-[400px] w-full flex-1 overflow-hidden rounded-xl">
       {error && (
         <p
           className="absolute left-3 top-3 z-[1000] rounded bg-white px-3 py-2 text-sm text-red-700 shadow"
@@ -170,7 +170,7 @@ const LeafletMap = memo(function LeafletMap({ onSlotSelect }: MapProps) {
         center={[33.5731, -7.5898]}
         zoom={6}
         scrollWheelZoom
-        className="h-full w-full"
+        className="!absolute inset-0"
       >
         <FitSlotsInView positions={positions} />
         <TileLayer
