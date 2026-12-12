@@ -8,6 +8,27 @@ export type BlogPost = {
     createdAt: string
 }
 
+export type BlogFeedAuthor = {
+    id: string
+    username: string
+    avatarUrl: string | null
+}
+
+export type BlogFeedPost = BlogPost & {
+    user: BlogFeedAuthor
+    _count: { likes: number; comments: number }
+}
+
+export type BlogFeedResponse = {
+    data: BlogFeedPost[]
+    meta: {
+        total: number
+        page: number
+        limit: number
+        totalPages: number
+    }
+}
+
 export type BlogLikes = {
     count: number
     isLiked: boolean
@@ -40,6 +61,10 @@ export type CreateBlogInput = {
     body: string
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null
+}
+
 function isBlogPost(value: unknown): value is BlogPost {
   
     if (typeof value !== "object" || value === null)
@@ -69,6 +94,56 @@ function isBlogLikes(value: unknown): value is BlogLikes {
     Number.isInteger(likes.count) &&
     likes.count >= 0 &&
     typeof likes.isLiked === "boolean"
+  )
+}
+
+function isBlogFeedAuthor(value: unknown): value is BlogFeedAuthor {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as Record<string, unknown>).id === "string" &&
+    typeof (value as Record<string, unknown>).username === "string" &&
+    ((value as Record<string, unknown>).avatarUrl === null ||
+      typeof (value as Record<string, unknown>).avatarUrl === "string")
+  )
+}
+
+function isBlogFeedPost(value: unknown): value is BlogFeedPost {
+  if (!isBlogPost(value)) return false
+  const post = value as Record<string, unknown>
+  return (
+    isBlogFeedAuthor(post.user) &&
+    isObject(post._count) &&
+    typeof post._count.likes === "number" &&
+    Number.isInteger(post._count.likes) &&
+    post._count.likes >= 0 &&
+    typeof post._count.comments === "number" &&
+    Number.isInteger(post._count.comments) &&
+    post._count.comments >= 0
+  )
+}
+
+function isBlogFeedResponse(value: unknown): value is BlogFeedResponse {
+  if (typeof value !== "object" || value === null)
+    return false
+  const feed = value as Record<string, unknown>
+  if (!Array.isArray(feed.data) || !feed.data.every(isBlogFeedPost))
+    return false
+  if (typeof feed.meta !== "object" || feed.meta === null) return false
+  const meta = feed.meta as Record<string, unknown>
+  return (
+    typeof meta.total === "number" &&
+    Number.isInteger(meta.total) &&
+    meta.total >= 0 &&
+    typeof meta.page === "number" &&
+    Number.isInteger(meta.page) &&
+    meta.page > 0 &&
+    typeof meta.limit === "number" &&
+    Number.isInteger(meta.limit) &&
+    meta.limit > 0 &&
+    typeof meta.totalPages === "number" &&
+    Number.isInteger(meta.totalPages) &&
+    meta.totalPages >= 0
   )
 }
 
@@ -168,6 +243,13 @@ export function setBlogLike(blogId: string, liked: boolean) {
     return blogReq(`/blogs/${encodeURIComponent(blogId)}/likes`, isBlogLikes, {
         method: liked ? "POST" : "DELETE",
     })
+}
+
+export function getGlobalBlogs(page = 1, limit = 10, order = "desc") {
+    return blogReq(
+        `/blogs?page=${page}&limit=${limit}&order=${encodeURIComponent(order)}`,
+        isBlogFeedResponse,
+    )
 }
 
 export function deleteBlog(blogId: string) {
