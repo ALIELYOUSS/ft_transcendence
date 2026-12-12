@@ -21,12 +21,13 @@ type SlotDialogProps = {
 export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, onDelete, isSaving, error }: SlotDialogProps) {
   const [query, setQuery] = useState(draft.location?.name ?? "");
   const [suggestions, setSuggestions] = useState<Place[]>([]);
-  // Below 2 letters there is nothing to suggest.
+  const [selectedLocationName, setSelectedLocationName] = useState(draft.location?.name ?? "");
   const isQueryTooShort = query.trim().length < 2;
   const visibleSuggestions = isQueryTooShort ? [] : suggestions;
 
   useEffect(() => {
-    if (isQueryTooShort) {
+    if (isQueryTooShort || query.trim() === selectedLocationName) {
+      setSuggestions([]);
       return;
     }
 
@@ -73,7 +74,13 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [query, isQueryTooShort]);
+  }, [query, isQueryTooShort, selectedLocationName]);
+
+  useEffect(() => {
+    const locationName = draft.location?.name ?? "";
+    setQuery(locationName);
+    setSelectedLocationName(locationName);
+  }, [draft.location]);
 
   return (
     <div className="fixed inset-0 z-[1200] grid place-items-center bg-black/35 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -102,6 +109,8 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value);
+                setSelectedLocationName("");
+                setSuggestions([]);
                 onDraftChange({ ...draft, location: null });
               }}
               placeholder="Search and select a place..."
@@ -117,6 +126,7 @@ export function SlotDialog({ draft, isEditing, onDraftChange, onClose, onSave, o
                       type="button"
                       onClick={() => {
                         setQuery(place.name);
+                        setSelectedLocationName(place.name);
                         onDraftChange({ ...draft, location: place });
                         setSuggestions([]);
                       }}

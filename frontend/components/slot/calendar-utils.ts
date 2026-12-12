@@ -24,7 +24,7 @@ export const FIRST_HOUR = 1;
 export const LAST_HOUR = 24;
 export const HOUR_HEIGHT = 64;
 export const HALF_HOUR_MINUTES = 30;
-export const meetingCategories: MeetingCategory[] = ["Outdoor", "Fitness", "Culture", "Food & Drink", "Social"];
+export const meetingCategories: MeetingCategory[] = ["Outdoor", "Fitness", "Culture", "Food & Drink", "Social", "Gaming", "Technology", "Education", "Music", "Art", "Travel", "Photography", "Sports", "Networking", "Volunteering", "Shopping", "Movies", "Other"];
 export const slotColors = {
   mine: {
     dot: "bg-[var(--color-slot-mine)]",
