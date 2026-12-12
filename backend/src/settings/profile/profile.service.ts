@@ -42,8 +42,23 @@ export class ProfileService {
 
     if ( cleanInterests !== undefined && ( cleanInterests.some((name) => name.length === 0 || name.length > 50) ||
         new Set(cleanInterests).size !== cleanInterests.length)) {
-      throw new BadRequestException('Interests must be unique, non-empty, and at most 50 characters')}
+      throw new BadRequestException('Interests must be unique, non-empty')}
+    
 
+    if (fields.username){
+      const taken = await this.prisma.user.findFirst({
+        where: {
+          username: {
+            equals: fields.username,
+            mode : 'insensitive'
+          },
+          id: {not: userId},
+        },
+        select: {id:true}
+      })
+      if (taken)
+          throw new ConflictException('Username is already taken')
+    }
     try{
       return await this.prisma.user.update({
         where: { id: userId },
