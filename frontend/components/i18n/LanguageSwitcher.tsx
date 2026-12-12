@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { LANGUAGE_NAMES, LANGUAGES, type Language } from '@/lib/i18n/config';
 import { useI18n } from '@/lib/i18n/client';
 
+// Pass a positioned className (e.g. "absolute right-3 top-3") to place it; default is relative.
 // Same look as the other TopBar controls: 40px high, rounded-xl, tint on hover,
 // menu styled like the account menu.
 export function LanguageSwitcher({ className = '', tone = 'light' }: { className?: string; tone?: 'light' | 'plain' }) {
@@ -34,7 +35,7 @@ export function LanguageSwitcher({ className = '', tone = 'light' }: { className
   };
 
   return (
-    <div ref={ref} className={`relative ${className}`}>
+    <div ref={ref} className={className || "relative"}>
       <button
         type="button"
         aria-label={`${t('common.language')}: ${LANGUAGE_NAMES[language]}`}

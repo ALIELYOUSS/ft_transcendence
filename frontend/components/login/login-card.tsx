@@ -10,6 +10,7 @@ import { Input, inputClassName } from '@/components/auth/input';
 import { LegalNotice } from '@/components/auth/legal-notice';
 import { PasswordInput } from '@/components/auth/password-input';
 import { PrimaryButton } from '@/components/auth/primary-button';
+import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
 import { safeNextPath } from '@/lib/api';
 import { GOOGLE_ERRORS, login, verifyTwoFactorLogin } from '@/lib/auth';
 import { useT } from '@/lib/i18n/client';
@@ -66,7 +67,8 @@ export function LoginCard() {
 
   if (needsCode) {
     return (
-      <div className="flex w-full max-w-[480px] flex-col items-center rounded-2xl border-2 border-(--color-role-input) bg-white px-5 py-8 shadow-xl shadow-black/10 sm:px-10 sm:py-12">
+      <div className="relative flex w-full max-w-[480px] flex-col items-center rounded-2xl border-2 border-(--color-role-input) bg-white px-5 py-8 shadow-xl shadow-black/10 sm:px-10 sm:py-12">
+        <LanguageSwitcher className="absolute right-3 top-3 sm:right-4 sm:top-4" />
         <Image
           src="/logo.png"
           alt={t('auth.logoAlt')}
@@ -117,7 +119,8 @@ export function LoginCard() {
   }
 
   return (
-    <div className="flex w-full max-w-[480px] flex-col items-center rounded-2xl border-2 border-(--color-role-input) bg-white px-5 py-8 shadow-xl shadow-black/10 sm:px-10 sm:py-12">
+    <div className="relative flex w-full max-w-[480px] flex-col items-center rounded-2xl border-2 border-(--color-role-input) bg-white px-5 py-8 shadow-xl shadow-black/10 sm:px-10 sm:py-12">
+      <LanguageSwitcher className="absolute right-3 top-3 sm:right-4 sm:top-4" />
       <Image
         src="/logo.png"
         alt={t('auth.logoAlt')}
