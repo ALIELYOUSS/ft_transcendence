@@ -509,7 +509,7 @@ export const PostCard: React.FC<PostCardProps> = ({
                 <img
                   src={image}
                   alt={`Post image ${index + 1}`}
-                  className="w-full h-80 object-cover"
+                  className="w-full max-h-[32rem] object-contain bg-gray-50"
                 />
 
                 <div className="p-3">
@@ -583,22 +583,6 @@ export const PostCard: React.FC<PostCardProps> = ({
             );
           })}
 
-        </div>
-      )}
-      
-
-      {/* caption when there is no image */}
-      {displayedImages.length === 0 && currentCaption && (
-        <div className="px-4 pt-4">
-          <p className="text-sm text-gray-800 break-words [overflow-wrap:anywhere] whitespace-pre-wrap">
-            <Link
-                href={`/profile/${userId}`}
-                className="font-bold mr-2 hover:text-amber-700 hover:underline"
-              >
-                {username}
-              </Link>
-            {currentCaption}
-          </p>
         </div>
       )}
 
@@ -690,7 +674,7 @@ export const PostCard: React.FC<PostCardProps> = ({
       </div>
 
       {/* caption when post has image */}
-      {displayedImages.length > 0 && currentCaption && (
+      {currentCaption && (
         <div className="px-4 pt-2">
           <p className="text-sm text-gray-800 break-words [overflow-wrap:anywhere] whitespace-pre-wrap">
             <Link
