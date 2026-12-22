@@ -258,12 +258,11 @@ Every relation to `User` cascades on delete, so deleting an account removes the 
 | Social feed | Posts with images, likes and comments |
 | Friends | Requests, accept, decline, cancel, unfriend |
 | People discovery | Search and suggestions |
-| File uploads | Post and avatar images with type and size validation; post images are served only to people allowed to see the post |
+| File uploads | Post and avatar images with type and size validation |
 | Profiles | Own profile page (posts and blogs tabs, post viewer with likes, comments, edit and delete) |
 | Public profiles | `/profile/[userId]`: another user's profile with friend actions, content shown according to their visibility (public, friends only, private) |
 | Blogs | Blog posts with title and body, global blog feed, profile blog tab, likes and comments shared with posts |
 | Settings | Account, privacy, profile and security pages; account, privacy and profile settings APIs |
-| Account deletion | Settings, Account: the user types their username to confirm; the account, its data and its files are deleted |
 | App shell | Sidebar, top bar and shared UI components |
 
 ## Modules
@@ -379,7 +378,7 @@ The full justification, with diagrams of the lifecycle, the booking transaction 
   - **Learning:** explaining concepts such as JWT, OAuth 2.0, 2FA, Docker and Nginx.
   - **Structure:** helping to organize the project and merge the branches.
   - **Debugging:** reviewing the code and keeping a shared bug board, with each bug assigned to its owner.
-  - **Fixes after the first evaluation:** correcting bugs in the chat, Slots, XO game, uploads and account settings, with tests and demo data.
+  - **After the first evaluation:** fixing bugs in the authentication and deployment part, simplifying the Makefile, creating demo data, and preparing a bug board and study files for the team.
   - **Documentation:** helping to write this README, including the reasons for each module.
 - **During development (gzafer, ohouafi, maboulah, sbouaa):** GitHub Copilot or ChatGPT was used for:
   - **Learning:** understanding the frameworks and libraries of their part.
@@ -391,5 +390,5 @@ The full justification, with diagrams of the lifecycle, the booking transaction 
 - Without a certificate in `nginx/certs`, the TLS certificate is self-signed, so the browser shows a warning the first time. The connection is still encrypted.
 - Without `GEMINI_API_KEY`, the AI assistant, Slot ranking and image tags are disabled (they answer 503); the rest of the app works.
 - A user sees only the Slots they host, the Slots they joined and the Slots of their friends, so a new account starts with an empty calendar and map.
-- Profile pictures are public files; only post images and chat files check who is asking.
+- Profile pictures and post images are public files: anyone with the link can open them. Only chat files check who is asking.
 - XO games are kept in memory, so restarting the backend ends them.
