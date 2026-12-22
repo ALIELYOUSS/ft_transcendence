@@ -1,4 +1,5 @@
 import { apiFetch as sharedApiFetch } from '@/lib/api';
+import { connectSocket, pauseSocket } from '@/lib/socket';
 
 export type User = {
   id: string;
@@ -52,7 +53,20 @@ export async function logout() {
   if (typeof window !== 'undefined') {
     sessionStorage.removeItem('sidekick-messages');
   }
+  pauseSocket();
   await api('/logout', { method: 'POST' }).catch(() => undefined);
+}
+
+export async function deleteAccount(userId: string) {
+  pauseSocket();
+  try {
+    const response = await sharedApiFetch(`/auth/${userId}`, { method: 'DELETE' });
+    if (!response.ok) throw new Error('Account deletion failed');
+  } catch (error) {
+    connectSocket();
+    throw error;
+  }
+  sessionStorage.removeItem('sidekick-messages');
 }
 
 export async function getMe(): Promise<User | null> {

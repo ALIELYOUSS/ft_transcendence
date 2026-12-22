@@ -50,6 +50,14 @@ export function connectSocket(): Socket {
   return currentSocket;
 }
 
+// Close the connection from this side before an action that ends the session (logout,
+// password change, account deletion). Otherwise the server closes it, and the handler above
+// tries to refresh a session that no longer exists: a 401 in the console.
+// The listeners stay, so connectSocket() can open it again.
+export function pauseSocket() {
+  socket?.disconnect();
+}
+
 export function disconnectSocket() {
   if (socket) {
     socket.disconnect();

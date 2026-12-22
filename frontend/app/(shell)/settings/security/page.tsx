@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/Toast"
 import { inputClass } from "@/components/ui/Field"
 import { apiFetch } from "@/lib/api"
 import { getMe } from "@/lib/auth"
+import { connectSocket, pauseSocket } from "@/lib/socket"
 import { useT } from "@/lib/i18n/client"
 import { tNow } from "@/lib/i18n/config"
 
@@ -65,10 +66,12 @@ export default function SecuritySettings() {
       const body: { currentPassword?: string; newPassword: string } = { newPassword }
       if (currentPassword) body.currentPassword = currentPassword
 
+      // The server ends every session, then this response brings the new cookies.
+      pauseSocket()
       const response = await apiFetch(`/auth/${user.id}/password`, {
         method: "PATCH",
         body: JSON.stringify(body),
-      })
+      }).finally(connectSocket)
       if (!response.ok) 
         throw new Error(await getResponseError(response))
 
