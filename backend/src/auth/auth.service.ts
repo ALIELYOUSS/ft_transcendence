@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -17,6 +18,8 @@ import { GoogleEmailInUseException } from './google/google-email-in-use.exceptio
 import { GoogleEmailUnverifiedException } from './google/google-email-unverified.exception';
 import { GoogleUser } from './google/google.strategy';
 import { createAccessToken, createRefreshToken, readRefreshToken } from './jwt/tokens';
+import { rm } from 'fs/promises';
+import { join } from 'path';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 const SALT_ROUNDS = 10;
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync('no-account-has-this-password', SALT_ROUNDS);
@@ -82,6 +85,8 @@ function handlePrismaError(error: unknown): never {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly eventEmitter: EventEmitter2,
@@ -355,10 +360,29 @@ export class AuthService {
 
   async remove(id: string) {
     try {
-      await this.prisma.user.delete({ where: { id } });
+      // The database deletes the rows by cascade, but not the files on disk. Read their
+      // names first: the user's own files, and the chat files of the Slots they host.
+      const [files] = await this.prisma.$transaction([
+        this.prisma.uploadedFile.findMany({
+          where: { OR: [{ ownerId: id }, { chat: { slot: { hostId: id } } }] },
+          select: { storageKey: true },
+        }),
+        this.prisma.user.delete({ where: { id } }),
+      ]);
       this.eventEmitter.emit('auth.user.invalidated', { userId: id });
+      await this.deleteFilesFromDisk(files.map((file) => file.storageKey));
     } catch (error) {
       handlePrismaError(error);
+    }
+  }
+
+  private async deleteFilesFromDisk(storageKeys: string[]) {
+    const results = await Promise.allSettled(
+      storageKeys.map((storageKey) => rm(join(process.cwd(), 'uploads', storageKey), { force: true })),
+    );
+    const failed = results.filter((result) => result.status === 'rejected').length;
+    if (failed > 0) {
+      this.logger.error(`Could not delete ${failed} file(s) of a deleted account`);
     }
   }
 }
