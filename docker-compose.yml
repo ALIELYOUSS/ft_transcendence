@@ -4,7 +4,7 @@ services:
     restart: always
     # No published port: the database is reached only inside the Docker network, so
     # `make up` cannot fail when port 5432 is already used on the host (a local Postgres).
-    # To look at the data: `make adminer`, or `docker compose exec db psql -U wemeet`.
+    # To look at the data: `docker compose exec db psql -U wemeet`.
     volumes:
       - db_data:/var/lib/postgresql/data
     environment:
@@ -19,7 +19,7 @@ services:
     networks:
       - internal
 
-  # Database web UI, only for development: start it with `make adminer`.
+  # Database web UI, only for development: start it with `docker compose --profile dev up -d adminer`.
   adminer:
     image: adminer:4
     profiles: ["dev"]
