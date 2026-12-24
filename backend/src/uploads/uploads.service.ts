@@ -3,11 +3,51 @@ import { randomUUID } from 'crypto';
 import { mkdir, writeFile, unlink } from 'fs/promises';
 import { join } from 'path';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertCanAccessOwnerContent } from '../common/content-visibility.helper';
 
 
 @Injectable()
 export class UploadsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async assertUserCanSeePostImage(filename: string, viewerId: string) {
+    const file = await this.prisma.uploadedFile.findUnique({
+      where: {
+        storageKey: `posts/${filename}`,
+      },
+      include: {
+        post: {
+          select: {
+            userId: true,
+          },
+        },
+      },
+    });
+
+    if (
+      !file ||
+      file.purpose !== 'POST' ||
+      !file.postId ||
+      !file.post
+    ) {
+      throw new NotFoundException('Post image not found');
+    }
+
+    if (file.ownerId !== file.post.userId) {
+      throw new NotFoundException('Post image not found');
+    }
+
+    await assertCanAccessOwnerContent(
+      this.prisma,
+      file.post.userId,
+      viewerId,
+    );
+
+    return {
+      path: join(process.cwd(), 'uploads', file.storageKey),
+      mimeType: file.mimeType,
+    };
+  }
 
 
   private async detectFile(file: Express.Multer.File) {
@@ -202,7 +242,7 @@ export class UploadsService {
       throw error;
     }
 
-    // delete previous avatar files
+    // delete prev avatar files
     for (const avatar of oldAvatars) {
       await this.deleteFile(avatar.id, ownerId);
     }

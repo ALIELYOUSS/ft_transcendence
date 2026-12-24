@@ -28,7 +28,6 @@ async function bootstrap() {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
-  app.use('/uploads/posts', serveStatic(join(process.cwd(), 'uploads', 'posts'), staticOptions));
   app.use('/uploads/avatars', serveStatic(join(process.cwd(), 'uploads', 'avatars'), staticOptions));
 
   if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true') {

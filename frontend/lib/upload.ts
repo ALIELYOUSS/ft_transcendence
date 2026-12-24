@@ -1,4 +1,4 @@
-import { refresh } from "@/lib/auth";// we import refresh 
+import { refresh } from "@/lib/auth";
 
 const API_BASE_URL = "/api";
 
@@ -22,16 +22,14 @@ export const IMAGE_TYPES = [
   "image/gif",
 ];
 
-// ormats allowed for chat attachments
 export const CHAT_TYPES = SUPPORTED_TYPES;
 
 interface UploadValidationOptions {
   allowedTypes?: readonly string[];
   maxFileSize?: number;
+  
 }
 
-
-//validate inside FormData
 function validateFiles(
   formData: FormData,
   options: UploadValidationOptions = {},
@@ -69,7 +67,7 @@ export class UploadError extends Error {
     super(message);
   }
 }
-//path without api
+
 export function apiUpload<T = unknown>(
   path: string,
   formData: FormData,
@@ -110,7 +108,6 @@ export function apiUpload<T = unknown>(
       xhr.send(formData);
     });
 
-  //on 401 for expired access token: refresh the cookies once, then retry once.
   return send().catch(async (error) => {
     if (error instanceof UploadError && error.status === 401 && (await refresh())) {
       return send();

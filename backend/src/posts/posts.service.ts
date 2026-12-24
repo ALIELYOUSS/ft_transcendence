@@ -196,7 +196,7 @@ export class PostsService {
         {
           OR: [
             { userId }, // my own posts
-            { user: { settings: { is: null } } }, // no settings = EVERYONE
+            { user: { settings: { is: null } } }, // EVERYONE
             {
               user: {
                 settings: { profileVisibility: ProfileVisibility.EVERYONE },

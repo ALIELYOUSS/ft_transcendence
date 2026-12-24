@@ -58,7 +58,7 @@ export class PostsController {
     );
   }
 
-  // get posts 
+  
  @Get()
   @ApiOperation({ summary: 'Search posts with filters, sorting and pagination' })
   findAll(
@@ -70,7 +70,7 @@ export class PostsController {
   
   }
 
-  // get a single post by id
+ 
   @Get(':id')
   @ApiOperation({ summary: 'Get a single post by ID' })
   findOne(
@@ -80,7 +80,7 @@ export class PostsController {
     return this.postsService.findOne(id, request.user.sub);
   }
 
-  // update a post
+
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -94,7 +94,7 @@ export class PostsController {
     );
   }
 
-  // delete a post
+ 
   @Delete(':id')
   remove(
     @Param('id', ParseUUIDPipe) id: string,

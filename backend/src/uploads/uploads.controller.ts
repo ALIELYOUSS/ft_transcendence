@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 import { JwtGuard } from '../auth/guards/guards';
 import { UploadsService } from './uploads.service';
-import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
+import { ThrottlerGuard, Throttle ,SkipThrottle} from '@nestjs/throttler';
 
 interface AuthenticatedRequest extends Request {
   user: {
@@ -16,6 +16,24 @@ interface AuthenticatedRequest extends Request {
 @Throttle({ default: { limit: 10, ttl: 60000 } })
 export class UploadsController {
   constructor(private readonly uploadsService: UploadsService) {}
+
+  @Get('posts/:filename')
+  @SkipThrottle()
+  async getPostImage(
+    @Param('filename') filename: string,
+    @Req() request: AuthenticatedRequest,
+    @Res() res: Response,
+  ) {
+    const file = await this.uploadsService.assertUserCanSeePostImage(
+      filename,
+      request.user.sub,
+    );
+
+    res.setHeader('Cache-Control', 'private, no-cache');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Type', file.mimeType);
+    res.sendFile(file.path);
+  }
 
   @Post('image')
   @UseInterceptors(
