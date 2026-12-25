@@ -101,6 +101,7 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
   }, [publicProfile])
 
   const profile = publicProfile ?? ownProfile
+  const isOwnProfile = !publicProfile || publicProfile.isSelf
 
   if (!publicProfile && loading) {
     return <p className="text-sm text-ink-muted">{t("profile.loading")}</p>}
@@ -128,12 +129,13 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
     : []
   const stats = detailedProfile
     ? [
-        { value: detailedProfile._count.posts, label: t("profile.posts") },
+        { key: "posts", value: detailedProfile._count.posts, label: t("profile.posts") },
         {
+          key: "friends",
           value: detailedProfile._count.friends + detailedProfile._count.friendOf,
           label: t("people.friends"),
         },
-        { value: detailedProfile._count.hostedSlots, label: t("profile.hosted") },
+        { key: "hosted", value: detailedProfile._count.hostedSlots, label: t("profile.hosted") },
       ]
     : []
 
@@ -243,12 +245,27 @@ export function ProfileHeader({ profile: publicProfile, onFriendshipChanged }: P
 
           {detailedProfile && (
             <ul className="mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-1">
-              {stats.map(({ value, label }) => (
-                <li key={label} className="flex items-baseline gap-1.5">
-                  <strong className="text-lg font-semibold">{value.toLocaleString(t("meta.locale"))}</strong>
-                  <span className="text-xs text-ink-muted">{label}</span>
-                </li>
-              ))}
+              {stats.map(({ key, value, label }) => {
+                const content = (
+                  <>
+                    <strong className="text-lg font-semibold">{value.toLocaleString(t("meta.locale"))}</strong>
+                    <span className="text-xs text-ink-muted">{label}</span>
+                  </>
+                )
+
+                return (
+                  <li key={key} className="flex items-baseline gap-1.5">
+                    {key === "friends" && isOwnProfile ? (
+                      <Link href="/profile/friends" aria-label={t("profile.openFriends")}
+                        className="flex items-baseline gap-1.5 rounded-sm hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                        {content}
+                      </Link>
+                    ) : (
+                      content
+                    )}
+                  </li>
+                )
+              })}
             </ul>
           )}
 
