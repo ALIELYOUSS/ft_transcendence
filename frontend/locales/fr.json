@@ -608,7 +608,16 @@
     "online": "En ligne",
     "offline": "Hors ligne",
     "isOnline": "{name} est en ligne",
-    "isOffline": "{name} est hors ligne"
+    "isOffline": "{name} est hors ligne",
+    "friendsTitle": "Amis",
+    "friendsCount": "{count} amis",
+    "searchFriends": "Rechercher des amis par nom d’utilisateur",
+    "loadingFriends": "Chargement des amis...",
+    "friendsLoadFailed": "Impossible de charger les amis",
+    "noFriends": "Vous n’avez pas encore d’amis.",
+    "noFriendsMatch": "Aucun ami ne correspond à ce nom d’utilisateur.",
+    "openFriends": "Ouvrir la liste d’amis",
+    "backToProfile": "Retour au profil"
   },
   "settings": {
     "sections": {

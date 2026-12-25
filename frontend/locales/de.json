@@ -608,7 +608,16 @@
     "online": "Online",
     "offline": "Offline",
     "isOnline": "{name} ist online",
-    "isOffline": "{name} ist offline"
+    "isOffline": "{name} ist offline",
+    "friendsTitle": "Freunde",
+    "friendsCount": "{count} Freunde",
+    "searchFriends": "Freunde nach Benutzername suchen",
+    "loadingFriends": "Freunde werden geladen...",
+    "friendsLoadFailed": "Freunde konnten nicht geladen werden",
+    "noFriends": "Du hast noch keine Freunde.",
+    "noFriendsMatch": "Keine Freunde entsprechen diesem Benutzernamen.",
+    "openFriends": "Freundesliste öffnen",
+    "backToProfile": "Zurück zum Profil"
   },
   "settings": {
     "sections": {
