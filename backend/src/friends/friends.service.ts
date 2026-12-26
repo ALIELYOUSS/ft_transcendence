@@ -70,7 +70,6 @@ export class FriendsService {
       );
     } catch (e) {
       const code = (e as { code?: string }).code;
-      // P2034 = two transactions collided, P2002 = unique constraint
       if (code === 'P2034' || code === 'P2002') {
         throw new ConflictException('A friend request already exists');
       }
@@ -120,7 +119,6 @@ export class FriendsService {
       orderBy: { updatedAt: 'desc' },
     });
 
-    // return the other person, whichever side I am on
     return rows.map((row) => (row.userId === userId ? row.friend : row.user));
   }
 

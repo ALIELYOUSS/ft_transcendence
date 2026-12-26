@@ -1,5 +1,4 @@
 import {Controller,Post,Get,Patch,Delete,Param,ParseUUIDPipe,Body,UseGuards,Req,UseInterceptors,UploadedFiles,Query,ValidationPipe,} from '@nestjs/common';
-import {ApiBearerAuth,ApiConsumes,ApiBody,ApiOperation,} from '@nestjs/swagger';
 import { Request } from 'express';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { PostsService } from './posts.service';
@@ -7,6 +6,7 @@ import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { SearchPostsDto } from './dto/search-posts.dto';
 import { JwtGuard } from '../auth/guards/guards';
+import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
 
 interface AuthenticatedRequest extends Request {
   user: {
@@ -15,29 +15,13 @@ interface AuthenticatedRequest extends Request {
 }
 
 @Controller('posts')
-@UseGuards(JwtGuard)
-@ApiBearerAuth()
+@UseGuards(JwtGuard,ThrottlerGuard)
+@Throttle({ default: { limit: 60, ttl: 60000 } })
 export class PostsController {
   constructor(private readonly postsService: PostsService) {}
 
 
 @Post()
-@ApiOperation({ summary: 'Create a post with one image' })
-@ApiConsumes('multipart/form-data')
-@ApiBody({
-  schema: {
-    type: 'object',
-    properties: {
-      content: {
-        type: 'string',
-      },
-      files: {
-        type: 'string',
-        format: 'binary',
-      },
-    },
-    },
-  })
   @UseInterceptors(
     FilesInterceptor('files', 1, {
       limits: {
@@ -60,7 +44,6 @@ export class PostsController {
 
   
  @Get()
-  @ApiOperation({ summary: 'Search posts with filters, sorting and pagination' })
   findAll(
     @Query(new ValidationPipe({ transform: true, whitelist: true }))
     query: SearchPostsDto,
@@ -72,7 +55,6 @@ export class PostsController {
 
  
   @Get(':id')
-  @ApiOperation({ summary: 'Get a single post by ID' })
   findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() request: AuthenticatedRequest,

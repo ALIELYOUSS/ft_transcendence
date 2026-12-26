@@ -10,7 +10,7 @@ export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
 
-  async discover(userId: string, query: SearchUsersDto = {}) {
+async discover(userId: string, query: SearchUsersDto = {}) {
   const page = query.page ?? 1;
   const limit = query.limit ?? 10;
   const empty = {
@@ -55,7 +55,6 @@ export class UsersService {
     }
   }
 
-  // search: all users. browse: only shared interests (optionally filtered).
   let interestFilter: string[] = [];
   if (!searchAll) {
     interestFilter = query.interests?.length
