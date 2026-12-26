@@ -9,9 +9,7 @@ import { join } from 'path';
 import { AppModule } from './app.module';
 import { frontendUrl } from './auth/frontend-url';
 
-const staticOptions = {
-  setHeaders: (res: Response) => res.setHeader('X-Content-Type-Options', 'nosniff'),
-};
+
 
 function setupSwagger(app: NestExpressApplication) {
   const config = new DocumentBuilder()
@@ -28,7 +26,7 @@ async function bootstrap() {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
-  app.use('/uploads/avatars', serveStatic(join(process.cwd(), 'uploads', 'avatars'), staticOptions));
+  app.use('/uploads/avatars', serveStatic(join(process.cwd(), 'uploads', 'avatars')));
 
   if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true') {
     setupSwagger(app);

@@ -59,11 +59,6 @@ export class UploadsService {
       throw new BadRequestException('File is empty');
     }
 
-
-    if (file.size > 5 * 1024 * 1024) {
-      throw new BadRequestException('File must be smaller than 5MB');
-    }
-
     if (/\.(php|phtml|exe|sh|js|html?|svg)(\.|$)/i.test(file.originalname)) {
       throw new BadRequestException('Suspicious file name');
     }

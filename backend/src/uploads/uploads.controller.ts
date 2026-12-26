@@ -28,10 +28,7 @@ export class UploadsController {
       filename,
       request.user.sub,
     );
-
     res.setHeader('Cache-Control', 'private, no-cache');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Type', file.mimeType);
     res.sendFile(file.path);
   }
 
@@ -82,15 +79,14 @@ export class UploadsController {
     @Res() res: Response,
   ) {
     const file = await this.uploadsService.getFileForDownload(id, request.user.sub);
+    
     const inline = request.query.inline === '1' && file.mimeType.startsWith('image/');
 
-    res.setHeader('X-Content-Type-Options', 'nosniff');
     if (inline) {
       res.setHeader('Content-Disposition', 'inline');
     } else {
       res.attachment(file.originalName);
     }
-    res.setHeader('Content-Type', file.mimeType);
     res.sendFile(file.path);
   }
 
